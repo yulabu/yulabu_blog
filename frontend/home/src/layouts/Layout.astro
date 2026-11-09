@@ -85,8 +85,8 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           root.dataset.theme = localStorage.getItem('theme') || 'light'
         } catch (e) { /* 无 localStorage 时静默降级 */ }
         try {
-          // 首页全屏 Hero：折叠态会话的首帧直接以折叠布局（2/3 视口）渲染（配合
-          // HomeHero 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
+          // 刊头全屏态：折叠态会话的首帧直接以 2/3 视口渲染（配合
+          // WelcomeBanner 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
           if (sessionStorage.getItem('homeHeroCollapsed') === 'true') {
             root.dataset.heroCollapsed = 'true'
           } else {
@@ -97,7 +97,10 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       applyClientState()
       document.addEventListener('astro:after-swap', applyClientState)
     </script>
-    <ClientRouter />
+    {/* fallback=swap：不支持 View Transitions 的浏览器直接换页。VT 动画由
+        styles/page-transition.css 清零 —— 换页动效交给常驻刊头的 CSS 状态过渡，
+        避免浏览器快照和刊头过渡叠成两段（webview 里 VT 还会直接 abort，实踩） */}
+    <ClientRouter fallback="swap" />
   </head>
   <body>
     <Navbar client:load currentPath={Astro.url.pathname} />

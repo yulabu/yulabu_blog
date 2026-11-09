@@ -39,7 +39,7 @@ function setHomeHeroCollapsed(value: boolean) {
   homeHeroCollapsed.value = value
   if (!hasWindow) return
   sessionStorage.setItem(HOME_HERO_COLLAPSED_KEY, String(value))
-  // 跨岛通信：Navbar 与 HomeHero 是不同 island，靠 DOM 事件同步折叠态
+  // 跨岛通信：Navbar 与刊头是不同 island，靠 DOM 事件同步折叠态
   window.dispatchEvent(new CustomEvent('yulabu:hero-collapsed', { detail: value }))
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="banner">
+  <div ref="rootEl" class="banner" :data-state="bannerState">
     <div class="bg"></div>
 
     <!-- 萤火虫：纯 CSS 漂浮光点。坐标/时长是写死的常量表（不用随机数），
@@ -59,38 +59,69 @@
         <path d="M1200,90 C1380,30 1620,150 1800,90 C1980,30 2220,150 2400,90 L2400,120 L1200,120 Z" />
       </svg>
     </div>
+
+    <!-- 全屏态专属：滚动提示。放在 banner 内部，底边对齐波浪；two-thirds /
+         half / none 用 CSS 淡出，不做 v-if（保留 opacity 过渡） -->
+    <div
+      class="scroll-hint"
+      :aria-hidden="bannerState === 'full' ? null : 'true'"
+      @click="scrollToContent"
+    >
+      <span>SCROLL TO EXPLORE</span>
+      <span class="hint-arrow" aria-hidden="true"></span>
+    </div>
   </div>
 </template>
 <script setup>
 /**
- * 刊头：左文案 + 右播放器（所有页面共用，variant 只选打字机文案组）。
+ * 全站唯一的刊头（所有 banner 页共用，跨页由 PageFrame 的 header 持久化）。
  *
- * 首帧纪律：currentText 初值就是该组第一句（= 该页原静态副标题），
- * SSR 预渲染产物里因此是真实文字而非空白，水合时客户端初值又与之相同，
- * 不会有 mismatch。打字机在 onMounted 之后才接管——从「首句已完整显示」
- * 的状态开始删字续播，而不是清空重打一遍。
+ * 高度是状态机：full（首页 100svh）/ two-thirds（首页折叠 2/3）/ half（其他页
+ * 420px）/ none（预留，display:none）。状态通过根节点 data-state 切，高度、标题/副标题
+ * 字号、content padding、波浪透明度全部走同一条 CSS transition；波浪锚在底部，
+ * 所以状态一变自然上下移动。none 只留 API，这次没有页面用。
+ *
+ * 跨页：PageFrame 的 header 带 transition:persist，本岛（含 HeroPlayer）不重建；
+ * 软导航后在 astro:after-swap 里从新页 PageFrame 的 data-banner-* 读状态/文案组，
+ * 改 data-state 触发过渡。首页滚动折叠也走同一状态机（full → two-thirds）。
+ *
+ * 首帧纪律：currentText 初值就是该组第一句（= 该页原静态副标题），SSR 预渲染
+ * 产物里因此是真实文字而非空白，水合时客户端初值又与之相同，不会有 mismatch。
+ * 打字机在 onMounted 之后才接管——从「首句已完整显示」的状态开始删字续播。
  */
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { resolveBannerTexts } from '@/utils/bannerTexts'
 import HeroPlayer from '@/components/home/HeroPlayer.vue'
+import { useUiStore } from '@/stores/ui'
 // 标题的衬线体：站点已有依赖（@fontsource 自托管），在组件内引入 → 只有用到
 // 刊头的页面带这份 @font-face，404 等无刊头页面不加载
 import '@fontsource/cormorant-garamond/600-italic.css'
 
 const props = defineProps({
   /** 文案组 key，见 utils/bannerTexts.ts；缺省落到首页那组 */
-  variant: { type: String, default: '' }
+  variant: { type: String, default: '' },
+  /** 初始状态：full / two-thirds / half / none（软导航后从 PageFrame 的 data 读） */
+  state: { type: String, default: 'half' },
+  /** 是否首页（决定首页滚动折叠/滚动提示；软导航后同样从 data 读） */
+  home: { type: Boolean, default: false }
 })
 
-const texts = resolveBannerTexts(props.variant)
+const uiStore = useUiStore()
+const rootEl = ref(null)
+const variantKey = ref(props.variant)
+const bannerState = ref(props.state)
+const isHome = ref(props.home)
+
+// 文案组跟着 variantKey 变；打字机重置由 startTypewriter 统一处理
+const texts = computed(() => resolveBannerTexts(variantKey.value))
 
 const typeSpeed = 120
 const deleteSpeed = 60
 const stayAfterType = 2000
 const switchDelay = 300
 
-const currentText = ref(texts[0] ?? '')
+const currentText = ref(texts.value[0] ?? '')
 const isTyping = ref(false)
 
 // 眉标年份：构建期/SSR 与客户端取同一年（跨年瞬间的极端情况不处理）
@@ -113,9 +144,11 @@ let timer = null
 let textIndex = 0
 let charIndex = currentText.value.length
 let isDeleting = true
+let scrollListener = null
 
 function tick() {
-  const fullText = texts[textIndex]
+  const fullText = texts.value[textIndex]
+  if (!fullText) return
 
   if (isDeleting) {
     currentText.value = fullText.slice(0, charIndex - 1)
@@ -130,33 +163,118 @@ function tick() {
     timer = setTimeout(tick, stayAfterType)
   } else if (isDeleting && charIndex === 0) {
     isDeleting = false
-    textIndex = (textIndex + 1) % texts.length
+    textIndex = (textIndex + 1) % texts.value.length
     timer = setTimeout(tick, switchDelay)
   } else {
     timer = setTimeout(tick, isDeleting ? deleteSpeed : typeSpeed)
   }
 }
 
-onMounted(() => {
+// 重新接管打字机：首句完整显示 → 停顿 → 删除 → 下一句（与首屏语义一致）
+function startTypewriter() {
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
+  textIndex = 0
+  isDeleting = true
+  currentText.value = texts.value[0] ?? ''
+  charIndex = currentText.value.length
+  isTyping.value = false
+
   // 单句没有循环可言；reduced-motion 停在首句（连光标也不闪）
-  if (texts.length < 2) return
+  if (texts.value.length < 2) return
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
   isTyping.value = true
   timer = setTimeout(tick, stayAfterType)
+}
+
+// 首页 full 状态才挂滚动监听：滚过 20px → two-thirds，写 session 并通知 Navbar。
+// reduced-motion 也要挂：状态照样要切（否则 Navbar 一直不出来），只是 CSS 过渡被关掉
+function syncScrollListener() {
+  if (scrollListener) {
+    window.removeEventListener('scroll', scrollListener)
+    scrollListener = null
+  }
+  if (!isHome.value || bannerState.value !== 'full') return
+
+  scrollListener = () => {
+    if (window.scrollY <= 20) return
+    bannerState.value = 'two-thirds'
+    uiStore.setHomeHeroCollapsed(true)
+    if (scrollListener) {
+      window.removeEventListener('scroll', scrollListener)
+      scrollListener = null
+    }
+  }
+  window.addEventListener('scroll', scrollListener, { passive: true })
+}
+
+function scrollToContent() {
+  window.scrollTo({ top: 100, behavior: 'smooth' })
+}
+
+// 软导航后：从新页 PageFrame 的 data 读状态/文案组，改 data-state 触发 CSS 过渡。
+// after-swap 在浏览器绘制前跑；banner 是持久化的同一个 DOM，过渡从旧状态开始。
+function onRouteSwap() {
+  const frame = rootEl.value?.closest('.page-frame')
+  const home = frame?.getAttribute('data-banner-home') === 'true'
+  const pageState = frame?.getAttribute('data-banner-state') || 'half'
+  const nextVariant = frame?.getAttribute('data-banner-variant') ?? ''
+
+  isHome.value = home
+  bannerState.value = home
+    ? (uiStore.homeHeroCollapsed ? 'two-thirds' : 'full')
+    : pageState
+
+  if (nextVariant !== variantKey.value) {
+    variantKey.value = nextVariant
+    startTypewriter()
+  }
+  syncScrollListener()
+}
+
+onMounted(() => {
+  // 老访客：首帧已由 html[data-hero-collapsed] 的 CSS 镜像成 2/3，这里把状态
+  // 真值补上（计算值相同，不会补播 0.8s 动画）
+  if (isHome.value && uiStore.homeHeroCollapsed) bannerState.value = 'two-thirds'
+
+  syncScrollListener()
+  startTypewriter()
+  document.addEventListener('astro:after-swap', onRouteSwap)
 })
 
 onUnmounted(() => {
   if (timer) clearTimeout(timer)
+  if (scrollListener) window.removeEventListener('scroll', scrollListener)
+  document.removeEventListener('astro:after-swap', onRouteSwap)
 })
 </script>
 <style scoped>
+/* 状态机（根节点 data-state）：
+   half = 其他页 420px；two-thirds = 首页折叠 2/3；full = 首页 100svh；none 预留。
+   高度变化靠这条 0.8s 过渡，与原来 HomeHero 的折叠动画同一条曲线 */
 .banner {
   position: relative;
   isolation: isolate;
   width: 100%;
   height: 420px;
   overflow: hidden;
+  transition: height 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.banner[data-state='two-thirds'] {
+  height: max(calc(100svh / 3 * 2), 360px);
+}
+
+.banner[data-state='full'] {
+  height: 100vh;
+  height: 100svh;
+}
+
+.banner[data-state='none'] {
+  display: none;
 }
 
 /* 压暗层：垂直暗角 + 居中径向暗角（按氛围时段换色，保持不变） */
@@ -215,6 +333,11 @@ onUnmounted(() => {
   filter: brightness(0.72) saturate(0.92) hue-rotate(0deg);
   transform: scale(1.015);
   transition: filter 1.2s ease;
+}
+
+/* 全屏态顶部对齐（与原来 HomeHero 的展开态一致） */
+.banner[data-state='full'] .bg {
+  background-position: top center;
 }
 
 [data-period="dawn"] .bg {
@@ -285,6 +408,12 @@ onUnmounted(() => {
   max-width: 1320px;
   margin: 0 auto;
   padding: 76px var(--page-padding) 104px;
+  transition: padding-top 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* 全屏态 Navbar 隐藏，文案不需要让位 */
+.banner[data-state='full'] .content {
+  padding-top: 0;
 }
 
 .copy {
@@ -327,6 +456,12 @@ onUnmounted(() => {
   line-height: 1.12;
   letter-spacing: .01em;
   text-shadow: 0 6px 28px rgba(0, 0, 0, .38);
+  transition: font-size 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* 2/3 折叠态字号收小（原 HomeHero.collapsed 的档位） */
+.banner[data-state='two-thirds'] .site-title {
+  font-size: clamp(32px, 3.4vw, 46px);
 }
 
 .subtitle {
@@ -341,6 +476,11 @@ onUnmounted(() => {
   line-height: 1.35;
   letter-spacing: .04em;
   text-shadow: 0 4px 18px rgba(0, 0, 0, .42);
+  transition: font-size 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.banner[data-state='two-thirds'] .subtitle {
+  font-size: clamp(16px, 1.8vw, 26px);
 }
 
 .cursor {
@@ -385,6 +525,12 @@ onUnmounted(() => {
   height: 140px;
   z-index: 3;
   pointer-events: none;
+  transition: opacity 0.5s ease 0.2s;
+}
+
+/* 全屏态隐藏波浪（原 HomeHero 展开态的行为），折叠/其他态淡入 */
+.banner[data-state='full'] .waves {
+  opacity: 0;
 }
 
 .wave {
@@ -440,6 +586,85 @@ onUnmounted(() => {
   100% { transform: translateX(-50%); }
 }
 
+/* ===== 全屏态滚动提示（原 HomeHero 的 SCROLL TO EXPLORE） ===== */
+.scroll-hint {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(1320px, 100%);
+  padding-left: var(--page-padding);
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, .62);
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 10px;
+  letter-spacing: .28em;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity .5s ease, color .2s ease;
+}
+
+.banner[data-state='full'] .scroll-hint {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.scroll-hint:hover {
+  color: rgba(255, 255, 255, .9);
+}
+
+.hint-arrow {
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  animation: bounce 1.6s ease-in-out infinite;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: rotate(45deg) translate(0, 0); }
+  50% { transform: rotate(45deg) translate(3px, 3px); }
+}
+
+/* ===== 老访客首帧：html[data-hero-collapsed] 把 full 直接镜像成 2/3 =====
+   只作用于 data-state='full'（首页首帧）；水合后状态翻到 two-thirds 时数值相同，
+   不会补播 0.8s 折叠动画。整个选择器包 :global()，避免 Vue scoped 混用塌缩 */
+:global(html[data-hero-collapsed] .banner[data-state='full']) {
+  height: max(calc(100svh / 3 * 2), 360px);
+  transition: none;
+}
+
+:global(html[data-hero-collapsed] .banner[data-state='full'] .content) {
+  padding-top: 76px;
+  transition: none;
+}
+
+:global(html[data-hero-collapsed] .banner[data-state='full'] .site-title) {
+  font-size: clamp(32px, 3.4vw, 46px);
+  transition: none;
+}
+
+:global(html[data-hero-collapsed] .banner[data-state='full'] .subtitle) {
+  font-size: clamp(16px, 1.8vw, 26px);
+  transition: none;
+}
+
+:global(html[data-hero-collapsed] .banner[data-state='full'] .waves) {
+  opacity: 1;
+  transition: none;
+}
+
+:global(html[data-hero-collapsed] .banner[data-state='full'] .scroll-hint) {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
 /* ===== 响应式 ===== */
 /* ≤1159px 面板由 HeroPlayer 自己隐藏，文案列不再预留右侧空间 */
 @media (max-width: 1024px) {
@@ -453,8 +678,18 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fireflies {
+  .fireflies,
+  .hint-arrow {
     display: none;
+  }
+
+  .banner,
+  .content,
+  .site-title,
+  .subtitle,
+  .waves,
+  .scroll-hint {
+    transition: none;
   }
 }
 </style>

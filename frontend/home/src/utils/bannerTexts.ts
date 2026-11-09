@@ -25,7 +25,7 @@ export type BannerVariant =
   | 'post-detail'
 
 export const BANNER_TEXTS: Record<BannerVariant, readonly string[]> = {
-  // 首页（HomeHero）
+  // 首页
   home: ['欢迎来到鱼辣不的小窝', '记录生活，分享图片', '愿每一次思考都有思考'],
 
   // /archive

@@ -77,7 +77,7 @@ const themeIcon = computed(() => {
   return uiStore.theme === 'light' ? 'material-symbols:dark-mode' : 'material-symbols:light-mode'
 })
 
-// 首页桌面端等 Hero 折叠后才显示导航栏（折叠态经 yulabu:hero-collapsed 事件跨岛同步）
+// 首页桌面端等刊头从 full 折到 two-thirds 后才显示导航栏（折叠态经 yulabu:hero-collapsed 事件跨岛同步）
 const HERO_KEY = 'homeHeroCollapsed'
 const heroCollapsed = ref(false)
 const isMobile = ref(false)
@@ -117,7 +117,7 @@ function isActive(to) {
 }
 
 // 刊头高度是动态值：首页桌面端 2026-11 起折叠为视口 2/3（max(calc(100svh/3*2),
-// 360px)，与 HomeHero 的 CSS 同式）；其他页面是 WelcomeBanner 的 420px。
+// 360px)，与刊头 two-thirds 态的 CSS 同式）；其他页面是 WelcomeBanner 的 420px。
 // 玻璃底触发点 = 刊头滚过一屏导航高度处；每次滚动现算，窗口缩放天然跟随
 function bannerHeight() {
   if (props.currentPath === '/' && !isMobile.value) {

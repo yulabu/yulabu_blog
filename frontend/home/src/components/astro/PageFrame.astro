@@ -11,12 +11,15 @@
  *     改前另一套 SitePageFrame.vue 把刊头包在视图岛内部，刊头的定时器因此绑在
  *     整页岛上、窄屏也照样水合。
  *
- * 结构：全宽刊头（slot banner）→ 两列网格（左栏 rail + 主内容 main）。
- * withRail=false 的单列页（日记/关于/文章）只借用外壳与刊头，容器与内边距
- * 由各页自己给 —— 两个包装元素用 display:contents 完全不产生盒子，与改前
- * SitePageFrame「直接渲染内容」在布局上等价。
+ * 结构：全宽刊头（header 常驻 + WelcomeBanner 状态机）→ 两列网格（左栏 rail +
+ * 主内容 main）。withRail=false 的单列页（日记/关于/文章）只借用外壳与刊头，
+ * 容器与内边距由各页自己给 —— 两个包装元素用 display:contents 完全不产生盒子，
+ * 与改前 SitePageFrame「直接渲染内容」在布局上等价。
  *
- * persist 挂在普通 div 上而不是 astro-island 上：遵守项目既有纪律，
+ * 刊头 header 带 transition:persist：8 个 banner 页共用同一个 DOM（含播放器），
+ * 换页不重建；状态由 WelcomeBanner 从本组件根上的 data-banner-* 读取并切换。
+ *
+ * persist 挂在普通元素上而不是 astro-island 上：遵守项目既有纪律，
  * 直接挂岛会在 swap 时触发 moveBefore 边界问题（实踩）。
  */
 import PersonalCard from '@/components/home/PersonalCard.vue'
@@ -30,18 +33,33 @@ interface Props {
 }
 
 const { variant = '', withRail = true } = Astro.props
+const isHome = Astro.url.pathname === '/'
 ---
 
-<div class="page-frame">
-  <header class="page-frame__banner">
-    <slot name="banner">
-      <!-- client:visible 而不是 client:load：刊头在 ≤768px 是 display:none
-           （本文件底部规则），窄屏永不可见 → 永不水合、不下发这个岛的 JS。
-           刊头内嵌的播放面板（HeroPlayer）因此也不会在窄屏下发/取歌单；
-           面板自身在 ≤1159px 也让位给右下迷你条。
-           若以后让刊头在窄屏可见，这里要同步改回。 -->
-      <WelcomeBanner client:visible variant={variant} />
-    </slot>
+{/* data-banner-*：软导航后 WelcomeBanner（常驻岛）从这里读新页的状态/文案组。
+    state 是页面默认态（首页 full、其余 half）；首页的会话折叠由 banner 自己读
+    sessionStorage 决定，不写死在这里。 */}
+<div
+  class="page-frame"
+  data-banner-variant={variant}
+  data-banner-state={isHome ? 'full' : 'half'}
+  data-banner-home={isHome ? 'true' : 'false'}
+>
+  {/* 刊头跨页常驻：transition:persist 只在 .astro 里生效；header 是普通元素，
+      包着 WelcomeBanner 岛（含播放器），换页时整块搬运，不重建、不重新取歌单。
+      8 个 banner 页共用这一个 key。 */}
+  <header class="page-frame__banner" transition:persist="site-banner">
+    <!-- client:visible 而不是 client:load：刊头在 ≤768px 是 display:none
+         （本文件底部规则），窄屏永不可见 → 永不水合、不下发这个岛的 JS。
+         刊头内嵌的播放面板（HeroPlayer）因此也不会在窄屏下发/取歌单；
+         面板自身在 ≤1159px 也让位给右下迷你条。
+         若以后让刊头在窄屏可见，这里要同步改回。 -->
+    <WelcomeBanner
+      client:visible
+      variant={variant}
+      state={isHome ? 'full' : 'half'}
+      home={isHome}
+    />
   </header>
 
   <div class:list={['page-frame__grid', !withRail && 'page-frame__grid--plain']}>
