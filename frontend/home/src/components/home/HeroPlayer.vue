@@ -7,7 +7,11 @@
          Vue 报 hydration mismatch 且生产不回填。外层 [data-banner-player]
          始终在 SSR 里，浮窗 MusicPlayer 靠它判断归属。 -->
     <div class="slot slot--card">
-      <PlayerPanel v-if="mounted" tone="photo" :show-collapse="false" />
+      <div v-if="mounted" class="card-wrap">
+        <!-- 纳西妲趴在卡片上沿（图片下方 2/3 是透明的，负偏移把她压到边上） -->
+        <img class="nahida" :src="nahidaDeco" alt="" loading="lazy">
+        <PlayerPanel tone="photo" :show-collapse="false" />
+      </div>
     </div>
 
     <div class="slot slot--mini">
@@ -41,6 +45,10 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PlayerPanel from '@/components/common/PlayerPanel.vue'
 import { useMusicStore } from '@/stores/music'
+import nahidaDecoMeta from '@/assets/img/nahida_music.webp'
+
+// Astro 下图片导入是 ImageMetadata 对象，用作 URL 必须取 .src
+const nahidaDeco = nahidaDecoMeta.src
 
 const musicStore = useMusicStore()
 
@@ -116,6 +124,24 @@ onUnmounted(() => {
               visibility 0s linear 0s;
 }
 
+.card-wrap {
+  position: relative;
+}
+
+/* 趴在卡片上沿的纳西妲：图片是 320×320，人物只占上方约 1/3，
+   剩下透明区用负 margin 压到卡片边上 */
+.nahida {
+  position: absolute;
+  bottom: 100%;
+  left: 22%;
+  z-index: 2;
+  width: 150px;
+  margin-bottom: -102px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
 .hero-player.compact .slot--card {
   opacity: 0;
   visibility: hidden;
@@ -144,21 +170,21 @@ onUnmounted(() => {
               visibility 0s linear 0s;
 }
 
-/* ===== 最小化态：一条窄玻璃卡（与展开卡同一套奶白玻璃 + 墨绿字） ===== */
+/* ===== 最小化态：一条窄玻璃卡（与展开卡同一套深色玻璃 + 奶油字） ===== */
 .mini-card {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px 8px 8px;
-  border: 1px solid rgba(255, 255, 255, .62);
+  border: 1px solid rgba(255, 255, 255, .22);
   border-radius: 16px;
-  background: linear-gradient(145deg,
-      rgba(253, 254, 249, .8),
-      rgba(246, 251, 242, .64) 46%,
-      rgba(240, 247, 236, .54));
-  box-shadow: 0 12px 32px rgba(6, 22, 14, .26),
-              inset 0 1px 0 rgba(255, 255, 255, .7);
-  backdrop-filter: blur(18px);
+  background: linear-gradient(150deg,
+      rgba(10, 30, 20, .34),
+      rgba(8, 24, 16, .2) 52%,
+      rgba(8, 24, 16, .12));
+  box-shadow: 0 12px 32px rgba(4, 16, 10, .28),
+              inset 0 1px 0 rgba(255, 255, 255, .18);
+  backdrop-filter: blur(10px) saturate(1.06);
 }
 
 .mini-cover {
@@ -166,7 +192,7 @@ onUnmounted(() => {
   width: 44px;
   height: 44px;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, .5);
+  border: 1px solid rgba(255, 255, 255, .4);
   object-fit: cover;
 }
 
@@ -178,7 +204,7 @@ onUnmounted(() => {
 }
 
 .mini-kicker {
-  color: rgba(35, 72, 54, .82);
+  color: rgba(240, 248, 238, .6);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: .18em;
@@ -187,7 +213,7 @@ onUnmounted(() => {
 
 .mini-copy strong {
   overflow: hidden;
-  color: rgba(29, 62, 46, .96);
+  color: rgba(255, 252, 244, .96);
   font-family: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -198,7 +224,7 @@ onUnmounted(() => {
 
 .mini-meta {
   overflow: hidden;
-  color: rgba(35, 72, 54, .78);
+  color: rgba(240, 248, 238, .74);
   font-size: 10px;
   line-height: 1.2;
   text-overflow: ellipsis;

@@ -1,6 +1,6 @@
 <template>
   <!-- 播放面板本体。两个消费方共用同一份模板与 store 订阅：
-       · HeroPlayer  —— 刊头内嵌（tone="photo"：照片上的奶白玻璃）
+       · HeroPlayer  —— 刊头内嵌（tone="photo"：照片上的深色玻璃）
        · MusicPlayer —— 右下浮窗（默认 tone，跟随站点明暗）
        音乐状态由 stores/music.ts 的模块单例持有，实例并存时展示同一份播放状态。 -->
   <div class="panel" :class="{ 'panel--photo': tone === 'photo' }">
@@ -163,19 +163,20 @@ function onVolumeChange(e) {
   animation: panelIn .4s var(--ease-standard) both;
 }
 
-/* 刊头照片上的奶白玻璃：比站点玻璃更亮一点压住深色照片，
-   字色回到墨绿（白字在亮玻璃上对比不足） */
+/* 刊头照片上的深色玻璃：只压一层很淡的暗色 + 弱模糊，照片仍能透出来，
+   不再用亮色块把右侧画面盖住（与左侧暗角同向） */
 .panel--photo {
-  --panel-ink: rgba(29, 62, 46, .96);
-  --panel-meta: rgba(35, 72, 54, .86);
-  --panel-line: rgba(45, 90, 65, .18);
-  --panel-surface: linear-gradient(145deg,
-      rgba(253, 254, 249, .8),
-      rgba(246, 251, 242, .64) 46%,
-      rgba(240, 247, 236, .54));
-  --panel-border: rgba(255, 255, 255, .62);
-  --panel-shadow: 0 18px 48px rgba(6, 22, 14, .26);
-  --panel-highlight: rgba(255, 255, 255, .7);
+  --panel-ink: rgba(255, 252, 244, .96);
+  --panel-meta: rgba(240, 248, 238, .8);
+  --panel-line: rgba(255, 255, 255, .14);
+  --panel-surface: linear-gradient(150deg,
+      rgba(10, 30, 20, .34),
+      rgba(8, 24, 16, .2) 52%,
+      rgba(8, 24, 16, .12));
+  --panel-border: rgba(255, 255, 255, .22);
+  --panel-shadow: 0 18px 44px rgba(4, 16, 10, .28);
+  --panel-highlight: rgba(255, 255, 255, .18);
+  backdrop-filter: blur(10px) saturate(1.06);
 }
 
 @keyframes panelIn {
