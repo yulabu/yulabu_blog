@@ -17,7 +17,7 @@
  *
  * 当前分组（2026-11）：
  *   首页（独立叶子）
- *   日常（eco）：记忆画廊 /diary、游戏记录 /games、看番记录 /anime、音乐电台 /radio
+ *   日常（eco）：记忆画廊 /diary、游戏记录 /games、看片记录 /anime、音乐电台 /radio
  *   文章（article）：归档 /archive、专栏 /columns
  *   关于（person）：关于我 /about、友链 /friends
  *
@@ -90,7 +90,7 @@ export const NAV: readonly NavNode[] = [
       },
       {
         key: 'anime',
-        label: '看番记录',
+        label: '看片记录',
         href: '/anime',
         icon: 'material-symbols:tv',
       },

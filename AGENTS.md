@@ -294,7 +294,7 @@ certbot renew --dry-run
   `.nav-pill`（绝对定位、left/width 过渡），从旧 active 滑到新 active；首页全屏态与常规导航之间走
   `nav-swap`。一级四项统一「图标 + 文字 + chevron」（首页用隐形占位），面板/目录只「图标 + 文字」，
   无描述/meta/分隔线。刊头是深色插画：`Navbar` 未滚动透明态用 `over-banner` 浅色字，滚过玻璃底恢复
-  深色；`Layout` 的 `noBanner`（404）保留深色字。游戏/看番/电台是 `StubPage.astro` 占位，替换页面即可。
+  深色；`Layout` 的 `noBanner`（404）保留深色字。游戏/看片/电台是 `StubPage.astro` 占位，替换页面即可。
 - **改了前台怎么验**：`npm run build` + `npm run check` + `npm run check:layers` 三条全绿是底线；
   涉及视觉/布局的改动，用「改造前产物 + 计算样式签名逐元素对照」验证（见 deploy/astro.md 的说明），
   别只凭肉眼。
