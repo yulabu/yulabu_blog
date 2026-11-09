@@ -1,8 +1,10 @@
 <template>
   <div class="home-hero" :class="{ collapsed }">
+    <!-- 刊头自带左文案 + 右播放器；高度随 .home-hero 在 100svh / 2/3 视口两态过渡 -->
     <WelcomeBanner variant="home" />
     <div class="scroll-hint" @click="scrollToContent">
-      <div class="chevron"></div>
+      <span>SCROLL TO EXPLORE</span>
+      <span class="hint-arrow" aria-hidden="true"></span>
     </div>
   </div>
 </template>
@@ -57,7 +59,7 @@ onUnmounted(() => {
 }
 
 .home-hero.collapsed {
-  height: 360px;
+  height: max(calc(100svh / 3 * 2), 360px);
 }
 
 .home-hero :deep(.banner) {
@@ -67,38 +69,40 @@ onUnmounted(() => {
 }
 
 .home-hero.collapsed :deep(.banner) {
-  height: 360px;
+  height: max(calc(100svh / 3 * 2), 360px);
 }
 
+/* 首页展开时 Navbar 是隐藏的（见 Navbar.showNavbar），所以不需要 76px 的让位 */
 .home-hero :deep(.content) {
   padding-top: 0;
   transition: padding-top 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-.home-hero :deep(.bg) {
-  transform: scale(1.02);
 }
 
 .home-hero.collapsed :deep(.content) {
   padding-top: 76px;
 }
 
+.home-hero :deep(.bg) {
+  transform: scale(1.02);
+}
+
+/* 展开态的标题用刊头默认档；折叠后随 banner 一起收小 */
 .home-hero :deep(.site-title) {
-  font-size: clamp(28px, 6vw, 56px);
+  font-size: clamp(40px, 4.6vw, 64px);
   transition: font-size 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .home-hero.collapsed :deep(.site-title) {
-  font-size: clamp(24px, 5vw, 42px);
+  font-size: clamp(32px, 3.4vw, 46px);
 }
 
 .home-hero :deep(.subtitle) {
-  font-size: clamp(18px, 4vw, 32px);
+  font-size: clamp(18px, 2.4vw, 34px);
   transition: font-size 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .home-hero.collapsed :deep(.subtitle) {
-  font-size: clamp(20px, 5vw, 42px);
+  font-size: clamp(16px, 1.8vw, 26px);
 }
 
 /* 老访客（折叠态会话）进入首页：首帧直接渲染折叠布局，不播折叠动画。
@@ -109,7 +113,7 @@ onUnmounted(() => {
    会错误地丢弃后代部分（实测规则塌缩成只匹配 html），全 :global 最可靠 */
 :global(html[data-hero-collapsed] .home-hero),
 :global(html[data-hero-collapsed] .home-hero .banner) {
-  height: 360px;
+  height: max(calc(100svh / 3 * 2), 360px);
   transition: none;
 }
 
@@ -119,12 +123,12 @@ onUnmounted(() => {
 }
 
 :global(html[data-hero-collapsed] .home-hero .site-title) {
-  font-size: clamp(24px, 5vw, 42px);
+  font-size: clamp(32px, 3.4vw, 46px);
   transition: none;
 }
 
 :global(html[data-hero-collapsed] .home-hero .subtitle) {
-  font-size: clamp(20px, 5vw, 42px);
+  font-size: clamp(16px, 1.8vw, 26px);
   transition: none;
 }
 
@@ -152,19 +156,30 @@ onUnmounted(() => {
   background-position: top center;
 }
 
+/* 底部提示：左缘对齐刊头文案列（同一个 1320 容器 + page-padding），
+   文字 + 小箭头，箭头单独做上下浮动 */
 .scroll-hint {
   position: absolute;
-  bottom: 40px;
+  bottom: 34px;
   left: 50%;
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(1320px, 100%);
+  padding-left: var(--page-padding);
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, .62);
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 10px;
+  letter-spacing: .28em;
   opacity: 1;
   cursor: pointer;
-  transition: opacity 0.5s ease;
-  animation: bounce 1.5s ease-in-out infinite;
+  transition: opacity .5s ease, color .2s ease;
 }
 
-.scroll-hint:hover .chevron {
-  border-color: rgba(255, 255, 255, 0.85);
+.scroll-hint:hover {
+  color: rgba(255, 255, 255, .9);
 }
 
 .home-hero.collapsed .scroll-hint {
@@ -172,22 +187,37 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.chevron {
-  width: 24px;
-  height: 24px;
-  border-right: 3px solid white;
-  border-bottom: 3px solid white;
+.hint-arrow {
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg);
+  animation: bounce 1.6s ease-in-out infinite;
 }
 
 @keyframes bounce {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, 12px); }
+  0%, 100% { transform: rotate(45deg) translate(0, 0); }
+  50% { transform: rotate(45deg) translate(3px, 3px); }
 }
 
 @media (max-width: 768px) {
   .home-hero {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero,
+  .home-hero :deep(.banner),
+  .home-hero :deep(.content),
+  .home-hero :deep(.site-title),
+  .home-hero :deep(.subtitle) {
+    transition: none;
+  }
+
+  .hint-arrow {
+    animation: none;
   }
 }
 </style>

@@ -85,8 +85,8 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           root.dataset.theme = localStorage.getItem('theme') || 'light'
         } catch (e) { /* 无 localStorage 时静默降级 */ }
         try {
-          // 首页全屏 Hero：折叠态会话的首帧直接以 360px 渲染（配合 HomeHero
-          // 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
+          // 首页全屏 Hero：折叠态会话的首帧直接以折叠布局（2/3 视口）渲染（配合
+          // HomeHero 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
           if (sessionStorage.getItem('homeHeroCollapsed') === 'true') {
             root.dataset.heroCollapsed = 'true'
           } else {
@@ -106,8 +106,12 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
     <!-- client:only：ToastHost 根节点是 Teleport to body，SSR 水合会在 body 内
          触发 mismatch 清理、误删相邻岛（实测删过 Navbar），且提示初始无需服务端渲染 -->
     <ToastHost client:only="vue" />
-    <!-- persist 挂在普通包装元素上：整块搬运保留播放器状态（含 audio 不中断），
-         避免 client:only 岛在 swap 中被单独 moveBefore 触发的边界问题 -->
+    <!-- persist 挂在普通包装元素上：整块搬运保留迷你条岛自身状态（浮窗展开/
+         收起、断点监听），并避免 client:only 岛在 swap 中被单独 moveBefore
+         触发的边界问题。音频与播放状态的跨页连续性由 stores/music.ts 的模块
+         单例保证（audio 元素不在 DOM），与 persist 无关。banner 内嵌面板
+         （WelcomeBanner → HeroPlayer）可见时，这个浮窗整体隐藏；没有 banner 的
+         页面（404）与窄于断点的场景仍由它接管 -->
     <div transition:persist="music-player">
       <MusicPlayer client:only="vue" />
     </div>

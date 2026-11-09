@@ -58,9 +58,7 @@ const props = defineProps({
 })
 
 const isScrolled = ref(false)
-const BANNER_HEIGHT = 360
 const NAVBAR_HEIGHT = 56
-const THRESHOLD = BANNER_HEIGHT - NAVBAR_HEIGHT
 const navLinksRef = ref(null)
 const indicatorRef = ref(null)
 
@@ -118,8 +116,18 @@ function isActive(to) {
   return props.currentPath.startsWith(to)
 }
 
+// 刊头高度是动态值：首页桌面端 2026-11 起折叠为视口 2/3（max(calc(100svh/3*2),
+// 360px)，与 HomeHero 的 CSS 同式）；其他页面是 WelcomeBanner 的 420px。
+// 玻璃底触发点 = 刊头滚过一屏导航高度处；每次滚动现算，窗口缩放天然跟随
+function bannerHeight() {
+  if (props.currentPath === '/' && !isMobile.value) {
+    return Math.max((window.innerHeight / 3) * 2, 360)
+  }
+  return 420
+}
+
 function handleScroll() {
-  isScrolled.value = window.scrollY > THRESHOLD
+  isScrolled.value = window.scrollY > bannerHeight() - NAVBAR_HEIGHT
 }
 
 function openSearch() {

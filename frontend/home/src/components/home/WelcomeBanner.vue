@@ -1,13 +1,46 @@
 <template>
   <div class="banner">
     <div class="bg"></div>
-    <div class="content">
-      <h1 class="site-title">yulabu's nest</h1>
-      <h2 class="subtitle">
-        <span>{{ currentText }}</span>
-        <span v-if="isTyping" class="cursor"></span>
-      </h2>
+
+    <!-- 萤火虫：纯 CSS 漂浮光点。坐标/时长是写死的常量表（不用随机数），
+         SSR 与客户端输出一致；z2 在暗角之上、文案之下，不参与交互 -->
+    <div class="fireflies" aria-hidden="true">
+      <i
+        v-for="(f, index) in FIREFLIES"
+        :key="index"
+        :style="{
+          '--x': f.x,
+          '--y': f.y,
+          '--size': f.size + 'px',
+          '--dur': f.dur + 's',
+          '--delay': f.delay + 's',
+          '--drift': f.drift + 'px'
+        }"
+      ></i>
     </div>
+
+    <div class="content">
+      <!-- 左列文案：眉标 → 衬线标题 → 打字机 → 细分隔 → 一句话 -->
+      <div class="copy">
+        <p class="kicker">
+          <AppIcon icon="mdi:sprout" class="kicker-icon" />
+          <span>WELCOME TO MY NEST · {{ year }}</span>
+          <span class="kicker-rule" aria-hidden="true"></span>
+        </p>
+        <h1 class="site-title">yulabu's nest</h1>
+        <h2 class="subtitle">
+          <span>{{ currentText }}</span>
+          <span v-if="isTyping" class="cursor"></span>
+        </h2>
+        <span class="rule" aria-hidden="true"></span>
+        <p class="tagline">记录生活，分享技术，探索未知。</p>
+      </div>
+
+      <!-- 右列播放器：所有用 banner 的页面共用这一份（位置/断点逻辑在
+           HeroPlayer 内部），滚动时它自己收成小卡 -->
+      <HeroPlayer />
+    </div>
+
     <div class="waves">
       <svg class="wave wave-1" viewBox="0 0 2400 120" preserveAspectRatio="none">
         <path d="M0,60 C150,120 350,0 600,60 C850,120 1050,0 1200,60 L1200,120 L0,120 Z" />
@@ -30,7 +63,7 @@
 </template>
 <script setup>
 /**
- * 刊头打字机。文案来自 utils/bannerTexts.ts，由 variant 选组。
+ * 刊头：左文案 + 右播放器（所有页面共用，variant 只选打字机文案组）。
  *
  * 首帧纪律：currentText 初值就是该组第一句（= 该页原静态副标题），
  * SSR 预渲染产物里因此是真实文字而非空白，水合时客户端初值又与之相同，
@@ -38,7 +71,12 @@
  * 的状态开始删字续播，而不是清空重打一遍。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { resolveBannerTexts } from '@/utils/bannerTexts'
+import HeroPlayer from '@/components/home/HeroPlayer.vue'
+// 标题的衬线体：站点已有依赖（@fontsource 自托管），在组件内引入 → 只有用到
+// 刊头的页面带这份 @font-face，404 等无刊头页面不加载
+import '@fontsource/cormorant-garamond/600-italic.css'
 
 const props = defineProps({
   /** 文案组 key，见 utils/bannerTexts.ts；缺省落到首页那组 */
@@ -54,6 +92,22 @@ const switchDelay = 300
 
 const currentText = ref(texts[0] ?? '')
 const isTyping = ref(false)
+
+// 眉标年份：构建期/SSR 与客户端取同一年（跨年瞬间的极端情况不处理）
+const year = new Date().getFullYear()
+
+// 萤火虫位置表：避开左上文案区，主要落在中部与右侧空景。
+// 参数含义：x/y 百分比、size 直径、dur 单次漂移周期、delay 负延迟错峰、drift 漂移幅度
+const FIREFLIES = [
+  { x: '38%', y: '22%', size: 5, dur: 9, delay: -1.5, drift: 26 },
+  { x: '52%', y: '58%', size: 4, dur: 11, delay: -4.2, drift: 18 },
+  { x: '64%', y: '31%', size: 6, dur: 8.5, delay: -2.6, drift: 30 },
+  { x: '73%', y: '68%', size: 4, dur: 12, delay: -6.4, drift: 22 },
+  { x: '86%', y: '42%', size: 5, dur: 10, delay: -3.1, drift: 16 },
+  { x: '45%', y: '76%', size: 3, dur: 13, delay: -8.2, drift: 20 },
+  { x: '58%', y: '12%', size: 4, dur: 10.5, delay: -5.5, drift: 24 },
+  { x: '92%', y: '74%', size: 5, dur: 9.5, delay: -7.1, drift: 14 }
+]
 
 let timer = null
 let textIndex = 0
@@ -101,10 +155,11 @@ onUnmounted(() => {
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: 360px;
+  height: 420px;
   overflow: hidden;
 }
 
+/* 压暗层：垂直暗角 + 居中径向暗角（按氛围时段换色，保持不变） */
 .banner::before {
   content: '';
   position: absolute;
@@ -132,6 +187,19 @@ onUnmounted(() => {
   background:
     linear-gradient(180deg, rgba(6, 14, 26, .18), transparent 42%, rgba(4, 10, 22, .42)),
     radial-gradient(circle at 50% 42%, transparent 0, rgba(6, 12, 24, .30) 100%);
+}
+
+/* 左重右轻的横向压暗：文案从居中改到左侧后，左边需要更深的底才能压住照片 */
+.banner::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(90deg,
+      rgba(6, 20, 14, .58) 0%,
+      rgba(6, 20, 14, .24) 40%,
+      rgba(6, 20, 14, 0) 66%);
+  pointer-events: none;
 }
 
 .bg {
@@ -165,50 +233,123 @@ onUnmounted(() => {
   filter: brightness(0.44) saturate(0.82) hue-rotate(-12deg);
 }
 
+/* ===== 萤火虫 ===== */
+.fireflies {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fireflies i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle,
+      rgba(226, 255, 208, .95) 0%,
+      rgba(158, 232, 136, .55) 45%,
+      rgba(120, 210, 110, 0) 72%);
+  box-shadow: 0 0 10px 3px rgba(170, 240, 150, .28);
+  opacity: .2;
+  animation: firefly-float var(--dur) ease-in-out infinite;
+  animation-delay: var(--delay);
+}
+
+@keyframes firefly-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(.8);
+    opacity: .12;
+  }
+  35% {
+    transform: translate3d(calc(var(--drift) * .6), calc(var(--drift) * -1.4), 0) scale(1);
+    opacity: .9;
+  }
+  70% {
+    transform: translate3d(var(--drift), calc(var(--drift) * -.4), 0) scale(.9);
+    opacity: .3;
+  }
+}
+
+/* ===== 文案列 + 播放器列 ===== */
 .content {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 76px 24px 0;
+  justify-content: space-between;
+  gap: 48px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 76px var(--page-padding) 104px;
+}
+
+.copy {
+  min-width: 0;
+  max-width: 620px;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: rgba(226, 246, 222, .78);
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .24em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+}
+
+.kicker-icon {
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: rgba(190, 235, 170, .92);
+}
+
+.kicker-rule {
+  flex: 0 0 64px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(226, 246, 222, .45), transparent);
 }
 
 .site-title {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: clamp(24px, 5vw, 42px);
-  color: rgba(255, 255, 255, .96);
-  text-shadow: 0 4px 22px rgba(0, 0, 0, .4), 0 1px 2px rgba(0, 0, 0, .3);
-  margin: 0 0 12px;
-  letter-spacing: 3px;
-  text-align: center;
+  margin: 0;
+  color: rgba(255, 253, 246, .97);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(40px, 4.6vw, 64px);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: .01em;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, .38);
 }
 
 .subtitle {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: clamp(18px, 4vw, 42px);
-  color: rgba(255, 255, 255, .94);
-  text-shadow: 0 3px 16px rgba(0, 0, 0, .4);
-  margin: 0;
-  letter-spacing: 4px;
-  text-align: center;
-  height: 1.3em;
-  line-height: 1.3;
+  height: 1.35em;
+  margin: 10px 0 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  color: rgba(255, 250, 240, .95);
+  font-family: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: clamp(18px, 2.4vw, 34px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: .04em;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, .42);
 }
 
 .cursor {
   display: inline-block;
-  width: 3px;
-  height: 1em;
-  background-color: white;
-  margin-left: 6px;
-  vertical-align: middle;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  width: 2px;
+  height: .9em;
+  margin-left: 8px;
+  background-color: rgba(255, 250, 240, .9);
+  box-shadow: 0 0 8px rgba(255, 250, 240, .5);
   animation: blink 1s step-end infinite;
 }
 
@@ -217,6 +358,25 @@ onUnmounted(() => {
   50% { opacity: 0; }
 }
 
+.rule {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: 1px;
+  margin: 20px 0 14px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0));
+}
+
+.tagline {
+  margin: 0;
+  color: rgba(255, 255, 255, .64);
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 13px;
+  letter-spacing: .08em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+}
+
+/* ===== 波浪（四层位移与配色保持原样，只把层叠顺序写清楚） ===== */
 .waves {
   position: absolute;
   bottom: 0;
@@ -278,5 +438,23 @@ onUnmounted(() => {
 @keyframes waveMove {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
+}
+
+/* ===== 响应式 ===== */
+/* ≤1159px 面板由 HeroPlayer 自己隐藏，文案列不再预留右侧空间 */
+@media (max-width: 1024px) {
+  .content {
+    gap: 32px;
+  }
+
+  .copy {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fireflies {
+    display: none;
+  }
 }
 </style>
