@@ -56,7 +56,10 @@ const musicStore = useMusicStore()
 // 回到顶部 8px 内自动展开。8/48 的差值形成滞回，避免贴边抖动。
 const COLLAPSE_AT = 48
 const EXPAND_AT = 8
-const PANEL_MIN_WIDTH = 1160
+// 与刊头可见范围一致：刊头在 ≤768 隐藏（PageFrame 的规则），
+// 所以 769 起内嵌面板就应该存在。改前这里跟 CSS 都卡在 1160，
+// 导致 769–1159 刊头还显示、播放器却被踢到右下角迷你条。
+const PANEL_MIN_WIDTH = 769
 
 const mounted = ref(false)
 const compact = ref(false)
@@ -276,8 +279,9 @@ onUnmounted(() => {
   to { transform: rotate(360deg); }
 }
 
-/* 面板的显示断点：≤1159px 交给右下迷你条（首页与非首页统一一档） */
-@media (max-width: 1159px) {
+/* 面板的显示断点：只跟刊头同步（≤768 刊头隐藏，面板随之隐藏），
+   769–1159 的中等桌面/平板继续由刊头内嵌面板接管，不再落到右下迷你条 */
+@media (max-width: 768px) {
   .hero-player {
     display: none;
   }

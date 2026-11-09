@@ -671,7 +671,8 @@ onUnmounted(() => {
 }
 
 /* ===== 响应式 ===== */
-/* ≤1159px 面板由 HeroPlayer 自己隐藏，文案列不再预留右侧空间 */
+/* 面板与刊头同生共死：≤768 刊头整体隐藏（PageFrame），769 起 HeroPlayer 仍在。
+   ≤1024 只收紧间距；copy 的 max-width 100% 仍由 flex 与 340px 面板分宽度。 */
 @media (max-width: 1024px) {
   .content {
     gap: 32px;
