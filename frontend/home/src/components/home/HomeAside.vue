@@ -13,7 +13,22 @@
       <div class="home-aside__head">
         <b>近影</b>
         <span>Recent frames</span>
-        <a href="/diary">记忆画廊 →</a>
+        <button
+          type="button"
+          class="home-aside__refresh"
+          :disabled="refreshing"
+          :aria-label="refreshing ? '正在换一批近影' : '换一批近影'"
+          title="换一批"
+          @click="refreshDiaries"
+        >
+          <span
+            class="home-aside__refresh-icon"
+            :class="{ 'is-spinning': refreshing }"
+            aria-hidden="true"
+          >
+            <AppIcon icon="material-symbols:refresh" />
+          </span>
+        </button>
       </div>
       <div class="home-aside__frames">
         <a
@@ -84,6 +99,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { getPublicDiaries } from '@/api/diary'
 import { getColumns } from '@/api/column'
 import { createSilentSync, fingerprint } from '@/utils/liveData'
@@ -104,6 +120,12 @@ const props = defineProps({
 
 const diaries = ref((props.initialDiaries || []).slice(0, 3))
 const columns = ref((props.initialColumns || []).slice(0, 2))
+const refreshing = ref(false)
+
+// 首屏固定最新三则；点过刷新后切到 random，静默对账不得再把结果盖回最新
+let diaryMode = 'latest'
+// 第一次刷新才把整座画廊收进池子（pageSize 上限 50），之后只在本地洗牌
+let diaryPool = null
 
 // 近影批注只取第一句：日记正文首行可能很长，右栏只有 220px，
 // 全句会被省略号切在句子中间。标题仍用完整首行（图片 alt / 无障碍标签）。
@@ -143,6 +165,7 @@ const diarySync = createSilentSync({
   load: async () => (await getPublicDiaries(1, 3)).diaries,
   key: diaryFingerprint,
   apply: (list) => {
+    if (diaryMode !== 'latest') return
     diaries.value = (list || []).slice(0, 3)
   }
 })
@@ -155,6 +178,65 @@ const columnSync = createSilentSync({
     columns.value = (list || []).slice(0, 2)
   }
 })
+
+function shuffle(list) {
+  const out = list.slice()
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = out[i]
+    out[i] = out[j]
+    out[j] = tmp
+  }
+  return out
+}
+
+// 池子只收有封面的日记：近影本来就是看图的，纸笺（无图日记）不进随机。
+// 50 是接口 pageSize 上限；画廊是个人规模，串行把剩余页拉完即可。
+async function loadDiaryPool() {
+  if (diaryPool) return diaryPool
+
+  const first = await getPublicDiaries(1, 50)
+  const all = [...first.diaries]
+  for (let page = 2; page <= first.totalPages; page += 1) {
+    const next = await getPublicDiaries(page, 50)
+    all.push(...next.diaries)
+  }
+
+  const seen = new Set()
+  diaryPool = all.filter((diary) => {
+    if (seen.has(diary.id)) return false
+    seen.add(diary.id)
+    return Boolean(diaryCover(diary))
+  })
+  return diaryPool
+}
+
+// 优先给没出现过的；池子不够 3 张再拿当前三张补位。池子只有当前三张时，
+// 至少用洗牌换掉顺序（三张卡的宽度档位会跟着变）。
+function pickDiaries(source, current) {
+  const currentIds = new Set(current.map((diary) => diary.id))
+  const fresh = source.filter((diary) => !currentIds.has(diary.id))
+  if (fresh.length >= 3) return shuffle(fresh).slice(0, 3)
+  const rest = source.filter((diary) => currentIds.has(diary.id))
+  return [...shuffle(fresh), ...shuffle(rest)].slice(0, 3)
+}
+
+async function refreshDiaries() {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    const source = await loadDiaryPool()
+    const picked = pickDiaries(source, diaries.value)
+    if (!picked.length) return
+    // 池子就绪后再切 random：取数失败时仍允许静默对账修正最新三则
+    diaryMode = 'random'
+    diaries.value = picked
+  } catch {
+    // 取数失败保留当前三张，下次点击再试
+  } finally {
+    refreshing.value = false
+  }
+}
 
 onMounted(() => {
   // 构建期没拿到数据时保持空态（首页对应列也不渲染），不在首屏补请求
@@ -214,6 +296,51 @@ onMounted(() => {
 
 .home-aside__head a:hover {
   text-decoration: underline;
+}
+
+.home-aside__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-left: auto;
+  padding: 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--color-primary-hover);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.home-aside__refresh:hover:not(:disabled) {
+  background: rgba(var(--color-primary-rgb), 0.1);
+  color: var(--color-primary);
+}
+
+.home-aside__refresh:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.home-aside__refresh:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.home-aside__refresh-icon {
+  display: inline-flex;
+  font-size: 17px;
+  line-height: 1;
+  transform-origin: center;
+}
+
+.home-aside__refresh-icon.is-spinning {
+  animation: home-aside-spin 0.8s linear infinite;
+}
+
+@keyframes home-aside-spin {
+  to { transform: rotate(360deg); }
 }
 
 /* ---------- 近影：相纸 + 胶带 + 批注 ---------- */
@@ -444,6 +571,10 @@ onMounted(() => {
   .home-aside__frame,
   .home-aside__col img {
     transition: none;
+  }
+
+  .home-aside__refresh-icon.is-spinning {
+    animation: none;
   }
 
   .home-aside__frame:hover,

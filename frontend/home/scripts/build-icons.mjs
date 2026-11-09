@@ -12,6 +12,8 @@ const ICONS = {
   'material-symbols': [
     // TagBox
     'label-outline', 'label-off-outline',
+    // HomeAside 近影「换一批」
+    'refresh',
     // Pagination
     'chevron-left', 'chevron-right',
     // PersonalCard / PostList
