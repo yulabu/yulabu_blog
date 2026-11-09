@@ -10,13 +10,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // 全站图标清单（与模板中 icon="..." / :icon="..." 的取值保持同步）
 const ICONS = {
   'material-symbols': [
-    // TagBox
-    'label-outline', 'label-off-outline',
     // HomeAside 近影「换一批」
     'refresh',
     // Pagination
     'chevron-left', 'chevron-right',
-    // PersonalCard / PostList
+    // PostList / AboutContent
     'auto-awesome', 'edit-note', 'article-outline', 'close',
     'description-outline', 'arrow-outward-rounded', 'person-outline',
     'schedule-outline', 'arrow-forward-rounded',

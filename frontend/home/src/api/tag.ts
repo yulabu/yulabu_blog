@@ -7,10 +7,9 @@ export interface Tag {
   count: number
 }
 
-// 同一页存在两个 TagBox 实例：PageFrame 的左栏一个、HomeView 里给移动端的一个
-// （后者只靠 CSS display:none 隐藏，组件照样挂载并触发自己的同步），各调一次
-// getTags 会让首页打两次 GET /tags。模块级短时缓存让它们共用同一个请求 ——
-// 与 stores/tagFilter.ts 同为「模块单例」模式。TTL 很短，软导航后仍会重新取。
+// 首页的索引带与标签数据都在 HomeView 一个岛里，同一次页面加载只会取一次；
+// 缓存留给「同一页多个消费者 / 软导航立刻回首页」的场景（模块级短时缓存，
+// 与 stores/ 的模块单例同一套做法）。TTL 很短，软导航后仍会重新取。
 const TAGS_TTL_MS = 2000
 let cached: { at: number; promise: Promise<Tag[]> } | null = null
 

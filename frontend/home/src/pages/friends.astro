@@ -11,9 +11,8 @@ const links = await apiSoft(getFriendLinks())
 ---
 
 <Layout title="友链">
-  <!-- 与首页/归档/日记同一套骨架：左栏的常驻个人卡片在这几页之间是同一个 DOM 节点
-       （同一个 persist key personal-card），切换时整块搬运、位置不变。
-       rail 槽留空——友链页左栏只放卡片。 -->
+  <!-- 与首页/归档/专栏同一套骨架（PageFrame 的 framed 阅读宽度，1120）。
+       个人卡片与左栏 2026-11 退场，这里不再有 rail。 -->
   <PageFrame variant="friends">
     <FriendsView client:load initialLinks={links ?? []} />
   </PageFrame>

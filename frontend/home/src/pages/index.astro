@@ -1,7 +1,6 @@
 ---
 import Layout from '@/layouts/Layout.astro'
 import PageFrame from '@/components/astro/PageFrame.astro'
-import TagBox from '@/components/home/TagBox.vue'
 import HomeView from '@/islands/HomeView.vue'
 import { getPosts, POSTS_PAGE_SIZE } from '@/api/post'
 import { getTags } from '@/api/tag'
@@ -24,23 +23,16 @@ const [posts, tags, diaries, columns] = await Promise.all([
 ---
 
 <Layout>
-  <!-- 页面骨架提到 Astro 层：常驻个人卡片靠 .astro 里的 transition:persist 才能跨页
-       （写在 Vue SFC 里 Astro 不会识别）。刊头由 PageFrame 的 header 统一渲染并
-       跨页常驻（首页就是 full 状态），这里不再覆盖 banner 槽。
+  <!-- 刊头由 PageFrame 的 header 统一渲染并跨页常驻（首页就是 full 状态），
+       这里不再覆盖 banner 槽。
 
        注意 slot 属性要挂在普通元素上，不能直接挂在 Vue 岛组件上：
        Astro 传给框架组件的 slot 会作为 fallthrough 属性进入 Vue，而服务端渲染时
        Astro 不输出该属性 → 水合属性不匹配告警（实测）。 -->
   <PageFrame>
-    <div slot="rail">
-      <!-- 标签筛选跟随常驻卡片放在左栏；它与中栏 PostList 分属不同岛，
-           通过 stores/tagFilter.ts 的模块级共享状态联通。
-           client:visible：左栏在 ≤1024px 是 display:none（PageFrame 的规则），
-           窄屏这个实例永不水合 —— 移动端真正的标签 UI 是 HomeView 内那个
-           （.mobile-tag-box），所以这里既不缺功能，又少了一个岛的水合和
-           一次重复的 GET /api/tags。 -->
-      <TagBox client:visible initialTags={tags ?? []} />
-    </div>
+    <!-- 标签筛选不再是左栏里的一张卡：它是 HomeView 内的索引带（TagIndex），
+         横跨内容区顶部，与文章列表同属一个岛。
+         左栏随个人卡片在 2026-11 一起退场，页面骨架不再有 rail 槽。 -->
     <HomeView
       client:load
       initialPosts={posts ?? {}}

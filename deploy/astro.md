@@ -19,7 +19,7 @@ frontend/home/dist/
 - 按需 SSR（prerender = false）：`/post/[id]`、`/columns/[id]`、`/404`
   - 服务端 fetch 本机后端拼完整 HTML（per-post og:title / og:image / canonical）
   - 后端不可达或文章不存在 → Astro.rewrite('/404')
-- 首页 `/`、归档 `/archive`、日记 `/diary` 的左栏是**同一个常驻岛**（个人卡片，`data-astro-transition-persist="personal-card"`，由 `components/astro/PageFrame.astro` 渲染）。这三页都必须输出该 key，切换时才搬运而不是重建 —— 改动这几个页面的骨架时别把 persist 包装删掉
+- 页面骨架 `components/astro/PageFrame.astro` 只剩「刊头 + 内容容器」：`framed`（默认）给内容页统一的 1120px 阅读宽度，`framed={false}` 的页面自己给容器。**个人卡片与 300px 左栏已在 2026-11 删除**（连同 `transition:persist="personal-card"`）；旧的部署检查项「左栏 persist key 必须一致」随之作废
 
 SSR 取数环境变量：`API_BASE_URL`（默认 `http://127.0.0.1:3000/api`）。
 standalone 产物**不自动读 .env**，必须由 pm2 环境变量注入。

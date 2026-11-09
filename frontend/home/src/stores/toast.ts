@@ -7,7 +7,7 @@ export type ToastType = 'success' | 'error' | 'info'
  *
  * 触发方与被渲染方分属不同岛（文章岛里 toast 一句，Layout 的 ToastHost 岛负责画），
  * 所以状态放模块作用域：同一份 ESM 模块图，同页所有岛 import 到的是同一个 ——
- * 与 stores/ui.ts、stores/tagFilter.ts 同一套做法（pinia 在各岛各注一份，跨岛不同步）。
+ * 与 stores/ui.ts、stores/music.ts 同一套做法（pinia 在各岛各注一份，跨岛不同步）。
  *
  * 只在客户端调用（都在 catch 分支里），SSR 期不会写这个模块。
  */

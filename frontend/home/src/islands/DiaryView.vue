@@ -229,9 +229,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 日记页走单列骨架（withRail=false），个人卡片不渲染，照片墙铺满内容列。
-   骨架在单列模式用 display:contents，不提供网格 max-width / 内边距，
-   所以这里自己给页面宽度与留白（与 PageFrame 两列模式的 1320 / 24px 对齐）。 */
+/* 日记页自己给宽度（PageFrame framed=false），照片墙铺满内容列。
+   骨架在该模式用 display:contents，不提供 max-width / 内边距，
+   所以这里自己给页面宽度与留白。 */
 .diary-page {
   width: 100%;
   max-width: 1320px;

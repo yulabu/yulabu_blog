@@ -104,7 +104,7 @@ certbot renew --dry-run
 
 ### 3. 域名与对外链接
 - 对外分享 / 友链自抓取统一用 blog.yulabu.cn：服务器本机 yulabu.cn 解析失败（hairpin/DNS 问题），blog 子域终端验证可通
-- 站点级 og:url / og:image / og:avatar 在 frontend/home/src/layouts/Layout.astro（site 配置在 astro.config.mjs），必须指向可抓的有效域名（blog 子域）；og:avatar 是社区约定扩展（2026-10-04 加），内容为 `/avatar.webp`（public/ 下与个人卡片同图的稳定地址，勿引用 /_astro 哈希产物），只是对外暴露的头像声明——我们的抓图逻辑不读它
+- 站点级 og:url / og:image / og:avatar 在 frontend/home/src/layouts/Layout.astro（site 配置在 astro.config.mjs），必须指向可抓的有效域名（blog 子域）；og:avatar 是社区约定扩展（2026-10-04 加），内容为 `/avatar.webp`（public/ 下与友链页站长信息卡同图的稳定地址，勿引用 /_astro 哈希产物），只是对外暴露的头像声明——我们的抓图逻辑不读它
 - 改 OG 标签后必须重 npm run build（home）；文章/专栏详情页 og 标签由 SSR 实时生成（post/[id].astro、columns/[id].astro），发新文章无需构建
 - 文章分享（复制链接 / 分享海报二维码）统一走 canonical origin `blog.yulabu.cn`：`post/[id].astro` 把 `Astro.site` 的 origin 作为**必填 prop（siteOrigin，不设默认值）**传入 PostDetailView → SharePanel，弹层里 `shareUrl` 是链接文本与海报二维码的唯一共同来源。海报是纯前端 Canvas 产物（`composables/useSharePoster.ts`，5:6 白底圆角卡 900×1080 逻辑尺寸 @2x 导出 PNG：封面满铺到顶 + 左下日期角标 + 标题/竖条摘要 + 头像署名 + 右侧码，固定配色不随访客主题变）：qrcode 包**只准用 `create()` 取模块矩阵自绘圆点码**（禁用其 toCanvas/toDataURL 等默认渲染器，三个定位角画圆角方块环保扫码率）；封面跨域按 `crossOrigin='anonymous'` 尝试，加载失败/超时（4s）降级「浅绿底+首字」，`toDataURL` 抛画布污染错误时自动换兜底封面重绘导出（双保险）。SharePanel 弹层只留海报预览 +「复制链接/保存海报」双按钮，自带 body 滚动锁——释放只有 `restoreBodyOverflow()` 这一个幂等实现（遮罩/ESC/关闭按钮/离场动画结束全走它），`onBeforeUnmount` 兜底调用；整弹层经 `defineAsyncComponent` 懒加载，文章页首屏 JS 零增重。复制文本统一走 `composables/useClipboard.ts` 的 `copyText`（FriendsView 同用）
 
@@ -189,19 +189,17 @@ certbot renew --dry-run
 - 文章过渡卡片：**常驻遮罩岛 PostSplash.vue**（client:only + 外包 div transition:persist，与 MusicPlayer 同模式）——点击文章瞬间在当前页弹出（数据取自被点击条目：markPostSplash(post) 挂 window.__yulabuSplash + 广播 yulabu:post-splash 事件，四个调用点：列表/归档/专栏目录/上下篇），文章 SSR 在卡片背后加载；astro:after-swap 时 URL 匹配才从点击起算满 2s（SPLASH_DWELL_MS）淡出，SSR 慢则显示到加载完（SPLASH_MAX_MS=6s 兜底），中途改点其他页立即隐藏。post/[id].astro 不再烘焙卡片（无 JS/直接访问/爬虫/分享链接无事件，卡片永不出现）。勿用 sessionStorage 传卡信号（ClientRouter 重建脚本场景不可靠，实踩）；persist 勿直接挂 astro-island（moveBefore 边界 bug，实踩）
 - md-editor-v3 扩展全本地化（utils/mdEditorSetup.ts，_app.ts 与 Layout 双侧引入）：config() 注入本地 highlight.js/lib/common 实例 + 本地主题 css（highlight.js/styles/*.css?url），MdPreview 加 no-katex/no-mermaid/no-echarts——**根除 unpkg.com 运行时外链**（该域被 Edge 列入跟踪器名单，每次整页加载文章注入 7 个外链触发 Tracking Prevention 刷屏）；服务端与客户端同一实例保证 SSR 代码块高亮与水合一致；vite.optimizeDeps.include: ['md-editor-v3'] 固化预包（dev 重启后旧 hash 504 Outdated Optimize Dep 的减发措施，dev 专属现象）
 - **LXGW 文楷字体自托管，桌面与移动统一**：npm 依赖 lxgw-wenkai-webfont（1.7.0），**只引 regular + bold 两档**（`lxgwwenkai-regular.css` / `lxgwwenkai-bold.css`）—— 这是唯一"用不上"的部分：Mono 三档与 Light 一档经全站 grep 确认零引用（582 条 @font-face → 194 条，字体 CSS 565 KB → 183 KB）。以 `?url` 导入后由 `Layout.astro` 用 `<link rel="stylesheet" media="print" onload="…">` 非阻塞引入；**不能写回 main.css 的 `@import`**：那样会与全局样式合并成一个渲染阻塞样式表（实测 565 KB / gzip 217 KB，占首屏阻塞资源 223 KiB 中的 212 KiB）。woff2 子集 194 个 / 约 9.2 MB 随构建进 `dist/_astro`，浏览器按 unicode-range 按需加载。**不要再按视口砍字体**：曾试过移动端不加载，实测首页可省 590 KB、archive 可省 1,007 KB，但桌面/移动观感会不一致，已被否决
-- **隐藏容器里的资源与岛都要能被"不加载"**：`<img>` 加 `loading="lazy"`（懒加载图在 `display:none` 子树里永不与视口相交 → 永不请求；桌面端在首屏内仍立即加载）、Astro 岛用 `client:visible`（容器被 CSS 永久隐藏 → IntersectionObserver 永不触发 → 不下发该岛的 JS、不水合）。**约定：给 `client:visible` 的岛，其容器若改回可见必须同步把指令改回 `client:load`**（否则该岛在窄屏静默失效）。当前用例：`PageFrame` 的 `WelcomeBanner`（≤768px 隐藏，含播放器）、首页左栏 `TagBox`（≤1024px 隐藏，顺带消掉它那次重复的 `/api/tags`）
+- **隐藏容器里的资源与岛都要能被"不加载"**：`<img>` 加 `loading="lazy"`（懒加载图在 `display:none` 子树里永不与视口相交 → 永不请求；桌面端在首屏内仍立即加载）、Astro 岛用 `client:visible`（容器被 CSS 永久隐藏 → IntersectionObserver 永不触发 → 不下发该岛的 JS、不水合）。**约定：给 `client:visible` 的岛，其容器若改回可见必须同步把指令改回 `client:load`**（否则该岛在窄屏静默失效）。当前用例：`PageFrame` 的 `WelcomeBanner`（≤768px 隐藏，含播放器）
 - Layout 无 cdn.jsdelivr.net 字体外链——**站点第三方域名请求 = 0**（Edge Tracking Prevention/国内 jsdelivr 不稳双收益）。控制台最后的 [Intervention]/message channel 报错为浏览器/扩展自身行为，任何站点无法消除
 - 依赖：astro/@astrojs/vue/@astrojs/node + devDeps @astrojs/check；vue-router/vite/vue-tsc 已移除；md-editor-v3 的 MdPreview 已验证可在 Node SSR 渲染（含代码高亮）
 - dev 工作流：根目录 npm run dev:home = server(3000) + astro dev(5174，vite proxy /api、/uploads)；本地验证 SSR 用 `node dist/server/entry.mjs`（standalone，不自动读 .env，API_BASE_URL 走 pm2 env 注入）
 - 死代码：src/_archive/（MapView 世界地图，未接线；tsconfig/依赖扫描已排除，不参与构建）；加载遮罩 TopProgressBar/LoadingOverlay 与 src/router、src/main.ts、src/App.vue 已删除（文章过渡卡片接棒加载体验）
 
-- **跨页常驻岛：个人卡片（2026-09；友链 2026-10-04、专栏加入）**——**首页 / 归档 / 友链 / 专栏**左栏是同一个 DOM 节点，这些页面之间来回切换零重建、位置不动（实测 absTop 388 / left 84 / 300×330 全程一致，且节点上的 JS 属性仍在）。**日记页 2026-11 起改单列（withRail=false），不再渲染个人卡片，照片墙铺满内容列**。
-  - **`transition:persist` 只在 `.astro` 模板里生效**：Astro 编译期把它改写成 `data-astro-transition-persist`，ClientRouter 才认；写在 Vue SFC 里只是原样透传一个属性。所以卡片必须由 Astro 渲染 → 新增 `src/components/astro/PageFrame.astro` 作为页面骨架（全宽刊头槽 + 左栏 rail + 主内容 main），首页/归档/友链/专栏都用它，各页的 persist key 必须同名（`personal-card`）。persist 挂在普通 div 上，不要直接挂 astro-island（moveBefore 边界 bug）
-  - 骨架左栏 ≤1024px 隐藏（沿用原首页左栏约定）；归档页、友链页、专栏页左栏除卡片不放别的（rail 槽留空），首页 rail 槽放 TagBox
-  - `HomeView.vue` / `ArchiveView.vue` / `DiaryView.vue` 已退化为纯内容（DiaryView 单列 `withRail={false}`，照片墙铺满内容列）；About / PostDetail 走 `PageFrame.astro` 的 `withRail={false}` 单列模式（Columns / ColumnDetail 仍两列，带个人卡片；友链 2026-10-04 起双列加入上面的常驻卡片家族），`SitePageFrame.vue` 已删除 —— **骨架全站唯一**，刊头（WelcomeBanner）因此成为与视图平级的 client:visible 岛
+- **左栏与个人卡片已退场（2026-11）**：原先首页/归档/友链/专栏共用同一个 `transition:persist="personal-card"` 的 300px 左栏，但那张卡一走，四页的左栏就空了（归档/友链/专栏的 rail 槽本来没别的内容）。现在 `PageFrame.astro` 只有「刊头 + 一个内容容器」：`framed`（默认）给内容页统一的 1120px 阅读宽度，`framed={false}` 的页面（日记/关于/文章/占位）自己给容器、包装元素 `display: contents`。随之删除：`PersonalCard.vue`、`TagBox.vue`、`stores/tagFilter.ts`、PageFrame 的 rail / withRail / persist key。`SitePageFrame.vue` 早已删除，**骨架全站唯一**
+- **首页标签索引带（`TagIndex.vue`）**：挂在 `HomeView` 内容顶部、与 `PostList` 同岛，选中态就是 HomeView 的一个 ref（不再需要跨岛单例）。**长大规则**：折叠态永远一行，只放篇数最多的 `VISIBLE`（=8）个；其余收在「N 个标签 ⌄」里，点开才在两条发丝线之内往下长；选中的标签不在前 8 时钉在第一位（挤掉最后一位，行宽不变）；排序按篇数降序 + id 升序（确定性排序，SSR 与客户端一致）。≤768px 隐藏「索引」标签、标签横滑并右缘淡出
   - 音乐播放器（MusicPlayer）的**完全展开白名单**是 `EXPAND_PATHS = ['/']`：桌面端只在首页展开成完整面板，日记页与其余页面是迷你条；移动端 ≤768px 一律迷你条。它靠 `transition:persist` 跨页存活，所以这里只改「在哪几页展开」，播放状态不受影响
-  - **slot 属性不能直接挂在 Vue 岛组件上**：Astro 传给框架组件的 slot 会作为 fallthrough 属性进入 Vue，而服务端渲染时 Astro 不输出该属性 → 水合属性不匹配告警（实测首页 banner/rail 两处）。要包一层普通元素：`<div slot="rail"><TagBox client:load /></div>`
-- **标签筛选的跨岛共享状态（stores/tagFilter.ts）**：TagBox 现在挂在骨架左栏、PostList 在中栏，二者分属不同岛，Astro 传给岛的 props 又是静态的，所以用**模块级 ref**（同一份 ESM 模块图，同页所有岛共享同一实例）。**不要用 pinia**（已删除）——每个岛是独立 app 实例、store 各注一份互不同步；也不要绕 DOM 事件，模块单例更简单。新增跨岛共享状态时沿用这个模式
+  - **slot 属性不能直接挂在 Vue 岛组件上**：Astro 传给框架组件的 slot 会作为 fallthrough 属性进入 Vue，而服务端渲染时 Astro 不输出该属性 → 水合属性不匹配告警（实踩）。要包一层普通元素再挂 `client:*`
+- **跨岛共享状态用模块级 ref**：`tagFilter` 已随索引带删除（同岛不再需要），但模式不变——需要跨岛共享时用 `stores/` 的模块单例（同一份 ESM 模块图，同页所有岛共享同一实例），如 `stores/music.ts`、`stores/ui.ts`。**不要用 pinia**（已删除，每岛独立 app 实例、store 各注一份互不同步），也不要绕 DOM 事件
 - **预渲染页在构建期烘焙真实内容**：5 个列表页 frontmatter 顶层 await `src/api/*`（包一层 `apiSoft` 做 fail-soft）取数并经 props 注入岛，产物 HTML 里就是真实文章/标签/专栏/日记/友链（首屏不再先闪「加载中」空壳，爬虫/分享可读）
   - **必须 fail-soft**：取数失败一律返回空值、绝不拦构建（实测死后端仍构建成功，各页打印 `[api] GET /xxx 取数失败…该页已降级` 告警并退化为客户端取数）。代价：**构建时需后端可达**才能烘焙出内容
   - **烘焙切片必须与客户端对账切片一致**（/posts 用 `limit`、/diaries 用 `pageSize`；PostList 的 PAGE_SIZE 与 index.astro 的 fetchPosts 必须同值），否则指纹永不相等 → 每次访问无谓重绘
@@ -253,7 +251,7 @@ certbot renew --dry-run
   `pages/`（路由 + 取数 + 组装）→ `layouts/` `components/` `islands/`（页面级岛）→ `stores/` `api/` `utils/`。
   `api/`、`utils/` 不许 import 组件与 store；`components/ui/` 不许 import 业务模块；`islands/`、`components/`
   不许 import pages/layouts。`components/astro/` 里 import 的 `.vue` 必须显式带 `client:*`，
-  有意零 JS 的（PersonalCard、页脚 AppIcon）登记进脚本的 `STATIC_VUE_ALLOW`。
+  有意零 JS 的（页脚 AppIcon、AboutContent）登记进脚本的 `STATIC_VUE_ALLOW`。
 - **数据层只有一个传输**：`api/client.ts` 是唯一认识 URL 前缀 / 超时 / 错误形状的地方（同构：构建期、SSR、
   浏览器同一实现，浏览器走相对 `/api`、服务端走 `API_BASE_URL`；服务端超时 4s 是 fail-soft 的前提）。
   四个出入口：`apiGet`/`apiPost`（抛 ApiError）、`apiTry`/`apiTryDetail`（判别联合；详情页 404 分流 +
@@ -277,10 +275,8 @@ certbot renew --dry-run
 - **页面状态三态齐全**：加载用 `Skeleton`（不再写「加载中...」）；失败用
   `ContentState kind="error" retry-text="重新加载" @retry="..."`（页面上留可重试出口，不只弹 toast）；空用
   `ContentState kind="empty"`。
-- **骨架全站唯一**：`components/astro/PageFrame.astro`（`withRail` 决定两列还是单列；单列用 `display: contents`
-  的包装保证不留内边距与层叠上下文）。刊头 WelcomeBanner 是与视图平级的 client:visible 岛。
-  注意：`withRail` 两列模式下，`HomeView` 的 `.home-layout` **第二条轨道是预留空列**，删掉它会让内容列
-  从 604px 变 640px（实测页面高度 +19px）——那是视觉变化，不是清理。
+- **骨架全站唯一**：`components/astro/PageFrame.astro`（`framed` 决定是否用骨架自带的 1120px 阅读容器；
+  `framed={false}` 用 `display: contents` 的包装保证不留内边距与层叠上下文）。刊头 WelcomeBanner 是与视图平级的 client:visible 岛。
 - **导航栏（2026-11）**：`src/utils/navigation.ts` 的 `NAV` 树是唯一出处（首页 + 日常/文章/关于 三个分组；
   `NavItem` = key/label/href/icon/status，`NavGroup` = key/label/en/icon/match/items，**没有 blurb/meta**）。
   分组是可展开入口——trigger 是 `button`，**点击只展开、不跳转**，只有 `items` 是链接；分组另有

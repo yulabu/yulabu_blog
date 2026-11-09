@@ -8,9 +8,9 @@ import '@fontsource/cormorant-garamond/600-italic.css'
 ---
 
 <Layout title="关于">
-  <!-- 单列页：骨架只提供外壳与刊头（withRail=false）。
+  <!-- 自带宽度的页面：骨架只提供外壳与刊头（framed=false）。
        内容本身是零 JS 的 Astro 组件，这一页不挂任何 Vue 岛 -->
-  <PageFrame variant="about" withRail={false}>
+  <PageFrame variant="about" framed={false}>
     <AboutContent />
   </PageFrame>
 </Layout>

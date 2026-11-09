@@ -78,7 +78,6 @@ assert('② components/ui 不依赖业务层', () => {
 // ③ Astro 里的 Vue 组件必须显式声明要不要水合
 // 有意零 JS 的：由 Astro 直接渲染成静态 HTML，本文件里的用法都带注释说明
 const STATIC_VUE_ALLOW = {
-  'src/components/astro/PageFrame.astro': ['PersonalCard'],
   // AppIcon 同步渲染 getIcon 的 body（SSR/客户端输出一致），本来就不需要水合，
   // 页脚用它渲染 GitHub/Email 图标是静态件用法
   'src/components/astro/SiteFooter.astro': ['AppIcon'],

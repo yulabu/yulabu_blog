@@ -17,7 +17,7 @@ function getBooleanFromSession(key: string, defaultValue: boolean): boolean {
 /**
  * 跨岛共享状态：**全部放模块作用域**（改前 theme 在模块级、homeHeroCollapsed 在 pinia 里，
  * 两种机制混在一个文件里）。各岛是独立 Vue app 实例、pinia 各注一份，而模块级 ref 是同一份
- * ESM 模块图的单例 —— 同页所有岛 import 到的是同一个 —— 与 stores/tagFilter.ts 同一套做法。
+ * ESM 模块图的单例 —— 同页所有岛 import 到的是同一个 —— 与 stores/music.ts 同一套做法。
  *
  * 三分法（与 utils/、composables/ 的边界）：
  *   stores/      跨岛共享的**状态**（模块级单例，全页唯一）

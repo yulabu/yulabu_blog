@@ -11,9 +11,9 @@ const diaries = await apiSoft(getPublicDiaries(1))
 ---
 
 <Layout title="记忆画廊">
-  <!-- 记忆画廊（原日记页）用单列骨架（withRail=false）：不渲染左栏个人卡片，
-       照片墙铺满内容列；页面自己的 max-width 与留白在 DiaryView 里给。 -->
-  <PageFrame variant="diary" withRail={false}>
+  <!-- 记忆画廊（原日记页）自带宽度的骨架（framed=false）：照片墙铺满页面，
+       页面自己的 max-width 与留白在 DiaryView 里给。 -->
+  <PageFrame variant="diary" framed={false}>
     <DiaryView client:load initialDiaries={diaries ?? {}} />
   </PageFrame>
 </Layout>

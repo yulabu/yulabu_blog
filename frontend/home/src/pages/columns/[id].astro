@@ -35,8 +35,7 @@ const ogImage = column.cover || '/og-image.jpg'
 ---
 
 <Layout title={column.name} description={description} ogImage={ogImage}>
-  <!-- withRail：详情页归队左栏个人卡片 persist 家族（与专栏列表同 key personal-card），
-       CD 揭幕换页时卡片同位置存活；≤1024px 左栏由 PageFrame 隐藏 -->
+  <!-- 详情页用骨架自带的阅读宽度（framed 默认 true），与专栏列表同一版心 -->
   <PageFrame variant="column-detail">
     <ColumnDetailView client:load initialColumn={column} columnId={column.id} />
   </PageFrame>

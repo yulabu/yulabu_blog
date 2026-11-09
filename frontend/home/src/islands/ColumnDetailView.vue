@@ -125,7 +125,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* PageFrame withRail 模式下容器宽度与内边距由骨架提供，这里只做纵向排列 */
+/* PageFrame framed 模式下容器宽度与内边距由骨架提供，这里只做纵向排列 */
 .column-detail {
   display: flex;
   flex-direction: column;

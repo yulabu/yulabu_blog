@@ -1,32 +1,41 @@
 <template>
-  <div class="home-layout" :class="{ 'is-single': !hasAside }">
-    <main class="center">
-      <TagBox class="mobile-tag-box" :initial-tags="initialTags" @select="onTagSelect" />
-      <PostList
-        :category-id="activeTagId"
-        :search-query="searchQuery"
-        :initial-data="initialPosts"
-        @clear="onClear"
-      />
-    </main>
-
-    <!-- 右栏：近影 + 专栏。原来播放器搬去刊头后空出来的位置现在由它接管；
-         构建期没拿到任何一边的数据时整列不渲染，列表回到满宽 -->
-    <HomeAside
-      v-if="hasAside"
-      :initial-diaries="initialDiaries"
-      :initial-columns="initialColumns"
+  <div class="home">
+    <!-- 标签索引带：横跨内容区顶部（列表 + 右栏之上），生命周期与文章列表同属一个岛，
+         选中态直接由本组件的 ref 驱动，不再需要跨岛共享状态 -->
+    <TagIndex
+      class="home-tags"
+      :initial-tags="initialTags"
+      :active-tag-id="activeTagId"
+      @select="onTagSelect"
     />
+
+    <div class="home-layout" :class="{ 'is-single': !hasAside }">
+      <main class="center">
+        <PostList
+          :category-id="activeTagId"
+          :search-query="searchQuery"
+          :initial-data="initialPosts"
+          @clear="onClear"
+        />
+      </main>
+
+      <!-- 右栏：近影 + 专栏。原来播放器搬去刊头后空出来的位置现在由它接管；
+           构建期没拿到任何一边的数据时整列不渲染，列表回到满宽 -->
+      <HomeAside
+        v-if="hasAside"
+        :initial-diaries="initialDiaries"
+        :initial-columns="initialColumns"
+      />
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { navigate } from 'astro:transitions/client'
-import TagBox from '@/components/home/TagBox.vue'
+import TagIndex from '@/components/home/TagIndex.vue'
 import PostList from '@/components/home/PostList.vue'
 import HomeAside from '@/components/home/HomeAside.vue'
-import { activeTagId, clearActiveTag } from '@/stores/tagFilter'
 
 // 构建期烘焙数据（index.astro 注入），原样透传给子组件；空值由子组件兜底自行拉取。
 // 不写 default：Astro 对 JS SFC 的函数式 default 会破坏 .vue 的类型生成
@@ -42,26 +51,27 @@ const hasAside = computed(
   () => (props.initialDiaries?.length || 0) > 0 || (props.initialColumns?.length || 0) > 0
 )
 
-// 说明：本组件负责「文章列表 + 右栏」。全屏 Hero、常驻个人卡片左栏已上移到
-// Astro 层（pages/index.astro + components/astro/PageFrame.astro）——
-// 卡片要跨页 persist 就必须由 .astro 渲染，Hero 跟着一起走是为了保持
-// 「刊头全宽、下方两列」的原结构不变。
+// 说明：本组件负责「索引带 + 文章列表 + 右栏」。全屏 Hero 与页面容器已上移到
+// Astro 层（pages/index.astro + components/astro/PageFrame.astro）；
+// 个人卡片与左栏 2026-11 退场，标签筛选从栏内小卡变成内容顶部的索引带。
 
 // 水合稳态初值：SSR（静态预渲染）与客户端首帧一致为无搜索态，
 // 真实搜索词在 onMounted 从 URL 同步（PostList 头部随后切换到搜索结果态）
 const searchQuery = ref('')
 
+// 标签筛选状态（null = 全部）。索引带与 PostList 同岛，一个 ref 就够
+const activeTagId = ref(null)
+
 onMounted(() => {
   searchQuery.value = new URLSearchParams(window.location.search).get('q') || ''
 })
 
-// 标签选中态是跨岛共享的（左栏 TagBox 与中栏 PostList 分属不同岛）
 function onTagSelect(id) {
   activeTagId.value = id
 }
 
 function onClear() {
-  clearActiveTag()
+  activeTagId.value = null
   if (searchQuery.value) {
     navigate('/')
   }
@@ -70,14 +80,14 @@ function onClear() {
 
 <style scoped>
 /* 主内容栅格：文章列表 + 右栏（近影 / 专栏）。
-   原来 640 + 280 空列的分配改为 1fr + 220 + 16 —— 列表拿到空列的大部分宽度
-   （1440 视口约 712px，改前 640），右栏放近影与专栏。左栏由 PageFrame 提供。 */
+   去掉左栏后内容框收到 1120（PageFrame 给），列表 1fr + 右栏 220：
+   1440 视口下列表约 832（改前 712），右栏不变。 */
 .home-layout {
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
-  gap: 16px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -118,13 +128,8 @@ function onClear() {
   z-index: 1;
 }
 
-.mobile-tag-box {
-  display: none;
-}
-
 /* 响应式降级
  * @lg 1180px  右栏落到列表下方（HomeAside 同步把近影改成横排）
- * @sm 768px   单列，标签移到内容顶部
  */
 @media (max-width: 1180px) {
   .home-layout {
@@ -139,16 +144,13 @@ function onClear() {
     width: 100%;
     max-width: 760px;
   }
-}
 
-@media (max-width: 768px) {
-  .home-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mobile-tag-box {
-    display: block;
-    margin-bottom: 16px;
+  /* 索引带跟着列表收，否则它的左右边线会比文章卡宽出一截 */
+  .home-tags {
+    width: 100%;
+    max-width: 760px;
+    margin-right: auto;
+    margin-left: auto;
   }
 }
 </style>
