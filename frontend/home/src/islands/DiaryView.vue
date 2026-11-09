@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
 .lightbox-img {
   max-width: 92vw;
   max-height: 88vh;
-  border-radius: 8px;
+  border-radius: 4px;
   object-fit: contain;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
 }

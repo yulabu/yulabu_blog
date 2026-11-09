@@ -208,7 +208,7 @@ onMounted(() => {
 
 .archive-card {
   padding: 28px 32px 24px;
-  border-radius: 16px;
+  border-radius: 4px;
   /* 全局 reset 给所有元素设了 sans-serif；这里把整张索引的默认字体
      拉回站点 UI 栈，具体标题/日期/花体再由各自规则覆盖 */
   font-family: var(--font-ui);
@@ -269,7 +269,7 @@ onMounted(() => {
   gap: 5px;
   padding: 7px 12px;
   border: 1px solid rgba(var(--color-accent-rgb), 0.18);
-  border-radius: 12px;
+  border-radius: 3px;
   background: rgba(var(--color-accent-rgb), 0.09);
   color: var(--color-text);
   font-family: var(--font-ui);
@@ -314,7 +314,7 @@ onMounted(() => {
   padding: 14px 8px 10px;
   border: 0;
   border-bottom: 1px solid var(--border-divider);
-  border-radius: 8px 8px 0 0;
+  border-radius: 4px 4px 0 0;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -430,7 +430,7 @@ onMounted(() => {
   gap: 16px;
   padding: 13px 8px;
   border-bottom: 1px dashed var(--border-divider);
-  border-radius: 8px;
+  border-radius: 3px;
   color: inherit;
   text-decoration: none;
   transition: background 0.2s ease;

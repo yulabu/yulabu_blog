@@ -22,7 +22,7 @@ defineProps({
 <style scoped>
 /* 不改 display：原实现都是 inline 的 span，改 inline-block 会影响行盒高度 */
 .ui-chip {
-  border-radius: 10px;
+  border-radius: 3px;
 }
 
 .ui-chip--soft {

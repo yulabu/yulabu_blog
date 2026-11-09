@@ -297,7 +297,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   width: 100%;
   padding: 26px 22px 24px;
   border: 1px solid var(--border-light);
-  border-radius: 24px;
+  border-radius: 4px;
   box-shadow: 0 12px 32px var(--shadow-color);
   background: linear-gradient(145deg, var(--bg-card-strong), var(--bg-card));
   backdrop-filter: blur(18px);
@@ -363,7 +363,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   width: 36px;
   height: 36px;
   border: 1px solid rgba(var(--color-primary-rgb), .16);
-  border-radius: 12px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), .1);
   box-shadow: inset 0 1px 0 var(--border-light);
 }
@@ -400,7 +400,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   gap: 5px;
   padding: 7px 11px;
   border: 1px solid rgba(var(--color-accent-rgb), .18);
-  border-radius: 12px;
+  border-radius: 3px;
   background: rgba(var(--color-accent-rgb), .09);
   color: var(--color-text);
   font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
@@ -419,7 +419,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   align-items: center;
   gap: 4px;
   border: 1px solid rgba(var(--color-primary-rgb), .14);
-  border-radius: 12px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), .08);
   color: var(--color-text);
   font-size: 11px;
@@ -449,7 +449,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   display: block;
   overflow: hidden;
   border: 1px solid rgba(var(--color-accent-rgb), .2);
-  border-radius: 18px;
+  border-radius: 4px;
   background: linear-gradient(145deg,
       var(--bg-glass-start),
       var(--bg-glass-mid) 58%,
@@ -567,7 +567,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   height: 23px;
   padding: 0 7px;
   border: 1px solid rgba(255, 255, 255, .35);
-  border-radius: 8px;
+  border-radius: 3px;
   background: rgba(12, 42, 29, .26);
   color: rgba(255, 255, 255, .9);
   font-family: Georgia, serif;
@@ -581,7 +581,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   overflow: hidden;
   padding: 5px 10px;
   border: 1px solid rgba(255, 255, 255, .36);
-  border-radius: 9px;
+  border-radius: 3px;
   background: rgba(12, 42, 29, .4);
   color: rgba(255, 255, 255, .94);
   font-size: 11px;
@@ -827,7 +827,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
 @media (max-width: 768px) {
   .post-list {
     padding: 22px 18px 20px;
-    border-radius: 20px;
+    border-radius: 4px;
   }
 
   /* 高度由比例决定：4:3 在 390px 手机上约 247px（文字块占 ~57%）。
@@ -931,7 +931,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   .post-card--compact .date {
     padding: 4px 9px 4px 7px;
     border: 1px solid rgba(255, 255, 255, .3);
-    border-radius: 8px;
+    border-radius: 3px;
     background: rgba(12, 42, 29, .34);
     backdrop-filter: blur(8px);
   }
@@ -960,7 +960,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
     overflow: hidden;
     padding: 3px 9px;
     border: 1px solid rgba(255, 255, 255, .32);
-    border-radius: 9px;
+    border-radius: 3px;
     background: rgba(12, 42, 29, .34);
     color: rgba(255, 255, 255, .94);
     font-size: 11px;
@@ -989,7 +989,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   .post-list {
     padding: 20px 14px 18px;
     gap: 15px;
-    border-radius: 18px;
+    border-radius: 4px;
   }
 
   .header {

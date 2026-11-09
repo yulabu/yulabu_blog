@@ -33,19 +33,19 @@ defineProps({
 
 .ui-skeleton__bar {
   display: block;
-  border-radius: 8px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.12);
   animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 .ui-skeleton--card .ui-skeleton__bar {
   height: 120px;
-  border-radius: 12px;
+  border-radius: 4px;
 }
 
 .ui-skeleton--row .ui-skeleton__bar {
   height: 64px;
-  border-radius: 12px;
+  border-radius: 4px;
 }
 
 @keyframes ui-skeleton-pulse {

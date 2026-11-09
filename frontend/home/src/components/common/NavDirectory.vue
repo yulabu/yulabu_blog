@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
   margin: 0 18px 8px;
   padding: 0 12px;
   border: 1px solid var(--border-light);
-  border-radius: 12px;
+  border-radius: 3px;
   background: var(--bg-card);
   transition: border-color 0.18s ease, background 0.18s ease;
 }
@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
   height: 44px;
   margin-bottom: 4px;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: 3px;
   color: var(--color-heading);
   font-family: var(--font-kai);
   font-size: 17px;
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: 3px;
   color: var(--color-heading);
   text-decoration: none;
   transition: background 0.16s ease, color 0.16s ease;
@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
   .nav-directory__panel {
     height: auto;
     max-height: calc(100vh - 96px);
-    border-radius: 20px;
+    border-radius: 4px;
     box-shadow: 0 30px 80px -40px var(--shadow-color);
   }
 

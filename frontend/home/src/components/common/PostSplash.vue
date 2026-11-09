@@ -273,7 +273,7 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
   width: min(840px, 100%);
-  border-radius: 28px;
+  border-radius: 6px;
   overflow: hidden;
   border-top: 1px solid var(--border-light);
   border-left: 1px solid var(--border-light);

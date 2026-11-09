@@ -68,7 +68,7 @@ const personalImg = personalImgMeta.src
   max-width: 300px;
   height: 330px;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 4px;
   transition: height .45s cubic-bezier(.2, .7, .2, 1), transform .25s ease, box-shadow .25s ease;
 }
 
@@ -233,7 +233,7 @@ const personalImg = personalImgMeta.src
   gap: 5px;
   padding: 5px 8px;
   border: 1px solid rgba(var(--color-primary-rgb), .16);
-  border-radius: 10px;
+  border-radius: 3px;
   color: var(--color-primary);
   font-size: 10px;
   white-space: nowrap;
@@ -342,7 +342,7 @@ const personalImg = personalImgMeta.src
 .more-tags span {
   padding: 4px 8px;
   border: 1px solid rgba(var(--color-primary-rgb), .13);
-  border-radius: 7px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), .08);
   color: var(--color-muted);
   font-size: 10px;

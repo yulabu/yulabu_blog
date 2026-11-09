@@ -59,7 +59,7 @@ defineEmits(['close'])
   max-width: calc(100vw - 32px);
   padding: 6px;
   border: none;
-  border-radius: 22px;
+  border-radius: 4px;
   background: var(--bg-card-strong);
   box-shadow: 0 24px 60px -32px var(--shadow-color);
   backdrop-filter: blur(24px);
@@ -83,7 +83,7 @@ defineEmits(['close'])
   gap: 10px;
   min-height: 46px;
   padding: 0 10px;
-  border-radius: 11px;
+  border-radius: 3px;
   color: var(--color-heading);
   text-decoration: none;
   transition: background 0.16s ease, color 0.16s ease;

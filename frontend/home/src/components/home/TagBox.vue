@@ -126,7 +126,7 @@ onMounted(() => {
 .card {
   width: 100%;
   padding: 18px;
-  border-radius: 20px;
+  border-radius: 4px;
 }
 
 .header {
@@ -146,7 +146,7 @@ onMounted(() => {
   width: 32px;
   height: 32px;
   border: 1px solid rgba(var(--color-primary-rgb), .16);
-  border-radius: 10px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), .1);
   color: var(--color-primary);
   font-size: 18px;
@@ -214,7 +214,7 @@ onMounted(() => {
   gap: 7px;
   padding: 7px 9px 7px 11px;
   border: 1px solid rgba(var(--color-primary-rgb), .11);
-  border-radius: 10px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.08);
   color: var(--color-text);
   font-size: 13px;
@@ -243,7 +243,7 @@ onMounted(() => {
   min-width: 19px;
   height: 19px;
   padding: 0 4px;
-  border-radius: 7px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), .12);
   color: var(--color-primary);
   font-family: Georgia, serif;
@@ -273,7 +273,7 @@ onMounted(() => {
 @media (max-width: 768px) {
   .card {
     padding: 12px;
-    border-radius: 16px;
+    border-radius: 4px;
   }
 
   .header {

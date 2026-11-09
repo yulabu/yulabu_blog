@@ -180,7 +180,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 8px 10px 8px 8px;
   border: 1px solid rgba(255, 255, 255, .22);
-  border-radius: 16px;
+  border-radius: 6px;
   background: linear-gradient(150deg,
       rgba(10, 30, 20, .34),
       rgba(8, 24, 16, .2) 52%,
@@ -194,7 +194,7 @@ onUnmounted(() => {
   flex: 0 0 auto;
   width: 44px;
   height: 44px;
-  border-radius: 11px;
+  border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, .4);
   object-fit: cover;
 }

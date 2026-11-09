@@ -68,7 +68,7 @@ function goTo(p) {
 .page-btn {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 4px;
   /* 底色走主题变量：固定白底（rgba(255,255,255,.6)）在暗色模式是「浅底 + 浅字」
      （--color-text 是亮绿），对比度约 1.2:1，页码基本看不清 */
   border: 1px solid rgba(var(--color-primary-rgb), 0.28);

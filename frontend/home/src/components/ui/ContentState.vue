@@ -81,7 +81,7 @@ defineEmits(['retry'])
   margin-top: 12px;
   padding: 6px 18px;
   border: 1px solid var(--border-divider);
-  border-radius: 10px;
+  border-radius: 3px;
   background: var(--bg-card-strong);
   color: var(--color-primary);
   font-size: 13px;

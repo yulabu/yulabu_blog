@@ -155,7 +155,7 @@ function onVolumeChange(e) {
   padding: 16px 18px 14px;
   overflow: hidden;
   border: 1px solid var(--panel-border);
-  border-radius: 20px;
+  border-radius: 6px;
   background: var(--panel-surface);
   box-shadow: var(--panel-shadow), inset 0 1px 0 var(--panel-highlight);
   backdrop-filter: blur(18px);
@@ -199,7 +199,7 @@ function onVolumeChange(e) {
   height: 56px;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, .55);
-  border-radius: 15px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), .12);
   box-shadow: 0 5px 14px rgba(var(--color-primary-rgb), .18);
 }

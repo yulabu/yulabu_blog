@@ -429,7 +429,7 @@ onUnmounted(() => {
   margin-left: auto;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.14);
   color: var(--color-primary);
   cursor: pointer;
@@ -594,7 +594,7 @@ onUnmounted(() => {
 .post-prose :deep(.md-editor-preview :not(pre) > code) {
   font-size: 0.9em;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.12);
   color: var(--color-heading);
 }
@@ -602,7 +602,7 @@ onUnmounted(() => {
 /* 代码块：只有一层浅底 + 一条头栏发丝线，不再叠卡片阴影 */
 .post-prose :deep(.md-editor-code) {
   margin: 20px 0;
-  border-radius: 10px;
+  border-radius: 4px;
   overflow: hidden;
   background: var(--bg-code);
 }
@@ -653,7 +653,7 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-preview img) {
-  border-radius: 10px;
+  border-radius: 4px;
 }
 
 .post-prose :deep(.md-editor-preview figure) {
@@ -718,7 +718,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border-radius: 16px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.08);
 }
 
@@ -729,7 +729,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.14);
   color: var(--color-primary);
   font-size: 26px;
@@ -758,7 +758,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 12px 28px;
   border: none;
-  border-radius: 12px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.16);
   color: var(--color-primary);
   font-size: 15px;
@@ -932,7 +932,7 @@ onUnmounted(() => {
   .share-banner__icon {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 3px;
     font-size: 22px;
   }
 

@@ -225,7 +225,7 @@ onMounted(() => {
 
 .friends-panel {
   padding: 28px 32px;
-  border-radius: 16px;
+  border-radius: 4px;
 }
 
 /* ---- 头部：图标 + 标题/副标题 + 右侧人数徽标 ---- */
@@ -285,7 +285,7 @@ onMounted(() => {
 }
 
 .friend-card {
-  border-radius: 16px;
+  border-radius: 4px;
   overflow: hidden;
   text-decoration: none;
   transition: transform 0.25s, box-shadow 0.25s;
@@ -416,7 +416,7 @@ onMounted(() => {
   margin-top: 14px;
   padding: 16px;
   border: 1px solid rgba(var(--color-primary-rgb), 0.12);
-  border-radius: 14px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.06);
 }
 
@@ -430,7 +430,7 @@ onMounted(() => {
   flex-shrink: 0;
   width: 72px;
   height: 72px;
-  border-radius: 16px;
+  border-radius: 4px;
   border: 2px solid var(--bg-card-strong);
   object-fit: cover;
   background: rgba(var(--color-primary-rgb), 0.08);
@@ -463,7 +463,7 @@ onMounted(() => {
   gap: 12px;
   margin-top: 10px;
   padding: 10px 12px 10px 16px;
-  border-radius: 12px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 
@@ -478,7 +478,7 @@ onMounted(() => {
   flex: 1;
   min-width: 0;
   padding: 5px 12px;
-  border-radius: 9px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.14);
   color: var(--color-primary);
   font-size: 13px;
@@ -497,7 +497,7 @@ onMounted(() => {
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.14);
   color: var(--color-primary);
   cursor: pointer;
@@ -520,7 +520,7 @@ onMounted(() => {
   margin-top: 12px;
   padding: 14px 18px;
   border: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  border-radius: 12px;
+  border-radius: 4px;
   background: rgba(var(--color-primary-rgb), 0.06);
 }
 
@@ -575,7 +575,7 @@ onMounted(() => {
   .friend-me__avatar {
     width: 56px;
     height: 56px;
-    border-radius: 14px;
+    border-radius: 4px;
   }
 
   .friend-me__row {

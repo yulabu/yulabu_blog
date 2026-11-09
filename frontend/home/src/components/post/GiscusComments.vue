@@ -173,7 +173,7 @@ onUnmounted(() => {
 <style scoped>
 .comments-card {
   padding: 24px 28px;
-  border-radius: 16px;
+  border-radius: 4px;
   /* 给 iframe 撑出空间，避免加载完成时的布局跳动 */
   min-height: 260px;
 }

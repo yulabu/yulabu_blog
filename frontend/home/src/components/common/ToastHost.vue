@@ -27,7 +27,7 @@ const { state } = useToast()
   top: 24px;
   right: 24px;
   padding: 12px 20px;
-  border-radius: 10px;
+  border-radius: 4px;
   font-size: 14px;
   color: white;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);

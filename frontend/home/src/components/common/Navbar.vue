@@ -540,7 +540,7 @@ const vClickOutside = {
   z-index: 0;
   width: 0;
   height: 32px;
-  border-radius: 10px;
+  border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.14);
   opacity: 0;
   pointer-events: none;
@@ -565,7 +565,7 @@ const vClickOutside = {
   width: 0;
   padding: 0;
   border: none;
-  border-radius: 20px;
+  border-radius: 4px;
   background: var(--bg-card);
   color: var(--color-text);
   font-family: var(--font-ui);

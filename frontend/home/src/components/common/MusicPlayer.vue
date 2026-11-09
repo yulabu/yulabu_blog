@@ -178,7 +178,7 @@ watch(expanded, (value) => {
   gap: 10px;
   height: 48px;
   padding: 0 12px 0 0;
-  border-radius: 24px;
+  border-radius: 6px;
   border-top: 1px solid var(--border-light);
   border-left: 1px solid var(--border-light);
   box-shadow: 0 4px 20px var(--shadow-color);
