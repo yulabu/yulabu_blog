@@ -281,6 +281,20 @@ certbot renew --dry-run
   的包装保证不留内边距与层叠上下文）。刊头 WelcomeBanner 是与视图平级的 client:visible 岛。
   注意：`withRail` 两列模式下，`HomeView` 的 `.home-layout` **第二条轨道是预留空列**，删掉它会让内容列
   从 604px 变 640px（实测页面高度 +19px）——那是视觉变化，不是清理。
+- **导航栏（2026-11）**：`src/utils/navigation.ts` 的 `NAV` 树是唯一出处（首页 + 日常/文章/关于 三个分组；
+  `NavItem` = key/label/href/icon/status，`NavGroup` = key/label/en/icon/match/items，**没有 blurb/meta**）。
+  分组是可展开入口——trigger 是 `button`，**点击只展开、不跳转**，只有 `items` 是链接；分组另有
+  `match` 当前态前缀。`Navbar.vue` 只渲染树，桌面下拉 `NavGroupPanel.vue`、移动/刊头全屏目录
+  `NavDirectory.vue`（原生 `<dialog>` + `showModal`）都从树取；**新增/移动入口只改这一处 + 对应页面**，
+  `status:'soon'` 可先占位（渲染成不可点的「准备中」）。刻意没有「全部」入口 / `/daily` 汇总页 /
+  分组落地页：分组 trigger 点击只展开，落地页由孩子承担（记忆画廊 `/diary`、归档 `/archive`、关于我
+  `/about`）；当前态用 `match` 覆盖 `/post/*`、`/columns/*`、`/diary` 等。
+  **Navbar 跨页常驻**：Layout 用普通 div 的 `transition:persist` 包岛，软导航后在 `astro:after-swap` /
+  `page-load` 从 `window.location.pathname` 与 `.page-frame__banner` 同步 path/hasBanner；当前项是
+  `.nav-pill`（绝对定位、left/width 过渡），从旧 active 滑到新 active；首页全屏态与常规导航之间走
+  `nav-swap`。一级四项统一「图标 + 文字 + chevron」（首页用隐形占位），面板/目录只「图标 + 文字」，
+  无描述/meta/分隔线。刊头是深色插画：`Navbar` 未滚动透明态用 `over-banner` 浅色字，滚过玻璃底恢复
+  深色；`Layout` 的 `noBanner`（404）保留深色字。游戏/看番/电台是 `StubPage.astro` 占位，替换页面即可。
 - **改了前台怎么验**：`npm run build` + `npm run check` + `npm run check:layers` 三条全绿是底线；
   涉及视觉/布局的改动，用「改造前产物 + 计算样式签名逐元素对照」验证（见 deploy/astro.md 的说明），
   别只凭肉眼。

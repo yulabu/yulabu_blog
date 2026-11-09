@@ -5,9 +5,9 @@
     预渲染 HTML 首帧就是最终排版，零 CLS。
     职责只有「墙与展签」；一件陈列的视觉/点击测量在 DiaryPrint。
   -->
-  <section class="diary-gallery" :aria-label="`日记照片墙，共 ${total} 篇`">
+  <section class="diary-gallery" :aria-label="`记忆画廊，共 ${total} 篇`">
     <header class="diary-gallery__label">
-      <span class="diary-gallery__kicker">DIARY WALL</span>
+      <span class="diary-gallery__kicker">MEMORY WALL</span>
       <span class="diary-gallery__rule" aria-hidden="true"></span>
       <span class="diary-gallery__count">共 {{ total }} 篇</span>
     </header>

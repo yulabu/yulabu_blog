@@ -1,73 +1,175 @@
 <template>
-  <nav v-if="showNavbar" class="navbar" :class="{ scrolled: isScrolled }" v-click-outside="closeAll">
-    <div class="nav-brand">
-      <span class="logo">Yulabu</span>
-    </div>
-    <div class="nav-links" ref="navLinksRef">
-      <a href="/" class="nav-link" :class="{ active: isActive('/') }">首页</a>
-      <a href="/columns" class="nav-link" :class="{ active: isActive('/columns') }">专栏</a>
-      <a href="/friends" class="nav-link" :class="{ active: isActive('/friends') }">友链</a>
-      <a href="/archive" class="nav-link" :class="{ active: isActive('/archive') }">归档</a>
-      <a href="/diary" class="nav-link" :class="{ active: isActive('/diary') }">日记</a>
-      <a href="/about" class="nav-link" :class="{ active: isActive('/about') }">关于</a>
-      <div class="nav-indicator" ref="indicatorRef"></div>
-    </div>
-    <div class="nav-search">
-      <input
-        ref="searchInputRef"
-        v-model="searchInput"
-        type="text"
-        class="search-input"
-        :class="{ open: isSearchOpen }"
-        placeholder="搜索文章..."
-        @keyup.enter="onSearch"
-      />
-      <button v-if="!isSearchOpen" class="search-btn icon-round" @click.stop="openSearch">
-        <AppIcon icon="material-symbols:search" class="search-icon" />
-      </button>
-      <button class="theme-btn icon-round" @click="uiStore.toggleTheme">
-        <AppIcon :icon="themeIcon" class="theme-icon" />
-      </button>
-      <button class="menu-btn icon-round" :class="{ active: isMenuOpen }" @click.stop="toggleMenu" aria-label="菜单">
-        <AppIcon icon="material-symbols:menu" class="menu-icon" />
-      </button>
-    </div>
-    <transition name="menu-fade">
-      <div v-if="isMenuOpen" class="mobile-menu">
-        <a href="/" class="mobile-link" :class="{ active: isActive('/') }" @click="closeMenu">首页</a>
-        <a href="/columns" class="mobile-link" :class="{ active: isActive('/columns') }" @click="closeMenu">专栏</a>
-        <a href="/friends" class="mobile-link" :class="{ active: isActive('/friends') }" @click="closeMenu">友链</a>
-        <a href="/archive" class="mobile-link" :class="{ active: isActive('/archive') }" @click="closeMenu">归档</a>
-        <a href="/diary" class="mobile-link" :class="{ active: isActive('/diary') }" @click="closeMenu">日记</a>
-        <a href="/about" class="mobile-link" :class="{ active: isActive('/about') }" @click="closeMenu">关于</a>
+  <!-- 首页全屏刊头态与常规导航二选一；Navbar 本身跨页常驻（Layout 的 transition:persist），只换壳不重建 -->
+  <Transition name="nav-swap" mode="out-in">
+    <button
+      v-if="heroOnly"
+      key="hero-index"
+      class="hero-index"
+      type="button"
+      aria-label="打开站点目录"
+      aria-controls="nav-directory"
+      :aria-expanded="directoryOpen"
+      @click="openDirectory"
+    >
+      <AppIcon icon="material-symbols:grid-view" class="hero-index__icon" />
+      <span>目录</span>
+    </button>
+
+    <nav
+      v-else
+      key="navbar"
+      class="navbar"
+      :class="{ scrolled: isScrolled, 'over-banner': hasBanner && !isScrolled }"
+      v-click-outside="closeAll"
+      @keydown="onNavKeydown"
+    >
+      <div class="nav-brand">
+        <a class="logo" href="/" aria-label="返回首页">Yulabu</a>
       </div>
-    </transition>
-  </nav>
+
+      <div ref="navLinksRef" class="nav-links">
+        <!-- 当前项胶囊：绝对定位在条目下面，跨页时左右滑动 -->
+        <span ref="indicatorRef" class="nav-pill" aria-hidden="true"></span>
+
+        <template v-for="node in NAV" :key="node.key">
+          <a
+            v-if="!isNavGroup(node)"
+            :href="node.href"
+            class="nav-link"
+            :class="{ active: isNodeActive(node) }"
+            :aria-current="isNodeActive(node) ? 'page' : null"
+          >
+            <AppIcon :icon="node.icon" class="nav-icon" />
+            <span>{{ node.label }}</span>
+            <!-- 占位：和分组项的 chevron 同宽，保证四项盒宽完全一致 -->
+            <AppIcon
+              icon="material-symbols:keyboard-arrow-down"
+              class="nav-group__chev nav-leaf__spacer"
+            />
+          </a>
+
+          <div
+            v-else
+            class="nav-group"
+            :class="{ 'is-open': openGroupKey === node.key }"
+            @pointerenter="onGroupEnter(node)"
+            @pointerleave="onGroupLeave"
+            @focusout="onGroupFocusOut"
+          >
+            <button
+              type="button"
+              class="nav-link nav-group__trigger"
+              :class="{ active: isNodeActive(node) }"
+              :aria-expanded="openGroupKey === node.key"
+              :aria-controls="`nav-group-${node.key}`"
+              @click="onGroupClick(node)"
+              @focus="onGroupFocus(node)"
+            >
+              <AppIcon :icon="node.icon" class="nav-icon" />
+              <span>{{ node.label }}</span>
+              <AppIcon icon="material-symbols:keyboard-arrow-down" class="nav-group__chev" />
+            </button>
+
+            <Transition name="nav-panel">
+              <NavGroupPanel
+                v-if="openGroupKey === node.key"
+                :id="`nav-group-${node.key}`"
+                :group="node"
+                :pathname="path"
+                :align="panelAlign(node)"
+                @close="closeGroup"
+              />
+            </Transition>
+          </div>
+        </template>
+      </div>
+
+      <div class="nav-actions">
+        <div class="nav-search">
+          <input
+            ref="searchInputRef"
+            v-model="searchInput"
+            type="text"
+            class="search-input"
+            :class="{ open: isSearchOpen }"
+            placeholder="搜索文章..."
+            aria-label="搜索文章"
+            @keyup.enter="onSearch"
+            @keyup.esc="closeSearch"
+          />
+          <button
+            v-if="!isSearchOpen"
+            class="search-btn icon-round"
+            type="button"
+            aria-label="搜索文章"
+            @click.stop="openSearch"
+          >
+            <AppIcon icon="material-symbols:search" class="search-icon" />
+          </button>
+        </div>
+
+        <button class="theme-btn icon-round" type="button" aria-label="切换主题" @click="uiStore.toggleTheme">
+          <AppIcon :icon="themeIcon" class="theme-icon" />
+        </button>
+
+        <button
+          class="menu-btn"
+          :class="{ active: directoryOpen }"
+          type="button"
+          aria-label="打开站点目录"
+          aria-controls="nav-directory"
+          :aria-expanded="directoryOpen"
+          @click.stop="openDirectory"
+        >
+          <AppIcon icon="material-symbols:menu" class="menu-btn__icon" />
+          <span>目录</span>
+        </button>
+      </div>
+    </nav>
+  </Transition>
+
+  <NavDirectory :open="directoryOpen" :pathname="path" @close="closeDirectory" />
 </template>
+
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { navigate } from 'astro:transitions/client'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import NavDirectory from '@/components/common/NavDirectory.vue'
+import NavGroupPanel from '@/components/common/NavGroupPanel.vue'
 import { useUiStore } from '@/stores/ui'
+import { NAV, isNavGroup, isNavNodeActive } from '@/utils/navigation'
+// 目录/面板的小号英文眉标用 Cormorant；站点已有依赖，WelcomeBanner 也在用
+import '@fontsource/cormorant-garamond/600-italic.css'
 
 const props = defineProps({
   currentPath: {
     type: String,
     default: '/'
+  },
+  /** 页面是否有刊头；404 没有刊头，透明态要保留深色字（刊头是深色插画） */
+  hasBanner: {
+    type: Boolean,
+    default: true
   }
 })
+
+const uiStore = useUiStore()
 
 const isScrolled = ref(false)
 const NAVBAR_HEIGHT = 56
 const navLinksRef = ref(null)
 const indicatorRef = ref(null)
 
-const uiStore = useUiStore()
+// Navbar 跨页常驻（Layout 的 transition:persist），props 只在首帧可信；
+// 软导航后在 astro:after-swap / page-load 从 window 与真实 DOM 重新同步。
+const path = ref(props.currentPath)
+const hasBanner = ref(props.hasBanner)
+
 // 水合稳态初值：SSR 与客户端首帧渲染必须一致，客户端专属状态（URL query、
-// sessionStorage、当前主题）统一在 onMounted 里同步，避免 Hydration mismatch
+// sessionStorage、当前主题）统一在 onMounted / page 同步里更新
 const searchInput = ref('')
 const isSearchOpen = ref(false)
-const isMenuOpen = ref(false)
 const searchInputRef = ref(null)
 
 // 挂载前渲染空图标与 SSR 一致，挂载后按当前主题显示（暗色用户首帧不 mismatch）
@@ -77,11 +179,94 @@ const themeIcon = computed(() => {
   return uiStore.theme === 'light' ? 'material-symbols:dark-mode' : 'material-symbols:light-mode'
 })
 
-// 首页桌面端等刊头从 full 折到 two-thirds 后才显示导航栏（折叠态经 yulabu:hero-collapsed 事件跨岛同步）
 const HERO_KEY = 'homeHeroCollapsed'
 const heroCollapsed = ref(false)
 const isMobile = ref(false)
 let mql = null
+
+// 分组下拉 / 全屏目录
+const openGroupKey = ref(null)
+const directoryOpen = ref(false)
+const hoverable = ref(false)
+const groups = NAV.filter(isNavGroup)
+let groupTimer = 0
+let resizeObserver = null
+
+const heroOnly = computed(
+  () => path.value === '/' && !isMobile.value && !heroCollapsed.value
+)
+
+function isNodeActive(node) {
+  return isNavNodeActive(node, path.value)
+}
+
+/** 面板对齐：第一组左对齐（避开刊头标题），最后一组右对齐，中间组窄屏自动改右对齐 */
+function panelAlign(group) {
+  const index = groups.findIndex((item) => item.key === group.key)
+  if (index === groups.length - 1) return 'right'
+  if (index === 0) return 'left'
+  return 'auto'
+}
+
+function openGroup(group) {
+  if (!hoverable.value) return
+  clearTimeout(groupTimer)
+  openGroupKey.value = group.key
+}
+
+function scheduleCloseGroup() {
+  clearTimeout(groupTimer)
+  groupTimer = setTimeout(() => {
+    openGroupKey.value = null
+  }, 140)
+}
+
+function onGroupEnter(group) {
+  openGroup(group)
+}
+
+function onGroupLeave() {
+  scheduleCloseGroup()
+}
+
+function onGroupFocus(group) {
+  clearTimeout(groupTimer)
+  openGroupKey.value = group.key
+}
+
+function onGroupFocusOut(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) scheduleCloseGroup()
+}
+
+/**
+ * 分组 trigger 是 button，不是链接：点击只保证展开，不跳转。
+ * 只有面板里的孩子 / 首页叶子是链接；展开项没有自己的落地页。
+ */
+function onGroupClick(group) {
+  clearTimeout(groupTimer)
+  openGroupKey.value = group.key
+}
+
+function closeGroup() {
+  clearTimeout(groupTimer)
+  openGroupKey.value = null
+}
+
+function onNavKeydown(event) {
+  if (event.key !== 'Escape') return
+  closeGroup()
+  closeSearch()
+}
+
+function openDirectory() {
+  closeGroup()
+  closeSearch()
+  directoryOpen.value = true
+}
+
+function closeDirectory() {
+  directoryOpen.value = false
+}
 
 function readHeroCollapsed() {
   try {
@@ -91,8 +276,8 @@ function readHeroCollapsed() {
   }
 }
 
-function onHeroCollapsed(e) {
-  heroCollapsed.value = !!e.detail
+function onHeroCollapsed(event) {
+  heroCollapsed.value = !!event.detail
 }
 
 function updateMobile() {
@@ -105,22 +290,10 @@ function updateMql() {
   mql.addEventListener('change', updateMobile)
 }
 
-// 首页进入/刷新：加载遮罩与进度条由 HomeView 等待数据就绪后熄灭；
-const showNavbar = computed(() => {
-  if (props.currentPath === '/' && !isMobile.value && !heroCollapsed.value) return false
-  return true
-})
-
-function isActive(to) {
-  if (to === '/') return props.currentPath === '/'
-  return props.currentPath.startsWith(to)
-}
-
-// 刊头高度是动态值：首页桌面端 2026-11 起折叠为视口 2/3（max(calc(100svh/3*2),
-// 360px)，与刊头 two-thirds 态的 CSS 同式）；其他页面是 WelcomeBanner 的 420px。
-// 玻璃底触发点 = 刊头滚过一屏导航高度处；每次滚动现算，窗口缩放天然跟随
+// 刊头高度是动态值：首页桌面端折叠为视口 2/3（max(calc(100svh/3*2), 360px)）；
+// 其他页面是 WelcomeBanner 的 420px。玻璃底触发点 = 刊头滚过一屏导航高度处
 function bannerHeight() {
-  if (props.currentPath === '/' && !isMobile.value) {
+  if (path.value === '/' && !isMobile.value) {
     return Math.max((window.innerHeight / 3) * 2, 360)
   }
   return 420
@@ -141,16 +314,8 @@ function closeSearch() {
   isSearchOpen.value = false
 }
 
-function toggleMenu() {
-  isMenuOpen.value = !isMenuOpen.value
-}
-
-function closeMenu() {
-  isMenuOpen.value = false
-}
-
 function closeAll() {
-  closeMenu()
+  closeGroup()
   closeSearch()
 }
 
@@ -161,35 +326,79 @@ function updateIndicator() {
     indicatorRef.value.style.opacity = '0'
     return
   }
+  // 分组 trigger 的 offsetParent 是 .nav-group，不能用 offsetLeft；统一走 rect
+  const container = navLinksRef.value.getBoundingClientRect()
+  const rect = active.getBoundingClientRect()
+  // 四项盒宽一致：叶子项右侧的隐形 chevron 占位让「首页」文本在整格内居中
   indicatorRef.value.style.opacity = '1'
-  indicatorRef.value.style.left = `${active.offsetLeft}px`
-  indicatorRef.value.style.width = `${active.offsetWidth}px`
+  indicatorRef.value.style.left = `${rect.left - container.left}px`
+  indicatorRef.value.style.width = `${rect.width}px`
 }
+
+function setupNavObserver() {
+  if (!navLinksRef.value) return
+  nextTick(updateIndicator)
+  resizeObserver?.disconnect()
+  if (typeof ResizeObserver === 'function') {
+    resizeObserver = new ResizeObserver(() => nextTick(updateIndicator))
+    resizeObserver.observe(navLinksRef.value)
+  }
+}
+
+/**
+ * 软导航后同步页面上下文：新 URL、新页面有没有刊头、搜索词。
+ * path 变化会触发 watch(path) 关面板/关目录/重算胶囊/玻璃底。
+ */
+function syncPageContext() {
+  path.value = window.location.pathname
+  hasBanner.value = !!document.querySelector('.page-frame__banner')
+  const q = new URLSearchParams(window.location.search).get('q')
+  searchInput.value = q || ''
+  nextTick(updateIndicator)
+  handleScroll()
+}
+
+watch(navLinksRef, (el) => {
+  if (el) setupNavObserver()
+})
+
+watch(path, () => {
+  closeGroup()
+  closeSearch()
+  closeDirectory()
+  heroCollapsed.value = readHeroCollapsed()
+  nextTick(updateIndicator)
+  handleScroll()
+})
+
+onMounted(() => {
+  isMounted.value = true
+  updateMql()
+  hoverable.value = window.matchMedia('(hover: hover)').matches
+  heroCollapsed.value = readHeroCollapsed()
+  syncPageContext()
+  window.addEventListener('scroll', handleScroll, { passive: true })
+  window.addEventListener('yulabu:hero-collapsed', onHeroCollapsed)
+  document.addEventListener('astro:after-swap', syncPageContext)
+  document.addEventListener('astro:page-load', syncPageContext)
+  setupNavObserver()
+})
+
+onUnmounted(() => {
+  clearTimeout(groupTimer)
+  resizeObserver?.disconnect()
+  window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('yulabu:hero-collapsed', onHeroCollapsed)
+  document.removeEventListener('astro:after-swap', syncPageContext)
+  document.removeEventListener('astro:page-load', syncPageContext)
+  mql?.removeEventListener('change', updateMobile)
+})
 
 function onSearch() {
   const q = searchInput.value.trim().slice(0, 32)
   navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
   closeSearch()
 }
-
-onMounted(() => {
-  isMounted.value = true
-  updateMql()
-  // 同步客户端专属状态（此时 SSR 首帧已渲染完毕，更新不再触发水合 mismatch）
-  const q = new URLSearchParams(window.location.search).get('q')
-  if (q) searchInput.value = q
-  heroCollapsed.value = readHeroCollapsed()
-  window.addEventListener('scroll', handleScroll, { passive: true })
-  window.addEventListener('yulabu:hero-collapsed', onHeroCollapsed)
-  handleScroll()
-  nextTick(updateIndicator)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-  window.removeEventListener('yulabu:hero-collapsed', onHeroCollapsed)
-  mql?.removeEventListener('change', updateMobile)
-})
 
 const vClickOutside = {
   mounted(el, binding) {
@@ -205,7 +414,9 @@ const vClickOutside = {
   }
 }
 </script>
+
 <style scoped>
+/* ---------- 导航栏 ---------- */
 .navbar {
   position: fixed;
   top: 0;
@@ -213,14 +424,14 @@ const vClickOutside = {
   right: 0;
   height: 56px;
   z-index: 1000;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   padding: 0 32px;
   background: transparent;
   border-bottom: 1px solid transparent;
   box-shadow: none;
-  transition: background .3s, border-color .3s, box-shadow .3s;
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
 }
 
 .navbar.scrolled {
@@ -231,38 +442,53 @@ const vClickOutside = {
 }
 
 .nav-brand {
+  justify-self: start;
   display: flex;
   align-items: center;
 }
 
 .logo {
-  font-family: '华文琥珀', 'STHupo', sans-serif;
+  font-family: var(--font-kai);
   font-size: 24px;
+  font-weight: 700;
   color: var(--color-primary);
   letter-spacing: 2px;
-  cursor: pointer;
-  transition: color .2s;
+  text-decoration: none;
+  transition: color 0.2s;
 }
 
 .logo:hover {
   color: rgb(71, 120, 65);
 }
 
+/* ---------- 一级项：四项同一套图标/字号/盒宽 ---------- */
 .nav-links {
   position: relative;
+  justify-self: center;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 8px;
+  height: 32px;
 }
 
 .nav-link {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 16px;
-  color: rgb(80, 90, 85);
-  text-decoration: none;
-  padding: 6px 0;
   position: relative;
-  transition: color .2s;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  font-family: var(--font-kai);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s;
 }
 
 .nav-link:hover {
@@ -271,26 +497,68 @@ const vClickOutside = {
 
 .nav-link.active {
   color: var(--color-primary);
-  font-weight: 900;
+  font-weight: 700;
 }
 
-.nav-indicator {
+.nav-icon {
+  flex: 0 0 auto;
+  font-size: 16px;
+  color: currentColor;
+}
+
+.nav-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+}
+
+.nav-group__trigger {
+  gap: 4px;
+}
+
+.nav-group__chev {
+  flex: 0 0 auto;
+  font-size: 14px;
+  transition: transform 0.2s ease;
+}
+
+.nav-group.is-open .nav-group__chev {
+  transform: rotate(180deg);
+}
+
+/* 首页没有展开项，但保留和 chevron 等宽的占位，四项盒宽才一致 */
+.nav-leaf__spacer {
+  visibility: hidden;
+}
+
+/* 当前项胶囊：在 nav-links 里绝对定位，跨页时 from 旧 active 滑到新 active */
+.nav-pill {
   position: absolute;
-  bottom: 0;
-  height: 2px;
-  background: rgb(99, 149, 86);
-  border-radius: 1px;
-  transition: left 0.3s ease, width 0.3s ease, opacity 0.2s ease;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(var(--color-primary-rgb), 0.14);
+  opacity: 0;
   pointer-events: none;
+  transition: left 0.32s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s ease;
+}
+
+/* ---------- 右侧搜索 / 主题 / 目录 ---------- */
+.nav-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .nav-search {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  width: 240px;
-  flex-shrink: 0;
 }
 
 .search-input {
@@ -300,6 +568,7 @@ const vClickOutside = {
   border-radius: 20px;
   background: var(--bg-card);
   color: var(--color-text);
+  font-family: var(--font-ui);
   font-size: 13px;
   outline: none;
   overflow: hidden;
@@ -310,7 +579,7 @@ const vClickOutside = {
 .search-input.open {
   width: 160px;
   padding: 6px 12px;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-divider);
   opacity: 1;
 }
 
@@ -324,53 +593,129 @@ const vClickOutside = {
   color: var(--color-muted);
 }
 
-.search-icon {
-  font-size: 16px;
-}
-
+.search-icon,
 .theme-icon {
   font-size: 16px;
 }
 
-.menu-icon {
-  font-size: 18px;
-}
-
-.mobile-menu {
-  display: none;
-}
-
-.mobile-menu .mobile-link {
-  display: block;
-  padding: 14px 32px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 16px;
-  color: rgb(80, 90, 85);
-  text-decoration: none;
-  transition: color 0.2s, background 0.2s;
-  border-bottom: 1px solid var(--border-divider);
-}
-
-.mobile-menu .mobile-link:hover,
-.mobile-menu .mobile-link.active {
-  color: var(--color-primary);
-  background: rgba(99, 149, 86, 0.08);
-}
-
-/* 圆形图标按钮的公共声明在 styles/components.css 的 .icon-round；
-   下面只留菜单按钮自己的差异 */
 .menu-btn {
   display: none;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.28);
+  border-radius: 999px;
+  background: rgba(var(--color-primary-rgb), 0.14);
+  color: var(--color-primary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.menu-btn:hover {
+  background: rgba(var(--color-primary-rgb), 0.26);
 }
 
 .menu-btn.active {
-  background: rgba(99, 149, 86, 0.3);
+  background: rgba(var(--color-primary-rgb), 0.3);
 }
 
+.menu-btn__icon {
+  font-size: 16px;
+}
+
+/* ---------- 首页全屏刊头态的极简入口 ---------- */
+.hero-index {
+  position: fixed;
+  top: 16px;
+  right: 24px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.28);
+  border-radius: 999px;
+  background: var(--navbar-bg);
+  color: var(--color-primary);
+  font-family: var(--font-kai);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 8px 24px -16px var(--shadow-color);
+  backdrop-filter: blur(12px);
+  animation: hero-index-in 0.5s ease 0.6s both;
+}
+
+.hero-index:hover {
+  background: rgba(var(--color-primary-rgb), 0.22);
+}
+
+.hero-index__icon {
+  font-size: 16px;
+}
+
+@keyframes hero-index-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* 回到站点的首帧（老访客）导航栏会立刻出现，别让极简入口闪一下 */
+:global(html[data-hero-collapsed] .hero-index) {
+  display: none;
+}
+
+/* 刊头是深色插画：未滚动的透明态用浅色字；滚过之后玻璃底接管，恢复深色。
+   404 没有刊头（hasBanner=false），继续用深色字。 */
+.navbar.over-banner .nav-link {
+  color: rgba(240, 255, 240, 0.86);
+}
+
+.navbar.over-banner .nav-link:hover {
+  color: #fff;
+}
+
+.navbar.over-banner .nav-link.active {
+  color: #d9f7d6;
+}
+
+.navbar.over-banner .nav-pill {
+  background: rgba(217, 247, 214, 0.14);
+}
+
+.nav-group.is-open .nav-group__trigger {
+  color: var(--color-primary);
+}
+
+.navbar.over-banner .nav-group.is-open .nav-group__trigger {
+  color: #d9f7d6;
+}
+
+/* 首页全屏态 ↔ 常规导航的轻过渡 */
+.nav-swap-enter-active,
+.nav-swap-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.nav-swap-enter-from,
+.nav-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* ---------- 响应式 ---------- */
 @media (max-width: 768px) {
   .navbar {
     position: sticky;
-    top: 0;
+    display: flex;
+    justify-content: space-between;
     padding: 0 16px;
     background: var(--navbar-bg);
     backdrop-filter: blur(12px);
@@ -378,29 +723,21 @@ const vClickOutside = {
     box-shadow: 0 4px 12px var(--shadow-color);
   }
 
-  .nav-links {
+  .nav-links,
+  .nav-search {
     display: none;
   }
 
-  .nav-search {
-    width: auto;
+  .nav-actions {
+    gap: 7px;
   }
 
   .menu-btn {
-    display: flex;
+    display: inline-flex;
   }
 
-  .mobile-menu {
-    display: block;
-    position: fixed;
-    top: 56px;
-    left: 0;
-    right: 0;
-    z-index: 999;
-    background: var(--navbar-bg);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--navbar-border);
-    box-shadow: 0 8px 20px var(--shadow-color);
+  .hero-index {
+    display: none;
   }
 }
 
@@ -414,15 +751,16 @@ const vClickOutside = {
   }
 }
 
-.menu-fade-enter-active,
-.menu-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
+@media (prefers-reduced-motion: reduce) {
+  .hero-index {
+    animation: none;
+  }
 
-.menu-fade-enter-from,
-.menu-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
+  .nav-group__chev,
+  .nav-pill,
+  .nav-swap-enter-active,
+  .nav-swap-leave-active {
+    transition: none;
+  }
 }
-
 </style>

@@ -12,7 +12,7 @@
  * 超长会在中等宽度下换行并溢出去压到下边的内容。
  *
  * 新增页面：这里加一个 key，调用处传 variant="<key>"（见 components/astro/PageFrame.astro
- * 与 components/astro/PageFrame.astro）。忘了传就落到 home 那组。
+ * 与各页 pages/*.astro）。忘了传就落到 home 那组。
  */
 export type BannerVariant =
   | 'home'
@@ -23,6 +23,9 @@ export type BannerVariant =
   | 'columns'
   | 'column-detail'
   | 'post-detail'
+  | 'games'
+  | 'anime'
+  | 'radio'
 
 export const BANNER_TEXTS: Record<BannerVariant, readonly string[]> = {
   // 首页
@@ -31,8 +34,17 @@ export const BANNER_TEXTS: Record<BannerVariant, readonly string[]> = {
   // /archive
   archive: ['我写了很多东西吧，你要看看吗？', '时间真快啊', '回头看看，啥也没干，啥也干了', '我想把生活过成宏伟的篇'],
 
-  // /diary
-  diary: ['你要看我的日记？给你了', '今天也有好好生活呢', '有点累，但很充实', '不必深刻，真实就好'],
+  // /diary（导航里叫「记忆画廊」，页面身份同步改名）
+  diary: ['把日子冲洗成照片', '今天也有好好生活呢', '有点累，但很充实', '不必深刻，真实就好'],
+
+  // /games
+  games: ['打过的游戏，都记在这里', '通关不是结束，是记账', '下一个坑已经在路上了'],
+
+  // /anime
+  anime: ['本季在追什么？', '看完一集就记一笔', '番剧是另一种日记'],
+
+  // /radio
+  radio: ['今天听点什么？', '歌单比人生好整理', '循环到烂的那些曲子'],
 
   // /about
   about: ['你想了解我吗？', '一个喜欢折腾纳西妲的开发者', '睡多了就写点东西', '这是我真实的一部分'],

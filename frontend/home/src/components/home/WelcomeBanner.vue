@@ -33,7 +33,7 @@
           <span v-if="isTyping" class="cursor"></span>
         </h2>
         <span class="rule" aria-hidden="true"></span>
-        <p class="tagline">记录生活，分享技术，探索未知。</p>
+        <p class="tagline">记录生活，分享图片，睡觉摸鱼。</p>
       </div>
 
       <!-- 右列播放器：所有用 banner 的页面共用这一份（位置/断点逻辑在
@@ -104,7 +104,9 @@ const props = defineProps({
   /** 初始状态：full / two-thirds / half / none（软导航后从 PageFrame 的 data 读） */
   state: { type: String, default: 'half' },
   /** 是否首页（决定首页滚动折叠/滚动提示；软导航后同样从 data 读） */
-  home: { type: Boolean, default: false }
+  home: { type: Boolean, default: false },
+  /** PageFrame 传构建/SSR 年份，只作首帧与水合的稳定初值 */
+  year: { type: Number, default: 0 }
 })
 
 const uiStore = useUiStore()
@@ -124,8 +126,9 @@ const switchDelay = 300
 const currentText = ref(texts.value[0] ?? '')
 const isTyping = ref(false)
 
-// 眉标年份：构建期/SSR 与客户端取同一年（跨年瞬间的极端情况不处理）
-const year = new Date().getFullYear()
+// 眉标年份：PageFrame 传构建/SSR 年的稳定初值，保证首帧与水合一致；
+// 挂载后和每次软导航再用访客当前年份覆盖，静态页跨年也不会停在旧年份。
+const year = ref(props.year || new Date().getFullYear())
 
 // 萤火虫位置表：避开左上文案区，主要落在中部与右侧空景。
 // 参数含义：x/y 百分比、size 直径、dur 单次漂移周期、delay 负延迟错峰、drift 漂移幅度
@@ -218,6 +221,7 @@ function scrollToContent() {
 // 软导航后：从新页 PageFrame 的 data 读状态/文案组，改 data-state 触发 CSS 过渡。
 // after-swap 在浏览器绘制前跑；banner 是持久化的同一个 DOM，过渡从旧状态开始。
 function onRouteSwap() {
+  year.value = new Date().getFullYear()
   const frame = rootEl.value?.closest('.page-frame')
   const home = frame?.getAttribute('data-banner-home') === 'true'
   const pageState = frame?.getAttribute('data-banner-state') || 'half'
@@ -236,6 +240,7 @@ function onRouteSwap() {
 }
 
 onMounted(() => {
+  year.value = new Date().getFullYear()
   // 老访客：首帧已由 html[data-hero-collapsed] 的 CSS 镜像成 2/3，这里把状态
   // 真值补上（计算值相同，不会补播 0.8s 动画）
   if (isHome.value && uiStore.homeHeroCollapsed) bannerState.value = 'two-thirds'

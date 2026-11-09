@@ -20,6 +20,8 @@ interface Props {
   title?: string
   description?: string
   ogImage?: string
+  /** 页面没有刊头（404）时给 Navbar：透明态继续用深色字 */
+  noBanner?: boolean
 }
 
 const SITE_NAME = '鱼辣不的博客'
@@ -40,7 +42,7 @@ const SITE_AVATAR = '/avatar.webp'
 // <noscript> 兜底给禁用 JS 的访客（那时 onload 不会触发）。
 const fontCssUrls = [fontRegularCss, fontBoldCss]
 
-const { title, description = SITE_DESCRIPTION, ogImage = SITE_IMAGE } = Astro.props
+const { title, description = SITE_DESCRIPTION, ogImage = SITE_IMAGE, noBanner = false } = Astro.props
 const site = Astro.site ?? new URL('https://blog.yulabu.cn')
 const pageTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME
 const canonical = new URL(Astro.url.pathname, site)
@@ -103,7 +105,13 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <Navbar client:load currentPath={Astro.url.pathname} />
+    <!-- Navbar 跨页常驻：persist 挂在普通 div 上（不能直接挂 astro-island）。
+         岛内 props 只在首帧可信，软导航后在 astro:after-swap / page-load 从
+         window.location 与新页 DOM 重新同步 path / hasBanner；当前项胶囊因此能在
+         旧/新页面之间滑动，而不是整块重建。 -->
+    <div transition:persist="site-nav">
+      <Navbar client:load currentPath={Astro.url.pathname} hasBanner={!noBanner} />
+    </div>
     <slot />
     <SiteFooter />
     <!-- client:only：ToastHost 根节点是 Teleport to body，SSR 水合会在 body 内

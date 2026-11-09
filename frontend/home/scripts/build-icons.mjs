@@ -18,8 +18,10 @@ const ICONS = {
     'auto-awesome', 'edit-note', 'article-outline', 'close',
     'description-outline', 'arrow-outward-rounded', 'person-outline',
     'schedule-outline', 'arrow-forward-rounded',
-    // Navbar
+    // Navbar / 目录 / 导航树（2026-11）
     'search', 'menu', 'dark-mode', 'light-mode',
+    'grid-view', 'home-outline', 'photo-library-outline', 'sports-esports', 'tv', 'radio',
+    'archive-outline',
     // MusicPlayer
     'keyboard-arrow-down', 'music-note-rounded', 'pause-rounded',
     'play-arrow-rounded', 'volume-up-outline-rounded',
