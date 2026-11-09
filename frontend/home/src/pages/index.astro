@@ -5,13 +5,22 @@ import TagBox from '@/components/home/TagBox.vue'
 import HomeView from '@/islands/HomeView.vue'
 import { getPosts, POSTS_PAGE_SIZE } from '@/api/post'
 import { getTags } from '@/api/tag'
+import { getPublicDiaries } from '@/api/diary'
+import { getColumns } from '@/api/column'
 import { apiSoft } from '@/api/client'
 
 // 构建期取数：预渲染产物 HTML 里直接带真实内容（取数失败时传空值，
 // 岛内会退化为客户端取数，不会白屏）。
 // limit 取自 api/post 的 POSTS_PAGE_SIZE —— 与 PostList 的对账切片同源，
-// 改前是两处各写 8、靠一句「必须一致」的注释维系
-const [posts, tags] = await Promise.all([apiSoft(getPosts(1, POSTS_PAGE_SIZE)), apiSoft(getTags())])
+// 改前是两处各写 8、靠一句「必须一致」的注释维系。
+// 日记 3 条 / 专栏 2 个只喂首页右栏（近影 + 专栏），都是 apiSoft：任一失败
+// 只让对应模块缺席，不拦构建、不影响文章列表。
+const [posts, tags, diaries, columns] = await Promise.all([
+  apiSoft(getPosts(1, POSTS_PAGE_SIZE)),
+  apiSoft(getTags()),
+  apiSoft(getPublicDiaries(1, 3)),
+  apiSoft(getColumns())
+])
 ---
 
 <Layout>
@@ -32,6 +41,12 @@ const [posts, tags] = await Promise.all([apiSoft(getPosts(1, POSTS_PAGE_SIZE)), 
            一次重复的 GET /api/tags。 -->
       <TagBox client:visible initialTags={tags ?? []} />
     </div>
-    <HomeView client:load initialPosts={posts ?? {}} initialTags={tags ?? []} />
+    <HomeView
+      client:load
+      initialPosts={posts ?? {}}
+      initialTags={tags ?? []}
+      initialDiaries={diaries?.diaries ?? []}
+      initialColumns={columns ?? []}
+    />
   </PageFrame>
 </Layout>

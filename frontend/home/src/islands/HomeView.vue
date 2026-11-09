@@ -1,5 +1,5 @@
 <template>
-  <div class="home-layout">
+  <div class="home-layout" :class="{ 'is-single': !hasAside }">
     <main class="center">
       <TagBox class="mobile-tag-box" :initial-tags="initialTags" @select="onTagSelect" />
       <PostList
@@ -9,24 +9,40 @@
         @clear="onClear"
       />
     </main>
+
+    <!-- 右栏：近影 + 专栏。原来播放器搬去刊头后空出来的位置现在由它接管；
+         构建期没拿到任何一边的数据时整列不渲染，列表回到满宽 -->
+    <HomeAside
+      v-if="hasAside"
+      :initial-diaries="initialDiaries"
+      :initial-columns="initialColumns"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { navigate } from 'astro:transitions/client'
 import TagBox from '@/components/home/TagBox.vue'
 import PostList from '@/components/home/PostList.vue'
+import HomeAside from '@/components/home/HomeAside.vue'
 import { activeTagId, clearActiveTag } from '@/stores/tagFilter'
 
 // 构建期烘焙数据（index.astro 注入），原样透传给子组件；空值由子组件兜底自行拉取。
 // 不写 default：Astro 对 JS SFC 的函数式 default 会破坏 .vue 的类型生成
-defineProps({
+const props = defineProps({
   initialPosts: { type: Object },
-  initialTags: { type: Array }
+  initialTags: { type: Array },
+  initialDiaries: { type: Array },
+  initialColumns: { type: Array }
 })
 
-// 说明：本组件现在只负责「主内容」。全屏 Hero、常驻个人卡片左栏已上移到
+// 右栏是否有内容：日记或专栏任一有数据就渲染。两者都空时列表占满主区
+const hasAside = computed(
+  () => (props.initialDiaries?.length || 0) > 0 || (props.initialColumns?.length || 0) > 0
+)
+
+// 说明：本组件负责「文章列表 + 右栏」。全屏 Hero、常驻个人卡片左栏已上移到
 // Astro 层（pages/index.astro + components/astro/PageFrame.astro）——
 // 卡片要跨页 persist 就必须由 .astro 渲染，Hero 跟着一起走是为了保持
 // 「刊头全宽、下方两列」的原结构不变。
@@ -53,17 +69,21 @@ function onClear() {
 </script>
 
 <style scoped>
-/* 主内容栅格：中心列 + 一列**预留空列**。
-   注意别把第二条轨道删掉：在 1280px 视口下，可用宽度是 908px，
-   `minmax(0,640px) minmax(240px,280px)` 会把首轨压到 604px（= 908 - 24 - 280）——
-   这正是当前文章卡的换行位置。删掉轨道会让内容列变宽到 640px、卡片行数变化
-   （实测页面高度 +19px），属于视觉变化。左栏由 PageFrame 提供。 */
+/* 主内容栅格：文章列表 + 右栏（近影 / 专栏）。
+   原来 640 + 280 空列的分配改为 1fr + 220 + 16 —— 列表拿到空列的大部分宽度
+   （1440 视口约 712px，改前 640），右栏放近影与专栏。左栏由 PageFrame 提供。 */
 .home-layout {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(240px, 280px);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* 构建期没有近影/专栏数据时，整列不渲染，列表回到满宽 */
+.home-layout.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .home-layout::before,
@@ -102,13 +122,22 @@ function onClear() {
   display: none;
 }
 
-/* 响应式降级（沿用原约定）
- * @md 1024px  左栏已由 PageFrame 隐藏，主内容 + 预留空列两列
- * @sm 768px   只保留中栏，空列收起，标签移到内容顶部
+/* 响应式降级
+ * @lg 1180px  右栏落到列表下方（HomeAside 同步把近影改成横排）
+ * @sm 768px   单列，标签移到内容顶部
  */
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .home-layout {
-    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-columns: minmax(0, 1fr);
+    /* 右栏落到下方后列表会突然拿到整行宽度；收在 760px 居中，
+       避免 1024 级平板上的文章卡被拉成一条长横条 */
+    justify-items: center;
+  }
+
+  .center,
+  .home-aside {
+    width: 100%;
+    max-width: 760px;
   }
 }
 
