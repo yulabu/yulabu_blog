@@ -7,8 +7,9 @@ import { ref } from 'vue'
  * - article（默认，文章卡）：封面满铺到顶、可选日期角标（大号日 + 年 月）、
  *   标题、竖条摘要、分隔线、头像/署名/站名 + 右侧二维码、左下角装饰圆。
  * - album（曲目卡）：上半是专辑封面的模糊铺底 + 深色渐变，中间放方形专辑封面
- *   （白边/投影），下方歌名、艺人、电台名 + 二维码。album 卡不画日期角标，
- *   顶部台标/封面下状态词/底部标签全部由调用方传入，本文件不硬编码品牌文案。
+ *   （真白边/投影）；白色内页从照片下沿叠上来（顶边圆角），接缝被内页盖住。
+ *   内页放状态词/时长、歌名、艺人、声波装饰、电台名 + 二维码。album 卡不画日期角标，
+ *   顶部台标/状态词/时长/底部标签全部由调用方传入，本文件不硬编码品牌文案。
  * 计划 v8 的硬性规格都落在本文件：
  * - **qrcode 包只允许调用 create() 取模块矩阵**；其自带的 toCanvas / toDataURL /
  *   toString 等默认渲染器输出方块模块，禁止作为最终海报码——圆点模块一律由
@@ -67,8 +68,10 @@ export interface SharePosterOptions {
   qrLabel: string
   /** album 卡顶部台标；空串/不传不画 */
   topLabel?: string
-  /** album 卡封面下状态词；空串/不传不画 */
+  /** album 卡内页状态词（如「NOW PLAYING」）；空串/不传不画 */
   statusLabel?: string
+  /** album 卡内页右上角时长（如「02:53」）；空串/不传不画 */
+  durationText?: string
 }
 
 export function useSharePoster() {
@@ -309,132 +312,214 @@ function drawAlbumPoster(
   const W = LOGICAL_W
   const H = LOGICAL_H
   const PAD = 48
-  const COVER_H = 560
-  const ART = 340
+  // 照片区 620；白色内页从 560 起叠上来，把照片到白底的硬接缝盖住
+  const PHOTO_H = 620
+  const SHEET_TOP = 560
+  const ART = 360
+  const ART_PAD = 10
   const artX = (W - ART) / 2
-  const artY = 104
+  const artY = 100
 
   ctx.clearRect(0, 0, W, H)
   ctx.save()
   roundRect(ctx, 0, 0, W, H, 28)
   ctx.clip()
 
-  // 白底 + 左下装饰圆（与文章卡同款）
+  // 白底
   ctx.fillStyle = PALETTE.white
   ctx.fillRect(0, 0, W, H)
-  ctx.beginPath()
-  ctx.arc(30, H - 30, 84, 0, Math.PI * 2)
-  ctx.fillStyle = PALETTE.mintSoft
-  ctx.fill()
 
-  // 上半：专辑封面铺底（模糊）+ 深色渐变；模糊边缘画到卡外，避免四角露白
+  // 模糊封面向外多画 48px（避免四角露白），但**下沿正好停在 PHOTO_H**。
+  // 改前画到 PHOTO_H + 96、遮罩只到 PHOTO_H，底部会留下一条没压暗的亮带。
   if (cover) {
     ctx.save()
     ctx.filter = 'blur(26px) saturate(.86)'
-    drawCoverImage(ctx, cover, -48, -48, W + 96, COVER_H + 96)
+    drawCoverImage(ctx, cover, -48, -48, W + 96, PHOTO_H + 48)
     ctx.restore()
   } else {
-    drawFallbackCover(ctx, o.title, 0, 0, W, COVER_H)
+    drawFallbackCover(ctx, o.title, 0, 0, W, PHOTO_H)
   }
 
-  const shade = ctx.createLinearGradient(0, 0, 0, COVER_H)
-  shade.addColorStop(0, 'rgba(6, 18, 12, .74)')
-  shade.addColorStop(0.52, 'rgba(6, 18, 12, .5)')
-  shade.addColorStop(1, 'rgba(6, 18, 12, .72)')
+  const shade = ctx.createLinearGradient(0, 0, 0, PHOTO_H)
+  shade.addColorStop(0, 'rgba(6, 18, 12, .76)')
+  shade.addColorStop(0.52, 'rgba(6, 18, 12, .46)')
+  shade.addColorStop(1, 'rgba(6, 18, 12, .8)')
   ctx.fillStyle = shade
-  ctx.fillRect(0, 0, W, COVER_H)
+  ctx.fillRect(0, 0, W, PHOTO_H)
 
-  // 顶部台标（调用方传入；不传就不画）
+  // 顶部台标（逐字字距绘制；Canvas 的 letterSpacing 兼容性不足）
   if (o.topLabel) {
-    ctx.fillStyle = 'rgba(238, 246, 234, .72)'
-    ctx.font = `600 15px ${UI}`
-    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(238, 246, 234, .76)'
+    ctx.font = `600 14px ${UI}`
     ctx.textBaseline = 'top'
-    ctx.fillText(o.topLabel, W / 2, 44)
+    fillSpacedText(ctx, o.topLabel, W / 2, 44, 5.3, 'center')
   }
 
-  // 居中方形专辑封面：白边 + 投影
+  // 专辑封面：真白边 + 投影。白边必须内缩——改前白底被封面整块盖住，等于没有白边
   ctx.save()
   ctx.shadowColor = 'rgba(0, 0, 0, .48)'
-  ctx.shadowBlur = 36
-  ctx.shadowOffsetY = 18
-  roundRect(ctx, artX, artY, ART, ART, 12)
+  ctx.shadowBlur = 40
+  ctx.shadowOffsetY = 20
+  roundRect(ctx, artX, artY, ART, ART, 16)
   ctx.fillStyle = PALETTE.white
   ctx.fill()
   ctx.restore()
 
+  const artInner = ART - ART_PAD * 2
   ctx.save()
-  roundRect(ctx, artX, artY, ART, ART, 12)
+  roundRect(ctx, artX + ART_PAD, artY + ART_PAD, artInner, artInner, 9)
   ctx.clip()
-  if (cover) drawCoverImage(ctx, cover, artX, artY, ART, ART)
-  else drawFallbackCover(ctx, o.title, artX, artY, ART, ART)
+  if (cover) {
+    drawCoverImage(ctx, cover, artX + ART_PAD, artY + ART_PAD, artInner, artInner)
+  } else {
+    drawFallbackCover(ctx, o.title, artX + ART_PAD, artY + ART_PAD, artInner, artInner)
+  }
   ctx.restore()
 
-  roundRect(ctx, artX, artY, ART, ART, 12)
-  ctx.strokeStyle = 'rgba(255, 255, 255, .22)'
-  ctx.lineWidth = 1
-  ctx.stroke()
+  // 白色内页：顶边圆角压住照片下沿，照片到白底的硬接缝因此消失
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, .16)'
+  ctx.shadowBlur = 28
+  ctx.shadowOffsetY = -8
+  topRoundRect(ctx, 0, SHEET_TOP, W, H - SHEET_TOP, 36)
+  ctx.fillStyle = PALETTE.white
+  ctx.fill()
+  ctx.restore()
 
-  // 封面下的小状态词（调用方传入；不传就不画）
+  // 状态词 + 时长
+  const eyebrowY = SHEET_TOP + 42
   if (o.statusLabel) {
+    ctx.beginPath()
+    ctx.arc(PAD + 4.5, eyebrowY + 7, 4.5, 0, Math.PI * 2)
     ctx.fillStyle = '#a9dd97'
-    ctx.font = `600 13px ${UI}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'top'
-    ctx.fillText(o.statusLabel, W / 2, 484)
-  }
-  ctx.textAlign = 'left'
-
-  // 标题：最多两行，超出省略
-  const titleTop = 600
-  const titleLines = wrapText(ctx, o.title, `700 44px ${KAI}`, W - PAD * 2, 2)
-  ctx.fillStyle = PALETTE.ink
-  ctx.font = `700 44px ${KAI}`
-  ctx.textBaseline = 'top'
-  titleLines.forEach((line, i) => ctx.fillText(line, PAD, titleTop + i * 58))
-
-  // 摘要（艺人）：左侧竖条 + 最多两行
-  if (o.summary) {
-    const summaryTop = titleTop + titleLines.length * 58 + 22
-    const summaryLines = wrapText(ctx, o.summary, `400 26px ${KAI}`, W - PAD * 2 - 16, 2)
-    roundRect(ctx, PAD, summaryTop + 5, 4, summaryLines.length * 40 - 10, 2)
-    ctx.fillStyle = PALETTE.divider
     ctx.fill()
-    ctx.fillStyle = PALETTE.gray
-    ctx.font = `400 26px ${KAI}`
-    summaryLines.forEach((line, i) => ctx.fillText(line, PAD + 16, summaryTop + i * 40))
+    ctx.fillStyle = '#5f8b51'
+    ctx.font = `600 14px ${UI}`
+    ctx.textBaseline = 'top'
+    fillSpacedText(ctx, o.statusLabel, PAD + 19, eyebrowY, 3.6, 'left')
   }
+  if (o.durationText) {
+    ctx.fillStyle = '#97a09a'
+    ctx.font = `500 16px ${UI}`
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'top'
+    ctx.fillText(o.durationText, W - PAD, eyebrowY + 1)
+    ctx.textAlign = 'left'
+  }
+
+  // 标题：最多两行
+  const titleTop = SHEET_TOP + 78
+  const titleLines = wrapText(ctx, o.title, `700 52px ${KAI}`, W - PAD * 2, 2)
+  ctx.fillStyle = PALETTE.ink
+  ctx.font = `700 52px ${KAI}`
+  ctx.textBaseline = 'top'
+  titleLines.forEach((line, i) => ctx.fillText(line, PAD, titleTop + i * 59))
+
+  // 艺人：左侧薄荷竖条
+  const artistTop = titleTop + titleLines.length * 59 + 16
+  const summaryLines = o.summary
+    ? wrapText(ctx, o.summary, `400 28px ${KAI}`, W - PAD * 2 - 16, 2)
+    : []
+  if (summaryLines.length) {
+    roundRect(ctx, PAD, artistTop + 4, 4, 24, 2)
+    ctx.fillStyle = '#a9dd97'
+    ctx.fill()
+    ctx.fillStyle = '#737d75'
+    ctx.font = `400 28px ${KAI}`
+    summaryLines.forEach((line, i) => ctx.fillText(line, PAD + 16, artistTop + i * 38))
+  }
+
+  // 声波：固定节奏的装饰；两行标题/长艺人名时空间不够就退场，别压到分隔线
+  const artistBottom = artistTop + Math.max(1, summaryLines.length) * 38
+  const waveTop = artistBottom + 46
+  if (waveTop + 29 <= 856) drawWaveform(ctx, PAD, waveTop, 29)
 
   // 分隔线
   const dividerY = 866
   ctx.fillStyle = PALETTE.divider
   ctx.fillRect(PAD, dividerY, W - PAD * 2, 1)
 
-  // 底部：头像 + 电台/扫码两段署名 + 右侧二维码
+  // 页脚：头像 + 电台名（左） / 二维码 + 扫码文案（右）
   const avatarD = 96
-  const avatarY = dividerY + 40
-  drawAvatar(ctx, avatar, PAD, avatarY, avatarD)
+  const footerTop = 894
+  drawAvatar(ctx, avatar, PAD, footerTop, avatarD)
 
   const textX = PAD + avatarD + 26
-  // 电台名可能比作者名长：压成一行，避免压到二维码
-  const authorMaxWidth = W - PAD - 148 - 24 - textX
-  const authorText =
-    wrapText(ctx, o.author, `700 30px ${KAI}`, authorMaxWidth, 1)[0] || o.author
-  const col = [
-    { text: o.authorLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY - 14 },
-    { text: authorText, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 10 },
-    { text: o.qrLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY + 52 },
-    { text: o.siteName, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 76 }
-  ]
+  const qrSize = 133
+  const qrX = W - PAD - qrSize
+  const authorMaxWidth = qrX - 24 - textX
+  const authorText = wrapText(ctx, o.author, `700 31px ${KAI}`, authorMaxWidth, 1)[0] || o.author
   ctx.textBaseline = 'top'
-  for (const item of col) {
-    ctx.fillStyle = item.color
-    ctx.font = item.font
-    ctx.fillText(item.text, textX, item.y)
+  ctx.fillStyle = PALETTE.gray
+  ctx.font = `400 18px ${UI}`
+  ctx.fillText(o.authorLabel ?? '', textX, footerTop + 16)
+  ctx.fillStyle = PALETTE.ink
+  ctx.font = `700 31px ${KAI}`
+  ctx.fillText(authorText, textX, footerTop + 46)
+
+  drawQrDots(ctx, qr, qrX, footerTop, qrSize, PALETTE.qrInk)
+  if (o.qrLabel) {
+    ctx.fillStyle = PALETTE.gray
+    ctx.font = `400 16px ${UI}`
+    fillSpacedText(ctx, o.qrLabel, qrX + qrSize / 2, footerTop + qrSize + 8, 2.5, 'center')
   }
 
-  drawQrDots(ctx, qr, W - PAD - 148, avatarY - 21, 148, PALETTE.qrInk)
+  ctx.restore()
+}
 
+/** 逐字符绘制带字距的文本：Canvas 的 letterSpacing 兼容性不足（旧 Safari 无） */
+function fillSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  spacing: number,
+  align: 'left' | 'center' | 'right' = 'left'
+) {
+  const chars = [...String(text ?? '')]
+  if (!chars.length) return
+  const widths = chars.map((ch) => ctx.measureText(ch).width)
+  const total = widths.reduce((sum, w) => sum + w, 0) + spacing * (chars.length - 1)
+  let cursor = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x
+  ctx.textAlign = 'left'
+  chars.forEach((ch, i) => {
+    ctx.fillText(ch, cursor, y)
+    cursor += widths[i] + spacing
+  })
+}
+
+/** 只有上方两角圆角的矩形（白色内页压在照片上） */
+function topRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath()
+  ctx.moveTo(x, y + h)
+  ctx.lineTo(x, y + r)
+  ctx.quadraticCurveTo(x, y, x + r, y)
+  ctx.lineTo(x + w - r, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+  ctx.lineTo(x + w, y + h)
+  ctx.closePath()
+}
+
+// 声波高度固定写死（不做随机）：同一首歌每次导出的观感一致
+const WAVE_BARS = [10, 20, 26, 7, 16, 24, 12, 28, 9, 18, 25, 8, 14, 22, 11, 27, 7, 19]
+
+function drawWaveform(ctx: CanvasRenderingContext2D, x: number, y: number, height: number) {
+  const barW = 4.5
+  const gap = 5.2
+  const centerY = y + height / 2
+  ctx.save()
+  ctx.fillStyle = 'rgba(99, 149, 86, .38)'
+  WAVE_BARS.forEach((barH, i) => {
+    roundRect(ctx, x + i * (barW + gap), centerY - barH / 2, barW, barH, barW / 2)
+    ctx.fill()
+  })
   ctx.restore()
 }
 

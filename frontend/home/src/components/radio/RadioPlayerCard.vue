@@ -227,6 +227,13 @@ const posterCover = computed(() =>
   musicStore.currentTrack.cover.replace(/([?&])param=\d+y\d+/, '$1param=600y600')
 )
 // 曲目海报的内容由电台域自己拼；共同弹层只认 poster + shareUrl
+// 时长文案用 mm:ss（与播放器的 m:ss 区分开：海报是静态物件，两位分钟更稳）
+function posterDuration(ms) {
+  if (!ms || ms < 0) return ''
+  // 与播放器一致按秒向下取整，避免海报比进度条多 1 秒
+  const total = Math.floor(ms / 1000)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
 const sharePoster = computed(() => ({
   layout: 'album',
   title: musicStore.currentTrack.title,
@@ -238,7 +245,8 @@ const sharePoster = computed(() => ({
   authorLabel: '电台',
   qrLabel: '扫码听歌',
   topLabel: 'YULABU RADIO',
-  statusLabel: 'NOW PLAYING'
+  statusLabel: 'NOW PLAYING',
+  durationText: posterDuration(musicStore.currentTrack.durationMs)
 }))
 
 function openLyrics() {
