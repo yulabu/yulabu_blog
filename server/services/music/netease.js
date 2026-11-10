@@ -4,6 +4,9 @@
 //
 // 协议事实（2026-10-08 实测，证据见 .zcode/plans/plan-music-playlist.md）：
 //   · 公开歌单元数据匿名可读：GET /api/v6/playlist/detail?id=<id>&n=1000&s=8（n 上限 1000 首）
+//   · 某用户的公开歌单目录：GET /api/user/playlist?uid=<uid>&limit=1000&offset=0
+//     （2026-11 实测：匿名可读，返回 23 个公开歌单；creator/privacy/trackCount 都在列表里，
+//     不需要逐个取详情。电台目录只认 creator.userId === uid 且 privacy === 0）
 //   · 播放直链：POST /api/song/enhance/player/url，表单 ids=[<id>]&br=<码率>
 //   · 直链带 20 分钟时效（响应 expi=1200），返回 http:// 形式，**必须升级成 https**
 //     —— 本站是 HTTPS，http 的音频/封面会被浏览器按混合内容规则静默拦掉（实测 https 可用）
@@ -14,7 +17,8 @@
 // 刻意不做的两件事：
 //   · 不代理音频：直链 CDN 支持 Range、无 Referer 校验、还带 CORS 头，访客浏览器直连即可
 //     （服务器在境外，代理等于让每个字节跨洋绕我们一圈）
-//   · 不下载封面：图片同样直连 CDN，只把地址升级成 https 并索要 300px 尺寸
+//   · 不下载封面：图片同样直连 CDN，只把地址升级成 https 并索要需要的尺寸
+//     （播放器 300px；电台卡片与背景共用 500px，卡片只显示 260px，模糊背景不放大原图）
 const { apiBase, cookie } = require('@config/music');
 const { warnTagLine } = require('@utils/log');
 
@@ -86,26 +90,34 @@ function httpsUrl(url) {
   return String(url).replace(/^http:\/\//, 'https://');
 }
 
-// 封面：升级 https 并索要小尺寸。播放器与将来的音像店都只展示几百像素，原图动辄上百 KB，
-// 让访客为了 64px 的封面下原图不值（CDN 支持 ?param=WxH，已有 query 的不动）
-function coverUrl(picUrl) {
+// 封面：升级 https 并索要尺寸。播放器与将来的音像店都只展示几百像素，原图动辄上百 KB，
+// 让访客为了 64px 的封面下原图不值（CDN 支持 ?param=WxH，已有 query 的不动）。
+// 默认 300px 给曲目专辑封面；电台目录/卡片用 500px（卡片显示 260px，背景做模糊，不放大原图）
+function coverUrl(picUrl, size = 300) {
   const url = httpsUrl(picUrl);
   if (!url) return null;
-  return url.includes('?') ? url : `${url}?param=300y300`;
+  return url.includes('?') ? url : `${url}?param=${size}y${size}`;
 }
 
 // 网易云的曲目 → 我们的领域形状（它的字段名到此为止，别泄漏到上层）
+//
+// 两套字段都要认（2026-11 实修）：`/api/v6/playlist/detail` 的曲目用 `ar` / `al` / `dt`，
+// 而补齐 >10 首时用的 `/api/song/detail` 是**老格式** `artists` / `album` / `duration`
+// （album.picUrl 是封面）。只认 ar/al/dt 会让第 11 首之后的封面变成 null，
+// 前端 `track.album.cover || defaultCoverMeta` 就退化成默认图（实踩）。
 function toTrack(raw) {
+  const artists = raw.ar || raw.artists || [];
+  const album = raw.al || raw.album || {};
   return {
     id: raw.id,
     name: raw.name,
-    artists: (raw.ar || []).map((artist) => artist.name),
+    artists: artists.map((artist) => artist.name),
     album: {
-      id: raw.al?.id ?? null,
-      name: raw.al?.name ?? null,
-      cover: coverUrl(raw.al?.picUrl)
+      id: album.id ?? null,
+      name: album.name ?? null,
+      cover: coverUrl(album.picUrl)
     },
-    durationMs: raw.dt || 0,
+    durationMs: raw.dt || raw.duration || 0,
     trackNo: raw.no || 0,
     // 0 = 免费；1 = VIP；8 = 低音质免费档 —— 只透传原值，播放能力一律以实际解析结果为准
     // （实测 fee=8 在未登录时也能拿到 320k，前端不要拿它当「不能播」的判据）
@@ -114,12 +126,37 @@ function toTrack(raw) {
 }
 
 // 取歌单（含全部曲目）。匿名即可读公开歌单；私有歌单要靠 cookie 配的 MUSIC_U
+//
+// 2026-11 实测坑：`/api/v6/playlist/detail` 的 `playlist.tracks` **只回前 10 首**
+//（\里里/ 的 trackCount=75，tracks 只有 10），`n` 参数不再能拿全；`playlist.trackIds`
+// 才是全量 id。缺的用 `/api/song/detail?ids=[...]` 按 id 补齐，并**按 trackIds 重排**
+//（song/detail 不保证返回顺序）。trackIds 同时给保留顺序与去重。
+const SONG_DETAIL_CHUNK = 500;
+
+async function fetchSongsByIds(ids) {
+  const songs = [];
+  for (let offset = 0; offset < ids.length; offset += SONG_DETAIL_CHUNK) {
+    const chunk = ids.slice(offset, offset + SONG_DETAIL_CHUNK);
+    const data = await request(`/api/song/detail?ids=[${chunk.join(',')}]`);
+    if (data && Array.isArray(data.songs)) songs.push(...data.songs);
+  }
+  return songs;
+}
+
 async function fetchPlaylist(playlistId) {
   const data = await request(`/api/v6/playlist/detail?id=${playlistId}&n=${MAX_TRACKS}&s=8`);
   const playlist = data && data.playlist;
   if (!playlist) throw new Error(`歌单不可读（code=${data && data.code}）`);
 
-  const tracks = (playlist.tracks || []).map(toTrack);
+  const trackIds = (playlist.trackIds || []).map((item) => item.id).slice(0, MAX_TRACKS);
+  let rawTracks = playlist.tracks || [];
+  if (trackIds.length > rawTracks.length) {
+    const songs = await fetchSongsByIds(trackIds);
+    const byId = new Map(songs.map((song) => [song.id, song]));
+    rawTracks = trackIds.map((id) => byId.get(id)).filter(Boolean);
+  }
+
+  const tracks = rawTracks.map(toTrack);
   if (playlist.trackCount > MAX_TRACKS) {
     // 只提示不报错：前 1000 首照常可用
     console.warn(warnTagLine('music', `歌单 ${playlistId} 共 ${playlist.trackCount} 首，超过单次上限 ${MAX_TRACKS}，本次只取到前 ${MAX_TRACKS} 首`));
@@ -127,11 +164,33 @@ async function fetchPlaylist(playlistId) {
   return {
     id: playlist.id,
     name: playlist.name,
-    cover: coverUrl(playlist.coverImgUrl),
+    // 电台卡片与背景共用这一张；卡片只显示 260px，背景做模糊，500px 足够
+    cover: coverUrl(playlist.coverImgUrl, 500),
     trackCount: playlist.trackCount || tracks.length,
     updatedAt: playlist.trackUpdateTime || playlist.updateTime || null,
+    // 电台目录的 UID 兜底（services/music/index.js 在未配 NETEASE_USER_ID 时用它推导）
+    ownerId: playlist.creator?.userId ?? null,
     tracks
   };
+}
+
+// 某用户创建/收藏的公开歌单目录（不含曲目）。匿名可读，一个请求拿全，不逐台取详情。
+// 返回领域形状；「只认自建、公开、有曲目」的过滤在 services/music/index.js 做，
+// 这里仍不认识「电台」这个概念（适配器的边界：只搬字段，不决定业务语义）。
+// 单页上限 1000，个人账号远达不到；若以后超了，按响应里的 data.more 翻页（不提前加复杂度）。
+const USER_PLAYLIST_LIMIT = 1000;
+async function fetchUserPlaylists(uid) {
+  const data = await request(`/api/user/playlist?uid=${uid}&limit=${USER_PLAYLIST_LIMIT}&offset=0`);
+  const list = data && Array.isArray(data.playlist) ? data.playlist : [];
+  return list.map((item) => ({
+    id: item.id,
+    name: item.name,
+    cover: coverUrl(item.coverImgUrl, 500),
+    trackCount: item.trackCount || 0,
+    updatedAt: item.trackUpdateTime || item.updateTime || null,
+    ownerId: item.creator?.userId ?? null,
+    privacy: item.privacy ?? 0
+  }));
 }
 
 // 不可播的原因归类：
@@ -170,4 +229,4 @@ async function fetchTrackUrl(trackId, { realIp } = {}) {
   };
 }
 
-module.exports = { fetchPlaylist, fetchTrackUrl, httpsUrl, MAX_TRACKS };
+module.exports = { fetchPlaylist, fetchUserPlaylists, fetchTrackUrl, httpsUrl, MAX_TRACKS };

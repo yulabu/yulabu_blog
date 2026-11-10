@@ -1,7 +1,7 @@
 // 统一引导：模块别名 + 环境变量 + 进程级未处理异常兜底（见 server/bootstrap.js）
 require('../bootstrap');
 const { playlistIds } = require('@config/music');
-const { getPlaylists, getTrackStream } = require('@services/music');
+const { getCatalog, getPlaylists, getTrackStream } = require('@services/music');
 
 // 音乐歌单的手工入口（部署后验证与排障）：打印配置的歌单、逐首解析结果，并抽验直链 CDN 可达。
 //
@@ -26,8 +26,16 @@ if (require.main === module) {
     const ipArg = process.argv.find((arg) => arg.startsWith('--ip='));
     const realIp = ipArg ? ipArg.slice('--ip='.length) : undefined;
 
+    // 先看电台目录：它不依赖默认歌单（只配了 NETEASE_USER_ID 时也能列出来）
+    const catalog = await getCatalog();
+    console.log(`电台目录：${catalog.length} 台${catalog.length ? '' : '（未配置 NETEASE_PLAYLIST_IDS / NETEASE_USER_ID）'}`);
+    for (const station of catalog) {
+      const updated = station.updatedAt ? new Date(station.updatedAt).toISOString() : '未知';
+      console.log(`  ${station.isDefault ? '★' : ' '} ${station.name} (${station.id})：${station.trackCount} 首，更新 ${updated}`);
+    }
+
     if (!playlistIds.length) {
-      console.log('未配置 NETEASE_PLAYLIST_IDS（见 server/.env），音乐功能当前关闭');
+      console.log('未配置 NETEASE_PLAYLIST_IDS（见 server/.env），默认播放队列仍用本地曲目；以上目录仅作电台展示');
       return;
     }
 

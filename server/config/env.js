@@ -71,6 +71,10 @@ module.exports = {
   music: {
     // 逗号分隔的歌单 ID（歌单页 URL 里的 playlist?id=XXXXX）；空 = 音乐功能整体关闭
     playlistIds: str('NETEASE_PLAYLIST_IDS', ''),
+    // 可选：网易云用户 id（个人主页 URL 的 id）。电台页用它列出「我创建的全部公开歌单」；
+    // 空 = 从 NETEASE_PLAYLIST_IDS 第一个歌单的 creator.userId 推导（个人博客的常见情形，
+    // 服务器不需要为此多配一项）。显式填写只影响电台目录，不影响默认播放队列
+    userId: str('NETEASE_USER_ID', ''),
     // 可选：MUSIC_U cookie。公开歌单不需要它；填了才能读私有歌单、解析 VIP 曲目直链。
     // 属账号凭据：只出现在这里，不进日志、不进响应、不进错误文案
     cookie: str('NETEASE_COOKIE', ''),

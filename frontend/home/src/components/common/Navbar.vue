@@ -19,7 +19,7 @@
       v-else
       key="navbar"
       class="navbar"
-      :class="{ scrolled: isScrolled, 'over-banner': hasBanner && !isScrolled }"
+      :class="{ scrolled: isScrolled, 'over-banner': hasBanner && !isScrolled, 'on-dark': darkPage }"
       v-click-outside="closeAll"
       @keydown="onNavKeydown"
     >
@@ -151,6 +151,11 @@ const props = defineProps({
   hasBanner: {
     type: Boolean,
     default: true
+  },
+  /** 深色页面（电台）：桌面上滚过刊头/手机固定导航都换深色玻璃，logo 与图标转浅 */
+  darkPage: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -165,6 +170,7 @@ const indicatorRef = ref(null)
 // 软导航后在 astro:after-swap / page-load 从 window 与真实 DOM 重新同步。
 const path = ref(props.currentPath)
 const hasBanner = ref(props.hasBanner)
+const darkPage = ref(props.darkPage)
 
 // 水合稳态初值：SSR 与客户端首帧渲染必须一致，客户端专属状态（URL query、
 // sessionStorage、当前主题）统一在 onMounted / page 同步里更新
@@ -346,12 +352,17 @@ function setupNavObserver() {
 }
 
 /**
- * 软导航后同步页面上下文：新 URL、新页面有没有刊头、搜索词。
+ * 软导航后同步页面上下文：新 URL、新页面有没有刊头、是否深色页面、搜索词。
  * path 变化会触发 watch(path) 关面板/关目录/重算胶囊/玻璃底。
  */
 function syncPageContext() {
   path.value = window.location.pathname
   hasBanner.value = !!document.querySelector('.page-frame__banner')
+  // 路径兜底：软导航时新页的 .page-frame 不一定已经挂上 data-page-tone，
+  // 电台是当前唯一的深色页面，直接用路径判定最稳（frame 标记留给以后）
+  darkPage.value =
+    path.value === '/radio' ||
+    document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
   const q = new URLSearchParams(window.location.search).get('q')
   searchInput.value = q || ''
   nextTick(updateIndicator)
@@ -698,6 +709,57 @@ const vClickOutside = {
   color: #d9f7d6;
 }
 
+/* 深色页面（电台）：桌面顶部仍透明浅色（页面自己压暗了顶部），
+   logo 与右侧图标转浅绿；滚过刊头/手机固定导航的玻璃底换深色 */
+.navbar.on-dark .logo {
+  color: #b9e8a7;
+}
+
+.navbar.on-dark .icon-round {
+  background: rgba(217, 247, 214, .12);
+  color: #d9f7d6;
+}
+
+.navbar.on-dark .icon-round:hover {
+  background: rgba(217, 247, 214, .24);
+}
+
+.navbar.on-dark .menu-btn {
+  border-color: rgba(217, 247, 214, .26);
+  background: rgba(217, 247, 214, .12);
+  color: #d9f7d6;
+}
+
+.navbar.on-dark .menu-btn:hover {
+  background: rgba(217, 247, 214, .24);
+}
+
+.navbar.on-dark.scrolled {
+  background: rgba(10, 24, 18, .82);
+  border-bottom-color: rgba(233, 242, 229, .12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+}
+
+.navbar.on-dark.scrolled .nav-link {
+  color: rgba(240, 255, 240, .86);
+}
+
+.navbar.on-dark.scrolled .nav-link:hover {
+  color: #fff;
+}
+
+.navbar.on-dark.scrolled .nav-link.active {
+  color: #d9f7d6;
+}
+
+.navbar.on-dark.scrolled .nav-pill {
+  background: rgba(217, 247, 214, .14);
+}
+
+.navbar.on-dark.scrolled .nav-group.is-open .nav-group__trigger {
+  color: #d9f7d6;
+}
+
 /* 首页全屏态 ↔ 常规导航的轻过渡 */
 .nav-swap-enter-active,
 .nav-swap-leave-active {
@@ -721,6 +783,12 @@ const vClickOutside = {
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--navbar-border);
     box-shadow: 0 4px 12px var(--shadow-color);
+  }
+
+  .navbar.on-dark {
+    background: rgba(10, 24, 18, .82);
+    border-bottom-color: rgba(233, 242, 229, .12);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
   }
 
   .nav-links,

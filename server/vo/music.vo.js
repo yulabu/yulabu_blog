@@ -27,10 +27,28 @@ function playlistVO(playlist) {
   };
 }
 
-// playlists 是**数组**（当前长度 1，来自 NETEASE_PLAYLIST_IDS）：给「音像店」的多货架留的口子，
-// 将来多配几个歌单不用改契约
+// playlists 是**数组**（当前来自 NETEASE_PLAYLIST_IDS，通常 1 个）：默认播放队列的队列来源，
+// 多配几个歌单不用改契约
 function playlistsVO(playlists) {
   return { playlists: playlists.map(playlistVO) };
+}
+
+// 电台目录项：**不带曲目**。列表只负责展示与切台，曲目在 /playlists/:id 按需取
+//（20 个台的曲目一次全下发会把首屏喂成几 MB，而绝大多数访问只会点一个台）
+function stationVO(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    cover: item.cover,
+    trackCount: item.trackCount,
+    updatedAt: item.updatedAt,
+    // 配置的默认台（blog）：前端据此把它标成「默认」，并知道首屏队列的来源
+    isDefault: item.isDefault
+  };
+}
+
+function catalogVO(items) {
+  return { playlists: items.map(stationVO) };
 }
 
 // 直链：可播 → 地址 + 过期时刻（epoch ms）；不可播 → playable:false + 原因（200，不是错误——
@@ -47,4 +65,4 @@ function trackStreamVO(stream) {
   };
 }
 
-module.exports = { playlistsVO, trackStreamVO };
+module.exports = { catalogVO, playlistVO, playlistsVO, trackStreamVO };

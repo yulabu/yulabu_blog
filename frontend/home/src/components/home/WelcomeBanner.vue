@@ -77,9 +77,10 @@
  * 全站唯一的刊头（所有 banner 页共用，跨页由 PageFrame 的 header 持久化）。
  *
  * 高度是状态机：full（首页 100svh）/ two-thirds（首页折叠 2/3）/ half（其他页
- * 420px）/ none（预留，display:none）。状态通过根节点 data-state 切，高度、标题/副标题
+ * 420px）/ none（收起：电台页）。状态通过根节点 data-state 切，高度、标题/副标题
  * 字号、content padding、波浪透明度全部走同一条 CSS transition；波浪锚在底部，
- * 所以状态一变自然上下移动。none 只留 API，这次没有页面用。
+ * 所以状态一变自然上下移动。none 用「高度 0 + 透明度 0」而不是 display:none，
+ * 这样从其他页软导航进电台时，常驻刊头会沿同一条 0.8s 曲线收掉，而不是硬切。
  *
  * 跨页：PageFrame 的 header 带 transition:persist，本岛（含 HeroPlayer）不重建；
  * 软导航后在 astro:after-swap 里从新页 PageFrame 的 data-banner-* 读状态/文案组，
@@ -220,9 +221,12 @@ function scrollToContent() {
 
 // 软导航后：从新页 PageFrame 的 data 读状态/文案组，改 data-state 触发 CSS 过渡。
 // after-swap 在浏览器绘制前跑；banner 是持久化的同一个 DOM，过渡从旧状态开始。
+// **必须查 document 里的 .page-frame，不能查 rootEl.closest()**：after-swap 时持久化
+// 的 header 还挂在旧页 frame 下，closest 会读到旧状态（实踩：首页 full 进电台时
+// 刊头停在 900px 不收）。page-load 再补一次，覆盖 header 被搬进新 frame 之后的时机。
 function onRouteSwap() {
   year.value = new Date().getFullYear()
-  const frame = rootEl.value?.closest('.page-frame')
+  const frame = document.querySelector('.page-frame')
   const home = frame?.getAttribute('data-banner-home') === 'true'
   const pageState = frame?.getAttribute('data-banner-state') || 'half'
   const nextVariant = frame?.getAttribute('data-banner-variant') ?? ''
@@ -248,25 +252,27 @@ onMounted(() => {
   syncScrollListener()
   startTypewriter()
   document.addEventListener('astro:after-swap', onRouteSwap)
+  document.addEventListener('astro:page-load', onRouteSwap)
 })
 
 onUnmounted(() => {
   if (timer) clearTimeout(timer)
   if (scrollListener) window.removeEventListener('scroll', scrollListener)
   document.removeEventListener('astro:after-swap', onRouteSwap)
+  document.removeEventListener('astro:page-load', onRouteSwap)
 })
 </script>
 <style scoped>
 /* 状态机（根节点 data-state）：
-   half = 其他页 420px；two-thirds = 首页折叠 2/3；full = 首页 100svh；none 预留。
-   高度变化靠这条 0.8s 过渡，与原来 HomeHero 的折叠动画同一条曲线 */
+   half = 其他页 420px；two-thirds = 首页折叠 2/3；full = 首页 100svh；
+   none = 收起（电台页）：高度 0 + 透明度 0。高度/透明度走同一条过渡 */
 .banner {
   position: relative;
   isolation: isolate;
   width: 100%;
   height: 420px;
   overflow: hidden;
-  transition: height 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: height 0.8s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.5s ease;
 }
 
 .banner[data-state='two-thirds'] {
@@ -279,7 +285,9 @@ onUnmounted(() => {
 }
 
 .banner[data-state='none'] {
-  display: none;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* 压暗层：垂直暗角 + 居中径向暗角（按氛围时段换色，保持不变） */

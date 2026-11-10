@@ -1,14 +1,16 @@
-// 音乐歌单域：缓存、白名单守卫与降级策略（数据源在 ./netease，出参组装在 vo/music.vo.js）。
+// 音乐歌单域：缓存、电台目录、白名单守卫与降级策略
+//（数据源在 ./netease，出参组装在 vo/music.vo.js）。
 //
-// 这个文件回答三个问题：
-//   ① 什么时候去问网易云（缓存 TTL 与 SWR）
-//   ② 谁可以要求解析直链（白名单守卫）
-//   ③ 上游不可用时怎么退化（旧数据继续用 / 503，前端再退到本地曲目）
+// 这个文件回答四个问题：
+//   ① 默认播放队列什么时候去问网易云（缓存 TTL）
+//   ② 电台目录有哪些台、谁可以取单台详情（目录缓存 + 成员校验）
+//   ③ 谁可以要求解析直链（白名单守卫）
+//   ④ 上游不可用时怎么退化（旧数据继续用 / 503，前端再退到本地曲目）
 //
 // 缓存全在进程内存里（不做 DB 表、不加定时任务）：数据本身是可再生的外部内容，
 // 重启后第一个访客多等一次取数即可，不值得为它引入生产库变更与一套失效逻辑。
-const { playlistIds, regionIp } = require('@config/music');
-const { fetchPlaylist, fetchTrackUrl } = require('./netease');
+const { playlistIds, regionIp, userId } = require('@config/music');
+const { fetchPlaylist, fetchUserPlaylists, fetchTrackUrl } = require('./netease');
 const { warnTagLine } = require('@utils/log');
 const AppError = require('@errors/AppError');
 
@@ -18,6 +20,8 @@ const AppError = require('@errors/AppError');
 // 要等两轮才认（过期点那一次请求发的仍是旧列表）。现在**过期就阻塞着取回来**，最坏滞后 1 分钟；
 // 代价只是触发刷新的那个访客多等约 0.5s（播放器本来就显示转圈），取不到时退回旧数据
 const PLAYLIST_TTL_MS = 60 * 1000;
+// 电台目录的缓存与歌单同频：站长改歌单名/封面后一分钟内可见
+const CATALOG_TTL_MS = 60 * 1000;
 const VIP_TTL_MS = 10 * 60 * 1000;
 // 直链缓存留的余量：网易云的 expi 是「从现在起 20 分钟」，贴着边界用容易在播到一半时失效
 const URL_SAFETY_MARGIN_MS = 60 * 1000;
@@ -26,6 +30,8 @@ const playlistCache = new Map();    // 歌单 id → { data, trackIds: Set, at }
 const playlistInflight = new Map(); // 歌单 id → 进行中的刷新（单飞：并发请求共享同一趟上游取数）
 const urlCache = new Map();         // 曲目 id → { url, br, level, type, expiresAt }
 const vipCache = new Map();         // 曲目 id → { reason, at }，只缓存「与地区无关」的不可播结论
+const catalogCache = { data: null, at: 0 }; // 电台目录 { data, at }
+let catalogInflight = null;                 // 目录进行中的取数（单飞）
 
 function storePlaylist(id, data) {
   const entry = {
@@ -67,7 +73,7 @@ async function loadPlaylist(id) {
   return refreshPlaylist(id, cached);
 }
 
-// 全部配置歌单（含曲目）。未配置时返回空数组（不是错误）：前端据此退化为本地默认曲目。
+// 全部**配置的**歌单（含曲目）。未配置时返回空数组（不是错误）：前端据此退化为本地默认曲目。
 // 单个歌单失败不拖垮其它歌单；**一个都取不到且没有任何缓存**才 503
 async function getPlaylists() {
   if (!playlistIds.length) return [];
@@ -84,6 +90,151 @@ async function getPlaylists() {
   return result;
 }
 
+// ============ 电台目录 ============
+
+// 目录的归属用户：配了 NETEASE_USER_ID 直接用；没配就从默认歌单的 creator 推导
+//（个人博客通常只配 NETEASE_PLAYLIST_IDS，服务器因此不需要为电台多配一项）
+async function resolveOwnerId() {
+  if (userId) return userId;
+  if (!playlistIds.length) return 0;
+  const first = await loadPlaylist(playlistIds[0]);
+  return first.ownerId || 0;
+}
+
+function catalogItem(playlist) {
+  return {
+    id: playlist.id,
+    name: playlist.name,
+    cover: playlist.cover,
+    trackCount: playlist.trackCount,
+    updatedAt: playlist.updatedAt,
+    isDefault: playlistIds.includes(playlist.id)
+  };
+}
+
+// 目录只收「用户自建、公开、有曲目」的台；收藏的他人歌单不上台。
+// 配置的默认台必须出现在目录里（它可能是私有的，或不在用户的公开列表里），
+// 否则电台页会没有「默认台」这个入口。
+async function buildCatalog() {
+  const ownerId = await resolveOwnerId();
+  if (!ownerId) return [];
+
+  const items = await fetchUserPlaylists(ownerId);
+  const byId = new Map();
+  for (const item of items) {
+    if (item.ownerId !== ownerId) continue;
+    if (item.privacy !== 0 || item.trackCount <= 0) continue;
+    byId.set(item.id, {
+      id: item.id,
+      name: item.name,
+      cover: item.cover,
+      trackCount: item.trackCount,
+      updatedAt: item.updatedAt,
+      isDefault: playlistIds.includes(item.id)
+    });
+  }
+
+  // 配置的默认台兜底（只在公开目录里找不到时才额外取一次详情）
+  //
+  // 默认台是「目录只收自建公开」的**唯一例外**：配置了就得上目录。
+  // 但它的详情取不到时只跳过这一台，不能把其它已公开的台一起打成 503
+  //（与 getPlaylists「单个歌单失败不拖垮其它」的约定保持一致）。
+  for (const id of playlistIds) {
+    if (byId.has(id)) continue;
+    try {
+      byId.set(id, catalogItem(await loadPlaylist(id)));
+    } catch (err) {
+      console.warn(warnTagLine('music', `默认台 ${id} 详情取数失败，目录暂不含它：${err.message}`));
+    }
+  }
+
+  // 排序：默认台按配置顺序置顶，其余按最近更新降序（确定性，构建期与客户端一致）
+  const defaultOrder = new Map(playlistIds.map((id, index) => [id, index]));
+  return [...byId.values()].sort((a, b) => {
+    const aOrder = a.isDefault ? defaultOrder.get(a.id) : Number.POSITIVE_INFINITY;
+    const bOrder = b.isDefault ? defaultOrder.get(b.id) : Number.POSITIVE_INFINITY;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+}
+
+function storeCatalog(data) {
+  catalogCache.data = data;
+  catalogCache.at = Date.now();
+  return data;
+}
+
+// 后台静默刷新目录（不阻塞调用方）。失败保留旧目录，只记一行 warn
+function startCatalogRefresh() {
+  if (catalogInflight) return catalogInflight;
+  const task = buildCatalog()
+    .then((data) => storeCatalog(data))
+    .catch((err) => {
+      console.warn(warnTagLine('music', `电台目录刷新失败，继续用旧目录：${err.message}`));
+      return catalogCache.data;
+    })
+    .finally(() => {
+      catalogInflight = null;
+    });
+  catalogInflight = task;
+  return task;
+}
+
+/**
+ * 电台目录。
+ * allowStale=true：有旧目录就直接给（即使过期），只踢一次后台刷新
+ *   —— 直链守卫/单台详情只关心「这个 id 属不属于目录」，不该在音频路径上被
+ *   目录的上游取数卡住（P3 实修）。
+ * allowStale=false（默认，/catalog 端点用）：过期就阻塞着取回来，取不到退回旧目录。
+ */
+async function getCatalog({ allowStale = false } = {}) {
+  // 既没配歌单也没配 UID：音乐功能整体关闭，目录为空（不是错误）
+  if (!playlistIds.length && !userId) return [];
+
+  const cached = catalogCache.data;
+  if (!cached) {
+    // 连旧目录都没有：唯一的阻塞路径。失败就是本域的 503
+    if (catalogInflight) return catalogInflight;
+    const task = buildCatalog()
+      .then((data) => storeCatalog(data))
+      .catch((err) => {
+        console.warn(warnTagLine('music', `电台目录取数失败：${err.message}`));
+        throw new AppError(503, '音乐电台暂时不可用，请稍后再试');
+      })
+      .finally(() => {
+        catalogInflight = null;
+      });
+    catalogInflight = task;
+    return task;
+  }
+
+  if (Date.now() - catalogCache.at <= CATALOG_TTL_MS) return cached;
+
+  if (allowStale) {
+    void startCatalogRefresh();
+    return cached;
+  }
+
+  // 过期就阻塞着取一次；取不到退回旧目录（电台页仍可用，只是稍旧）
+  return startCatalogRefresh();
+}
+
+// 单台详情（含曲目）：**只放行目录里的台**。没有这道校验，/playlists/:id 会变成
+// 任意公开歌单的详情代理；曲目白名单也会因此被绕过。
+//
+// 目录用 allowStale：新加的台最多晚 60s 进守卫，换来的是一条不受目录刷新阻塞的音频路径。
+// 详情冷取失败按本域契约回 503（与 getPlaylists 一致），不要落成普通 Error → 500。
+async function getPlaylistById(id) {
+  const catalog = await getCatalog({ allowStale: true });
+  if (!catalog.some((item) => item.id === id)) throw new AppError(404, '歌单不在电台目录中');
+  try {
+    return await loadPlaylist(id);
+  } catch (err) {
+    console.warn(warnTagLine('music', `歌单 ${id} 详情取数失败：${err.message}`));
+    throw new AppError(503, '歌单暂时不可用，请稍后再试');
+  }
+}
+
 // X-Real-IP 的取值：网易云按它判地区，本服务器在境外，所以默认转发访客真实 IP
 // （大陆访客天然通过；这是网易云自己 App 上报客户端 IP 的字段，属于如实转达）。
 // 回环/私网地址一律不发——对网易云没有意义，只会白得一个 404（本机 curl 调试即此情形）。
@@ -98,25 +249,36 @@ function realIpFor({ clientIp, realIp } = {}) {
   return ip;
 }
 
-// 白名单守卫的数据源：曲目 id 是否属于**任一配置歌单**（id 集合与歌单缓存同生共死）。
-// 调用方（getTrackStream）已经先跑过 getPlaylists —— 配置里的歌单要么已在缓存里，要么那一步就 503 了；
-// config 在进程内是冻结的，缓存里不会留「已取消配置」的歌单
-function isMemberOfAnyPlaylist(trackId) {
-  for (const entry of playlistCache.values()) {
-    if (entry.trackIds.has(trackId)) return true;
+// 默认台的白名单：只认**配置的**歌单（不是缓存里出现过的任何歌单）。
+// 电台里切到别的台时，前端会带 ?playlist=<id> 走下面 getPlaylistById 的分支。
+function isMemberOfConfiguredPlaylist(trackId) {
+  for (const id of playlistIds) {
+    const entry = playlistCache.get(id);
+    if (entry && entry.trackIds.has(trackId)) return true;
   }
   return false;
 }
 
 // 解析单曲直链（带缓存）。返回值直接就是 vo/music.vo.js 的输入：
 //   { playable: true, url, expiresAt, br, level, type } | { playable: false, reason }
+//
+// playlistId 由前端在「当前台不是默认台」时带上：
+//   · 不带：只放行配置歌单里的曲目（默认队列）
+//   · 带上：只放行该目录歌单里的曲目（切台后的队列）
+// 两种都守住「不能拿这个接口刷任意曲目」，不做成公开直链代理
 async function getTrackStream(trackId, options = {}) {
-  // 歌单是白名单的来源，必须先就位（未配置时返回空数组，那就谁都不放行）
-  await getPlaylists();
+  const { playlistId } = options;
 
-  // 白名单守卫：只解析「配置歌单里确实存在的曲目」。没有这道守卫，这个接口就是一个公开的
-  // 网易云直链代理——任何人都能拿它刷任意曲目 id，烧掉本机 IP 的配额、把服务器打进风控
-  if (!isMemberOfAnyPlaylist(trackId)) throw new AppError(404, '曲目不在歌单中');
+  if (playlistId) {
+    const playlist = await getPlaylistById(playlistId);
+    if (!playlist.tracks.some((track) => track.id === trackId)) {
+      throw new AppError(404, '曲目不在该歌单中');
+    }
+  } else {
+    // 歌单是白名单的来源，必须先就位（未配置时返回空数组，那就谁都不放行）
+    await getPlaylists();
+    if (!isMemberOfConfiguredPlaylist(trackId)) throw new AppError(404, '曲目不在歌单中');
+  }
 
   const cached = urlCache.get(trackId);
   if (cached && cached.expiresAt - URL_SAFETY_MARGIN_MS > Date.now()) return cached;
@@ -137,4 +299,4 @@ async function getTrackStream(trackId, options = {}) {
   return stream;
 }
 
-module.exports = { getPlaylists, getTrackStream };
+module.exports = { getCatalog, getPlaylistById, getPlaylists, getTrackStream };

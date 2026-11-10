@@ -1,16 +1,20 @@
 ---
 import Layout from '@/layouts/Layout.astro'
 import PageFrame from '@/components/astro/PageFrame.astro'
-import StubPage from '@/components/astro/StubPage.astro'
+import RadioView from '@/islands/RadioView.vue'
+import { getMusicCatalog } from '@/api/music'
+import { apiSoft } from '@/api/client'
+
+// 构建期烘焙电台目录（预渲染产物里就有 20 个台，首屏不闪「加载中」）。
+// apiSoft 失败返回 null：岛内会退化为客户端取一次，不拦构建。
+// 目录只有 20 条、不带曲目；曲目在切台时按 /music/playlists/:id 取。
+const catalog = await apiSoft(getMusicCatalog())
 ---
 
-<Layout title="音乐电台">
-  <!-- 导航「日常 → 音乐电台」的落点。播放器与歌单接口已在位，页面内容后续接入。 -->
-  <PageFrame variant="radio" framed={false}>
-    <StubPage
-      kicker="RADIO"
-      title="音乐电台"
-      text="歌单和正在播放会接进这一页，先把入口留在这里。"
-    />
+<Layout title="音乐电台" noFooter darkPage>
+  <!-- 沉浸式电台：刊头收到 none（0 高度 + 透明度 0，软导航时沿 0.8s 曲线收起），
+       导航栏保留；页面固定 100svh，页脚隐藏。 -->
+  <PageFrame variant="radio" bannerState="none" tone="dark" framed={false}>
+    <RadioView client:load initialStations={catalog?.playlists ?? []} />
   </PageFrame>
 </Layout>

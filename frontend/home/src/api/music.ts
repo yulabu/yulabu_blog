@@ -27,10 +27,22 @@ export interface MusicTrack {
 export interface MusicPlaylist {
   id: number
   name: string
+  /** 电台卡片与背景共用的封面（https，已带 500px 尺寸参数；卡片只显示 260px） */
   cover: string | null
   trackCount: number
   updatedAt: number | null
   tracks: MusicTrack[]
+}
+
+/** 电台目录项（不带曲目）：列表、切台与「默认台」标记从这里来 */
+export interface MusicStation {
+  id: number
+  name: string
+  cover: string | null
+  trackCount: number
+  updatedAt: number | null
+  /** 由 NETEASE_PLAYLIST_IDS 配置的默认台（blog）；首屏队列的来源 */
+  isDefault: boolean
 }
 
 /**
@@ -42,12 +54,28 @@ export type TrackStream =
   | { playable: true; url: string; expiresAt: number; br: number; level: string; type: string }
   | { playable: false; reason: 'vip' | 'region' | 'unknown' }
 
-/** 歌单（含全部曲目）：播放器队列与将来「音像店」的货架数据共用这一个接口 */
+/** 默认播放队列（含全部曲目）：刊头播放器 / 其它页迷你条共用，契约不变 */
 export function getMusicPlaylists() {
   return apiGet<{ playlists: MusicPlaylist[] }>('/music/playlists')
 }
 
-/** 逐曲直链：只对配置歌单内的曲目放行（后端白名单），其余回 404 */
-export function getTrackStream(trackId: number) {
-  return apiGet<TrackStream>(`/music/tracks/${trackId}/url`)
+/** 电台目录（不带曲目）：20 个自建公开台 + 配置的默认台 */
+export function getMusicCatalog() {
+  return apiGet<{ playlists: MusicStation[] }>('/music/catalog')
+}
+
+/** 单台详情（含曲目）：只对目录内的台放行，其余回 404 */
+export function getMusicPlaylist(id: number) {
+  return apiGet<MusicPlaylist>(`/music/playlists/${id}`)
+}
+
+/**
+ * 逐曲直链：只对配置歌单或目录内歌单的曲目放行（后端白名单），其余回 404。
+ * 切台后的队列要带 playlistId；默认台不带，走后端配置歌单的白名单。
+ */
+export function getTrackStream(trackId: number, playlistId?: number) {
+  return apiGet<TrackStream>(
+    `/music/tracks/${trackId}/url`,
+    playlistId ? { playlist: playlistId } : undefined,
+  )
 }

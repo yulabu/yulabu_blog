@@ -15,9 +15,17 @@ function parsePlaylistIds(raw) {
     .filter((id) => Number.isSafeInteger(id) && id > 0);
 }
 
+// 网易云用户 id（正整数）；0 = 未配置，由 services/music/index.js 从默认歌单的 creator 推导
+function parseUserId(raw) {
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
 module.exports = {
   // 空数组 = 音乐功能关闭：/api/music/playlists 返回空列表，前端播放器退化为本地默认曲目
   playlistIds: parsePlaylistIds(env.music.playlistIds),
+  // 电台目录的归属用户；0 = 推导（见上）
+  userId: parseUserId(env.music.userId),
   cookie: env.music.cookie || '',
   apiBase: env.music.apiBase.replace(/\/+$/, ''),
   // 空串 = 转发访客真实 IP（默认）；填了就是固定值（见 services/music/index.js 的 realIpFor）

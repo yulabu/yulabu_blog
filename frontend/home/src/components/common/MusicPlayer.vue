@@ -1,8 +1,9 @@
 <template>
-  <!-- 浮窗播放器（Layout 常驻 persist 岛）：服务没有 banner 内嵌面板的场景
-       （无 banner 的 404、窄于断点的桌面、移动端）。banner 面板可见时整根隐藏；
-       音乐状态在 stores/music.ts 的模块单例里，与 UI 位置无关。 -->
-  <div class="music-player" :class="{ expanded, collapsed: !expanded, hidden: bannerOwns }">
+  <!-- 浮窗播放器（Layout 常驻 persist 岛）：服务没有 banner 内嵌面板、也没有页面
+       自有播放器的场景（无 banner 的 404、窄于断点的桌面、移动端）。banner 面板或
+       电台页的核心播放器可见时整根隐藏；音乐状态在 stores/music.ts 的模块单例里，
+       与 UI 位置无关。 -->
+  <div class="music-player" :class="{ expanded, collapsed: !expanded, hidden: playerOwned }">
     <!-- 展开态：完整面板（浮窗形态，点迷你条后出现） -->
     <div class="panel-wrapper" v-show="expanded">
       <!-- 装饰图只在浮窗真正展开时渲染（v-if 让隐藏态根本不发请求） -->
@@ -44,14 +45,15 @@ const nahidaDeco = nahidaDecoMeta.src
 
 const musicStore = useMusicStore()
 
-// 组件带 transition:persist，跨页存活；是否由 banner 内嵌面板接管，直接看
-// 真实 DOM（WelcomeBanner → HeroPlayer 的 [data-banner-player]）：元素存在且
-// 真的被渲染（checkVisibility，会检查 display:none 的祖先）就交给 banner
+// 组件带 transition:persist，跨页存活；是否由页面自己的播放器接管，直接看真实 DOM：
+//   · [data-banner-player] = 刊头内嵌面板（WelcomeBanner → HeroPlayer）
+//   · [data-page-player]   = 沉浸式页面（电台）的核心播放器卡
+// 元素存在且真的被渲染（checkVisibility，会检查 display:none 的祖先）就让位
 // ——断点隐藏、移动端刊头 display:none、404 没有 banner，这三种情况都自然落到
 // 「不接管」，不需要在浮窗里再镜像一份「哪些页面 / 多宽」的路径白名单。
 // 面板挂载前外层是高度 0 的居中空盒，checkVisibility 仍为 true，
 // 所以软导航时浮窗立刻让位，不会和随后出现的面板同时显示。
-const bannerOwns = ref(false)
+const playerOwned = ref(false)
 
 // 元素真的被渲染出来吗：checkVisibility 会一并检查 display:none 的祖先
 // （移动端刊头隐藏、断点隐藏），对「面板挂载前高度为 0 的空盒」仍返回 true，
@@ -62,16 +64,20 @@ function isRendered(el) {
   return el.getClientRects().length > 0
 }
 
-function refreshBannerOwns() {
-  bannerOwns.value = isRendered(document.querySelector('[data-banner-player]'))
+function refreshPlayerOwned() {
+  // 两个标记都可能有：刊头内嵌面板在移动端是 display:none（checkVisibility=false），
+  // 电台页的核心卡才是真正可见的那个。必须遍历取「任一可见」，不能只查第一个命中
+  playerOwned.value = Array.from(
+    document.querySelectorAll('[data-banner-player], [data-page-player]')
+  ).some(isRendered)
 }
 
 // resize 事件在个别环境里可能早于媒体查询重新计算（读到旧的 display），
 // 再补一次延迟读取；100ms 足够让样式与布局落定
 let resizeTimer = 0
-function scheduleRefreshBannerOwns() {
+function scheduleRefreshPlayerOwned() {
   clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(refreshBannerOwns, 100)
+  resizeTimer = setTimeout(refreshPlayerOwned, 100)
 }
 
 // 响应式检测：768px 以下为移动端（遵循项目 @sm 断点约定）。
@@ -91,18 +97,18 @@ onMounted(() => {
   mql.addEventListener('change', updateMobile)
   // 初次 + 软导航换页 + 窗口缩放（断点切换会改变面板 display）都要重算；
   // after-swap 抢在换页首帧，page-load 在新页完全就绪后再校准一次
-  refreshBannerOwns()
-  document.addEventListener('astro:after-swap', refreshBannerOwns)
-  document.addEventListener('astro:page-load', refreshBannerOwns)
-  window.addEventListener('resize', scheduleRefreshBannerOwns, { passive: true })
+  refreshPlayerOwned()
+  document.addEventListener('astro:after-swap', refreshPlayerOwned)
+  document.addEventListener('astro:page-load', refreshPlayerOwned)
+  window.addEventListener('resize', scheduleRefreshPlayerOwned, { passive: true })
 })
 
 onUnmounted(() => {
   clearTimeout(resizeTimer)
   mql?.removeEventListener('change', updateMobile)
-  document.removeEventListener('astro:after-swap', refreshBannerOwns)
-  document.removeEventListener('astro:page-load', refreshBannerOwns)
-  window.removeEventListener('resize', scheduleRefreshBannerOwns)
+  document.removeEventListener('astro:after-swap', refreshPlayerOwned)
+  document.removeEventListener('astro:page-load', refreshPlayerOwned)
+  window.removeEventListener('resize', scheduleRefreshPlayerOwned)
 })
 
 // 浮窗面板开关：纯点击驱动（迷你条点开 / 面板收起按钮收回），没有自动展开
@@ -110,7 +116,7 @@ onUnmounted(() => {
 const expanded = ref(false)
 
 // banner 面板接管 / 移动端断点变化时收回浮窗：其余场景的常态是迷你条
-watch(bannerOwns, (owns) => {
+watch(playerOwned, (owns) => {
   if (owns) expanded.value = false
 })
 watch(isMobile, () => {

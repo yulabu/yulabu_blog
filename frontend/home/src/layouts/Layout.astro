@@ -22,6 +22,10 @@ interface Props {
   ogImage?: string
   /** 页面没有刊头（404）时给 Navbar：透明态继续用深色字 */
   noBanner?: boolean
+  /** 沉浸式页面（电台）隐藏页脚：100svh 场景 + 底部 dock 之外不要再出现纸色页脚 */
+  noFooter?: boolean
+  /** 深色页面：Navbar 首帧就用深色页面态（软导航后由 PageFrame 的 data-page-tone 接管） */
+  darkPage?: boolean
 }
 
 const SITE_NAME = '鱼辣不的博客'
@@ -42,7 +46,14 @@ const SITE_AVATAR = '/avatar.webp'
 // <noscript> 兜底给禁用 JS 的访客（那时 onload 不会触发）。
 const fontCssUrls = [fontRegularCss, fontBoldCss]
 
-const { title, description = SITE_DESCRIPTION, ogImage = SITE_IMAGE, noBanner = false } = Astro.props
+const {
+  title,
+  description = SITE_DESCRIPTION,
+  ogImage = SITE_IMAGE,
+  noBanner = false,
+  noFooter = false,
+  darkPage = false
+} = Astro.props
 const site = Astro.site ?? new URL('https://blog.yulabu.cn')
 const pageTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME
 const canonical = new URL(Astro.url.pathname, site)
@@ -110,10 +121,10 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
          window.location 与新页 DOM 重新同步 path / hasBanner；当前项胶囊因此能在
          旧/新页面之间滑动，而不是整块重建。 -->
     <div transition:persist="site-nav">
-      <Navbar client:load currentPath={Astro.url.pathname} hasBanner={!noBanner} />
+      <Navbar client:load currentPath={Astro.url.pathname} hasBanner={!noBanner} darkPage={darkPage} />
     </div>
     <slot />
-    <SiteFooter />
+    {!noFooter && <SiteFooter />}
     <!-- client:only：ToastHost 根节点是 Teleport to body，SSR 水合会在 body 内
          触发 mismatch 清理、误删相邻岛（实测删过 Navbar），且提示初始无需服务端渲染 -->
     <ToastHost client:only="vue" />

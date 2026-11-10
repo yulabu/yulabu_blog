@@ -16,6 +16,10 @@
  * 刊头 header 带 transition:persist：8 个 banner 页共用同一个 DOM（含播放器），
  * 换页不重建；状态由 WelcomeBanner 从本组件根上的 data-banner-* 读取并切换。
  *
+ * 2026-11 电台页：bannerState="none" 让常驻刊头收成高度 0（不是 display:none），
+ * 软导航时用原来那条 0.8s 曲线收掉；tone="dark" 给 Navbar 一个「深色页面」标记
+ *（桌面透明浅色态不变，手机改成深色玻璃）。
+ *
  * persist 挂在普通元素上而不是 astro-island 上：遵守项目既有纪律，
  * 直接挂岛会在 swap 时触发 moveBefore 边界问题（实踩）。
  */
@@ -26,39 +30,60 @@ interface Props {
   variant?: string
   /** 是否使用骨架自带的阅读宽度容器（内容页用；自带宽度的页面传 false） */
   framed?: boolean
+  /** 刊头初始状态；缺省 = 首页 full、其余 half。电台页传 none（收起） */
+  bannerState?: string
+  /** 页面基调：default = 跟随站点；dark = 深色页面（Navbar 手机端用深色玻璃） */
+  tone?: 'default' | 'dark'
 }
 
-const { variant = '', framed = true } = Astro.props
+const { variant = '', framed = true, bannerState, tone = 'default' } = Astro.props
 const isHome = Astro.url.pathname === '/'
+const state = bannerState || (isHome ? 'full' : 'half')
 // 眉标年份的构建/SSR 稳定初值（WelcomeBanner 挂载后会换成访客当前年份）
 const year = new Date().getFullYear()
 ---
 
 {/* data-banner-*：软导航后 WelcomeBanner（常驻岛）从这里读新页的状态/文案组。
-    state 是页面默认态（首页 full、其余 half）；首页的会话折叠由 banner 自己读
-    sessionStorage 决定，不写死在这里。 */}
+    state 是页面默认态（首页 full、其余 half、电台 none）；首页的会话折叠由 banner
+    自己读 sessionStorage 决定，不写死在这里。
+    data-page-tone：Navbar 软导航后据此切深色页面态。 */}
 <div
   class="page-frame"
   data-banner-variant={variant}
-  data-banner-state={isHome ? 'full' : 'half'}
+  data-banner-state={state}
   data-banner-home={isHome ? 'true' : 'false'}
+  data-page-tone={tone}
 >
   {/* 刊头跨页常驻：transition:persist 只在 .astro 里生效；header 是普通元素，
       包着 WelcomeBanner 岛（含播放器），换页时整块搬运，不重建、不重新取歌单。
       8 个 banner 页共用这一个 key。 */}
   <header class="page-frame__banner" transition:persist="site-banner">
-    <!-- client:visible 而不是 client:load：刊头在 ≤768px 是 display:none
-         （本文件底部规则），窄屏永不可见 → 永不水合、不下发这个岛的 JS。
-         刊头内嵌的播放面板（HeroPlayer）因此也不会在窄屏下发/取歌单；
-         面板自身在 ≤1159px 也让位给右下迷你条。
-         若以后让刊头在窄屏可见，这里要同步改回。 -->
-    <WelcomeBanner
-      client:visible
-      variant={variant}
-      state={isHome ? 'full' : 'half'}
-      home={isHome}
-      year={year}
-    />
+    <!-- 通常 client:visible：刊头在 ≤768px 是 display:none（本文件底部规则），窄屏永不可见
+         → 永不水合、不下发这个岛的 JS。刊头内嵌的播放面板（HeroPlayer）因此也不会在
+         窄屏下发/取歌单；面板自身在 ≤1159px 也让位给右下迷你条。
+         若以后让刊头在窄屏可见，这里要同步改回。
+
+         bannerState="none"（电台页）必须 client:load：直接落在电台页时刊头高度为 0，
+         client:visible 可能永远不触发；而这个岛里的 onRouteSwap 是「离开电台时把刊头
+         重新展开」的唯一实现——不水合的话，软导航去其它页会卡在收起的刊头。
+         电台页的 HeroPlayer 随之挂载，但它与页面自己的播放器共用 store（幂等单飞）。 -->
+    {state === 'none' ? (
+      <WelcomeBanner
+        client:load
+        variant={variant}
+        state={state}
+        home={isHome}
+        year={year}
+      />
+    ) : (
+      <WelcomeBanner
+        client:visible
+        variant={variant}
+        state={state}
+        home={isHome}
+        year={year}
+      />
+    )}
   </header>
 
   <div class:list={['page-frame__body', !framed && 'page-frame__body--plain']}>
@@ -80,6 +105,13 @@ const year = new Date().getFullYear()
 
   .page-frame__banner {
     width: 100%;
+  }
+
+  /* 电台页（刊头 none）：页面自己是 100svh 场景，不再吃骨架的 100vh 最小高度。
+     手机导航是 sticky、占据文档流的 56px；若这里仍 min-height:100vh，body 会多出
+     56px 可滚高度，把底部 dock 推出视口（实踩）。 */
+  .page-frame[data-banner-state='none'] {
+    min-height: 0;
   }
 
   /* 内容页的统一阅读宽度：比旧的两列骨架（1320）窄一档。
