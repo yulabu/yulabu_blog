@@ -3,9 +3,20 @@
   <Teleport v-if="isMounted" to="body">
     <Transition name="share-pop" @after-leave="handleAfterLeave">
       <div v-if="open" class="share-overlay" @click="close">
-        <div class="share-popup" role="dialog" aria-modal="true" aria-label="分享文章" @click.stop>
+        <div
+          class="share-popup"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="dialogLabel"
+          @click.stop
+        >
           <div class="share-body">
-            <img v-if="posterUrl" class="share-poster" :src="posterUrl" alt="文章分享海报" />
+            <img
+              v-if="posterUrl"
+              class="share-poster"
+              :src="posterUrl"
+              :alt="posterAlt"
+            />
             <Skeleton v-else-if="generating" variant="card" :count="1" :height="320" />
             <ContentState v-else kind="error" retry-text="重新生成" @retry="generatePoster">
               {{ error || '海报生成失败，请重试' }}
@@ -34,26 +45,26 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ContentState from '@/components/ui/ContentState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { copyText } from '@/composables/useClipboard'
 import { useSharePoster } from '@/composables/useSharePoster'
-import { formatDate } from '@/utils/date'
 import { useToast } from '@/stores/toast'
 
+/**
+ * 海报分享弹层（通用）。调用方传入海报内容与 canonical 链接，组件只负责
+ * 弹层外壳、海报预览、复制/保存与 body 滚动锁；它不知道文章或曲目，
+ * 也不生成任何业务 URL。二维码固定取 shareUrl，结构上不可能「显示 A、扫出 B」。
+ */
 const props = defineProps({
-  postId: { type: Number, required: true },
-  postTitle: { type: String, required: true },
-  // 可为空串（无摘要/无封面的文章），海报自动降级对应区块
-  summary: { type: String, required: true },
-  cover: { type: String, required: true },
-  author: { type: String, required: true },
-  createdAt: { type: String, required: true },
-  // 站点对外规范源（canonical origin，与 og:url 同源）：post/[id].astro 必传，不设默认值——
-  // 分享链接恒为 blog.yulabu.cn，不存在「退化成访客当前域」的路径
-  siteOrigin: { type: String, required: true }
+  // SharePosterOptions 去掉 qrText：二维码由本组件从 shareUrl 注入
+  poster: { type: Object, required: true },
+  // 完整 canonical 分享链接（文章 /post/:id，曲目 /radio?station=&track=）
+  shareUrl: { type: String, required: true },
+  dialogLabel: { type: String, required: true },
+  posterAlt: { type: String, required: true }
 })
 
 const emit = defineEmits(['close'])
@@ -66,20 +77,11 @@ const isMounted = ref(false)
 // （父级 v-if 直接卸载会吞掉动画）
 const open = ref(true)
 
-// 分享链接 = canonical：与 og:url 同源。链接文本与海报二维码是同一个 computed，
-// 结构上不可能「显示 A、扫出 B」
-const shareUrl = computed(() => new URL(`/post/${props.postId}`, props.siteOrigin).href)
-
-// 站点对外信息（海报署名/头像用）：头像取 public/ 的稳定路径（与 og:avatar、个人卡片
-// 同图，勿引 /_astro 哈希产物），站名与 FriendsView 信息卡同源
-const SITE_NAME = 'Yulabu'
-const AVATAR_URL = '/avatar.webp'
-
 // ---- body 滚动锁（硬性规格）----
 // SharePanel 自己负责加锁与释放；释放只有 restoreBodyOverflow() 这一个幂等实现，
 // 遮罩点击 / ESC / 关闭按钮 / 离场动画结束 / 组件卸载所有路径只许调它；
 // onBeforeUnmount 是最终兜底调用点（路由切换打断离场动画等场景锁必释放）。
-// 文章页无其他锁使用者，本组件是该页唯一锁主。
+// 文章页与电台页都没有其他锁使用者，本组件是该页唯一锁主。
 let locked = false
 let savedOverflow = ''
 
@@ -116,29 +118,22 @@ function onKeydown(e) {
 // ---- 海报生成与操作 ----
 
 function generatePoster() {
-  generate({
-    title: props.postTitle,
-    summary: props.summary,
-    coverUrl: props.cover,
-    author: props.author,
-    dateText: formatDate(props.createdAt),
-    siteName: SITE_NAME,
-    avatarUrl: AVATAR_URL,
-    qrText: shareUrl.value
-  }).catch(() => {}) // 失败已进 error 态（弹层内可重试），这里静默
+  // qrText 只从 shareUrl 来：调用方无法让二维码与复制链接分叉
+  generate({ ...props.poster, qrText: props.shareUrl }).catch(() => {})
 }
 
 async function copyLink() {
-  const ok = await copyText(shareUrl.value)
+  const ok = await copyText(props.shareUrl)
   if (ok) toast('链接已复制')
   else toast('复制失败，请手动输入', 'error')
 }
 
 function savePoster() {
   if (!posterUrl.value) return
+  const title = String(props.poster?.title ?? '').trim() || '分享海报'
   const a = document.createElement('a')
   a.href = posterUrl.value
-  a.download = `${props.postTitle.replace(/[\\/:*?"<>|]/g, ' ').trim() || '分享海报'}.png`
+  a.download = `${title.replace(/[\\/:*?"<>|]/g, ' ').trim() || '分享海报'}.png`
   document.body.appendChild(a)
   a.click()
   a.remove()

@@ -13,9 +13,15 @@
     data-page-player
     aria-label="正在播出"
   >
-    <div class="radio-card__art">
+    <button
+      type="button"
+      class="radio-card__art"
+      aria-label="查看歌词"
+      @click="openLyrics"
+    >
       <img v-if="cover" :src="cover" alt="">
-    </div>
+      <span class="radio-card__lyrics-badge" aria-hidden="true">词</span>
+    </button>
 
     <div class="radio-card__main">
       <div class="radio-card__top">
@@ -24,7 +30,19 @@
           PLAYING FROM
           <b>{{ stationName }}</b>
         </p>
-        <span class="radio-card__queue">{{ queueText }}</span>
+        <div class="radio-card__top-right">
+          <span class="radio-card__queue">{{ queueText }}</span>
+          <button
+            type="button"
+            class="radio-card__share"
+            :disabled="!canShare"
+            :aria-label="canShare ? '分享这首歌' : '正在准备电台'"
+            :title="canShare ? '分享这首歌' : ''"
+            @click.stop="openShare"
+          >
+            <AppIcon icon="material-symbols:share" />
+          </button>
+        </div>
       </div>
 
       <h1 class="radio-card__title">{{ displayTitle }}</h1>
@@ -100,18 +118,36 @@
         <span class="radio-card__mark">YULABU RADIO</span>
       </div>
     </div>
+
+    <!-- 分享弹层与文章分享共用外壳/海报绘制；只在点击后才加载 chunk -->
+    <SharePanel
+      v-if="shareOpen"
+      :poster="sharePoster"
+      :share-url="shareUrl"
+      dialog-label="分享歌曲"
+      poster-alt="歌曲分享海报"
+      @close="shareOpen = false"
+    />
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useMusicStore } from '@/stores/music'
+import { buildTrackShareUrl } from '@/utils/shareLink'
+
+// 与文章分享同一个弹层/海报实现，只在点击分享后才下载 chunk
+const SharePanel = defineAsyncComponent(() => import('@/components/common/SharePanel.vue'))
 
 const props = defineProps({
   /** 当前在播的台（RadioView 从目录/currentStation 算好传入）；null = 目录还没拿到 */
-  station: { type: Object, default: null }
+  station: { type: Object, default: null },
+  /** 分享链接的 canonical origin（blog.yulabu.cn），由 radio.astro 经 RadioView 传入 */
+  siteOrigin: { type: String, default: '' }
 })
+
+const emit = defineEmits(['open-lyrics'])
 
 const musicStore = useMusicStore()
 
@@ -127,8 +163,20 @@ const ready = computed(() => musicStore.playlistState === 'ready')
 const failed = computed(() => musicStore.playlistState === 'error')
 const isLoading = computed(() => musicStore.playlistState === 'loading')
 
-const cover = computed(() => props.station?.cover || musicStore.currentTrack.cover)
-const stationName = computed(() => props.station?.name || 'YULABU RADIO')
+// 正图跟当前曲目走：队列就绪后一律用歌曲封面；加载期才拿台封面占位，避免首屏空图。
+// mounted 守卫与标题/序号同一条纪律：软导航回来时预渲染 HTML 仍是默认台，首帧不能先读 store。
+const cover = computed(() => {
+  const trackCover = musicStore.currentTrack.cover
+  const stationCover = mounted.value
+    ? props.station?.cover || musicStore.currentStation?.cover
+    : props.station?.cover
+  return mounted.value && (ready.value || failed.value) ? trackCover : stationCover || trackCover
+})
+const stationName = computed(() =>
+  mounted.value
+    ? props.station?.name || musicStore.currentStation?.name || 'YULABU RADIO'
+    : props.station?.name || 'YULABU RADIO'
+)
 
 // 队列未就绪时不把本地降级曲目《我爱你》当作「正在播出」——先给一句占位，避免首屏闪一下降级曲目
 const settled = computed(() => mounted.value && (ready.value || failed.value))
@@ -159,6 +207,48 @@ const queueText = computed(() => {
   const current = Math.min(musicStore.currentIndex + 1, total)
   return `${String(current).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
 })
+
+// ===== 分享这首歌 =====
+// 链接是 canonical 的 /radio?station=&track=；海报二维码与复制文本是同一个 computed
+const shareOpen = ref(false)
+const shareStationId = computed(
+  () => props.station?.id ?? musicStore.currentStation?.id ?? null
+)
+const shareUrl = computed(() => {
+  const trackId = musicStore.currentTrack.remoteId
+  if (!trackId) return ''
+  const origin =
+    props.siteOrigin || (typeof window !== 'undefined' ? window.location.origin : '')
+  return buildTrackShareUrl(origin, shareStationId.value, trackId)
+})
+const canShare = computed(() => settled.value && !!shareUrl.value)
+// 海报里的封面要 600px（播放器只拿 300px）；网易云 CDN 的 param 可换尺寸
+const posterCover = computed(() =>
+  musicStore.currentTrack.cover.replace(/([?&])param=\d+y\d+/, '$1param=600y600')
+)
+// 曲目海报的内容由电台域自己拼；共同弹层只认 poster + shareUrl
+const sharePoster = computed(() => ({
+  layout: 'album',
+  title: musicStore.currentTrack.title,
+  summary: musicStore.currentTrack.artist,
+  coverUrl: posterCover.value,
+  author: stationName.value,
+  siteName: 'Yulabu Radio',
+  avatarUrl: '/avatar.webp',
+  authorLabel: '电台',
+  qrLabel: '扫码听歌',
+  topLabel: 'YULABU RADIO',
+  statusLabel: 'NOW PLAYING'
+}))
+
+function openLyrics() {
+  emit('open-lyrics')
+}
+
+function openShare() {
+  if (!canShare.value) return
+  shareOpen.value = true
+}
 
 function onSeek(event) {
   musicStore.seek(Number(event.target.value))
@@ -198,13 +288,25 @@ function onVolume(event) {
 }
 
 .radio-card__art {
+  position: relative;
+  display: block;
   align-self: center;
   width: 260px;
   height: 260px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 4px;
+  background: transparent;
   box-shadow: 0 20px 44px rgba(0, 0, 0, .4);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.radio-card__art:focus-visible {
+  outline: 2px solid var(--radio-accent, #a9dd97);
+  outline-offset: 3px;
 }
 
 .radio-card__art img {
@@ -212,6 +314,31 @@ function onVolume(event) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* 封面上的「词」角标：整张封面都是查看歌词的入口 */
+.radio-card__lyrics-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 999px;
+  background: rgba(5, 16, 11, .55);
+  color: var(--radio-ink, #eef6ea);
+  font-family: var(--font-kai);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: .08em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.radio-card__art:hover .radio-card__lyrics-badge {
+  border-color: rgba(169, 221, 151, .55);
+  background: rgba(20, 46, 30, .72);
 }
 
 .radio-card__main {
@@ -262,6 +389,49 @@ function onVolume(event) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.radio-card__top-right {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+
+/* 分享入口：与卡片同一套透明控件语汇；禁用态只降透明度，不隐藏（避免布局跳动） */
+.radio-card__share {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--radio-muted, #a4b8a9);
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, transform .15s ease;
+}
+
+.radio-card__share:hover:not(:disabled) {
+  background: rgba(233, 242, 229, .08);
+  color: var(--radio-ink, #eef6ea);
+}
+
+.radio-card__share:active:not(:disabled) {
+  transform: scale(.94);
+}
+
+.radio-card__share:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.radio-card__share:focus-visible {
+  outline: 2px solid var(--radio-accent, #a9dd97);
+  outline-offset: 2px;
+}
+
+.radio-card__share :deep(svg) { font-size: 17px; }
 
 .eq {
   display: flex;
@@ -576,6 +746,7 @@ function onVolume(event) {
   .radio-card__kicker { gap: 7px; font-size: 9.5px; letter-spacing: .14em; }
   .radio-card__kicker b { max-width: 10em; font-size: 10.5px; }
   .radio-card__queue { font-size: 12px; }
+  .radio-card__share { width: 40px; height: 40px; }
   .radio-card__title { margin-top: 12px; font-size: 26px; line-height: 1.2; }
   .radio-card__artist { margin-top: 6px; font-size: 12px; }
   .radio-card__seek { margin-top: 22px; }
@@ -610,6 +781,9 @@ function onVolume(event) {
 
 @media (prefers-reduced-motion: reduce) {
   .radio-card { animation: none; }
+  .radio-card__share { transition: none; }
+  .radio-card__share:active:not(:disabled) { transform: none; }
+  .radio-card__lyrics-badge { transition: none; }
   .eq i, .radio-card__play.loading::after { animation: none; }
 }
 </style>

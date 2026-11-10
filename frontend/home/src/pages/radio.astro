@@ -9,12 +9,16 @@ import { apiSoft } from '@/api/client'
 // apiSoft 失败返回 null：岛内会退化为客户端取一次，不拦构建。
 // 目录只有 20 条、不带曲目；曲目在切台时按 /music/playlists/:id 取。
 const catalog = await apiSoft(getMusicCatalog())
+
+// 分享链接的 canonical origin：与 og:url、文章分享同源（blog.yulabu.cn）。
+// 海报里的二维码与复制链接都从这里拼，绝不退化成访客当前域。
+const siteOrigin = (Astro.site ?? new URL('https://blog.yulabu.cn')).origin
 ---
 
 <Layout title="音乐电台" noFooter darkPage>
   <!-- 沉浸式电台：刊头收到 none（0 高度 + 透明度 0，软导航时沿 0.8s 曲线收起），
        导航栏保留；页面固定 100svh，页脚隐藏。 -->
   <PageFrame variant="radio" bannerState="none" tone="dark" framed={false}>
-    <RadioView client:load initialStations={catalog?.playlists ?? []} />
+    <RadioView client:load initialStations={catalog?.playlists ?? []} siteOrigin={siteOrigin} />
   </PageFrame>
 </Layout>

@@ -55,8 +55,10 @@ export default defineConfig({
       },
     },
     optimizeDeps: {
-      // 固化文章岛重依赖的预包，减少 dev 重启/配置变更后的 504 (Outdated Optimize Dep)
-      include: ['md-editor-v3'],
+      // 固化文章岛重依赖与分享海报二维码的预包，减少 dev 重启/配置变更后的
+      // 504 (Outdated Optimize Dep)。qrcode 是海报里动态 import 的，首次点分享时
+      // Vite 才现发现它，会把旧 hash 顶掉，表现为「Failed to fetch dynamically imported module」
+      include: ['md-editor-v3', 'qrcode'],
     },
     server: {
       proxy: {

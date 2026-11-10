@@ -3,9 +3,13 @@ import { ref } from 'vue'
 /**
  * 分享海报绘制（纯浏览器 Canvas，无框架/组件依赖，只在客户端执行）。
  *
- * 版式（参考站内分享卡风格）：5:6 白底圆角卡——封面满铺到顶、左下角日期角标
- * （大号日 + 年 月）、标题、竖条摘要、分隔线、头像/作者/站名 + 右侧二维码、
- * 左下角装饰圆。计划 v8 的硬性规格都落在本文件：
+ * 两个版式共用同一张 5:6 白底圆角卡与同一套二维码/字体/封面守卫：
+ * - article（默认，文章卡）：封面满铺到顶、可选日期角标（大号日 + 年 月）、
+ *   标题、竖条摘要、分隔线、头像/署名/站名 + 右侧二维码、左下角装饰圆。
+ * - album（曲目卡）：上半是专辑封面的模糊铺底 + 深色渐变，中间放方形专辑封面
+ *   （白边/投影），下方歌名、艺人、电台名 + 二维码。album 卡不画日期角标，
+ *   顶部台标/封面下状态词/底部标签全部由调用方传入，本文件不硬编码品牌文案。
+ * 计划 v8 的硬性规格都落在本文件：
  * - **qrcode 包只允许调用 create() 取模块矩阵**；其自带的 toCanvas / toDataURL /
  *   toString 等默认渲染器输出方块模块，禁止作为最终海报码——圆点模块一律由
  *   drawQrDots 自绘（三个定位角画成圆角方块环，点化会伤扫码率）。
@@ -47,13 +51,24 @@ export interface SharePosterOptions {
   summary: string
   /** 无封面/封面不可安全绘制时传空串或跨域地址，均降级为首字封面 */
   coverUrl: string
+  /** 署名（文章作者 / 电台名），由调用方决定语义 */
   author: string
-  /** 北京日期 YYYY-MM-DD（formatDate 产物）；角标取「日」与「年 月」 */
-  dateText: string
   siteName: string
   avatarUrl: string
   /** 二维码内容 = 分享链接（与弹层展示的链接文本同一个来源） */
   qrText: string
+  /** 版式：article = 文章卡（默认）；album = 曲目卡 */
+  layout?: 'article' | 'album'
+  /** 文章卡日期角标 YYYY-MM-DD；album 卡忽略 */
+  dateText?: string
+  /** 底部第一行小标签，由调用方传入（如「作者」「电台」） */
+  authorLabel: string
+  /** 「扫码」小标签，由调用方传入（如「扫码阅读」「扫码听歌」） */
+  qrLabel: string
+  /** album 卡顶部台标；空串/不传不画 */
+  topLabel?: string
+  /** album 卡封面下状态词；空串/不传不画 */
+  statusLabel?: string
 }
 
 export function useSharePoster() {
@@ -69,6 +84,7 @@ export function useSharePoster() {
       posterUrl.value = url
       return url
     } catch (e) {
+      console.error('[poster] 生成失败', e)
       posterUrl.value = ''
       error.value = '海报生成失败，请重试'
       throw e
@@ -100,7 +116,8 @@ async function renderSharePoster(o: SharePosterOptions): Promise<string> {
   const covers: (HTMLImageElement | null)[] = cover ? [cover, null] : [null]
   let lastError: unknown = new Error('海报导出失败')
   for (const coverImg of covers) {
-    drawPoster(ctx, o, qr, coverImg, avatar)
+    if (o.layout === 'album') drawAlbumPoster(ctx, o, qr, coverImg, avatar)
+    else drawArticlePoster(ctx, o, qr, coverImg, avatar)
     try {
       return canvas.toDataURL('image/png')
     } catch (e) {
@@ -193,7 +210,7 @@ function isTaintError(e: unknown): boolean {
 
 // ---- 绘制（逻辑坐标 900×1080，ctx 已按 @2x 缩放）----
 
-function drawPoster(
+function drawArticlePoster(
   ctx: CanvasRenderingContext2D,
   o: SharePosterOptions,
   qr: { size: number; data: Uint8Array },
@@ -223,8 +240,8 @@ function drawPoster(
   if (cover) drawCoverImage(ctx, cover, 0, 0, W, COVER_H)
   else drawFallbackCover(ctx, o.title, 0, 0, W, COVER_H)
 
-  // 日期角标：贴封面左下（大号日 + 年 月）
-  const date = parseDateParts(o.dateText)
+  // 日期角标：贴封面左下（大号日 + 年 月）；没有日期就隐藏
+  const date = o.dateText ? parseDateParts(o.dateText) : null
   if (date) drawDateBadge(ctx, date, 24, COVER_H - 100)
 
   // 标题：最多两行，超出省略
@@ -259,9 +276,154 @@ function drawPoster(
 
   const textX = PAD + avatarD + 26
   const col = [
-    { text: '作者', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY - 14 },
+    { text: o.authorLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY - 14 },
     { text: o.author, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 10 },
-    { text: '扫码阅读', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY + 52 },
+    { text: o.qrLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY + 52 },
+    { text: o.siteName, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 76 }
+  ]
+  ctx.textBaseline = 'top'
+  for (const item of col) {
+    ctx.fillStyle = item.color
+    ctx.font = item.font
+    ctx.fillText(item.text, textX, item.y)
+  }
+
+  drawQrDots(ctx, qr, W - PAD - 148, avatarY - 21, 148, PALETTE.qrInk)
+
+  ctx.restore()
+}
+
+/**
+ * 曲目卡：上半是专辑封面的模糊铺底 + 深色渐变，中间放方形专辑封面；
+ * 下半沿用文章卡的标题/摘要/分隔线/署名 + 二维码。深色上半与电台页的
+ * 「照片上的玻璃」同一语汇，白底下半保证二维码和文字的可读性。
+ * 顶部台标/状态词/底部标签都由调用方传入，本文件不硬编码任何品牌文案。
+ */
+function drawAlbumPoster(
+  ctx: CanvasRenderingContext2D,
+  o: SharePosterOptions,
+  qr: { size: number; data: Uint8Array },
+  cover: HTMLImageElement | null,
+  avatar: HTMLImageElement | null
+) {
+  const W = LOGICAL_W
+  const H = LOGICAL_H
+  const PAD = 48
+  const COVER_H = 560
+  const ART = 340
+  const artX = (W - ART) / 2
+  const artY = 104
+
+  ctx.clearRect(0, 0, W, H)
+  ctx.save()
+  roundRect(ctx, 0, 0, W, H, 28)
+  ctx.clip()
+
+  // 白底 + 左下装饰圆（与文章卡同款）
+  ctx.fillStyle = PALETTE.white
+  ctx.fillRect(0, 0, W, H)
+  ctx.beginPath()
+  ctx.arc(30, H - 30, 84, 0, Math.PI * 2)
+  ctx.fillStyle = PALETTE.mintSoft
+  ctx.fill()
+
+  // 上半：专辑封面铺底（模糊）+ 深色渐变；模糊边缘画到卡外，避免四角露白
+  if (cover) {
+    ctx.save()
+    ctx.filter = 'blur(26px) saturate(.86)'
+    drawCoverImage(ctx, cover, -48, -48, W + 96, COVER_H + 96)
+    ctx.restore()
+  } else {
+    drawFallbackCover(ctx, o.title, 0, 0, W, COVER_H)
+  }
+
+  const shade = ctx.createLinearGradient(0, 0, 0, COVER_H)
+  shade.addColorStop(0, 'rgba(6, 18, 12, .74)')
+  shade.addColorStop(0.52, 'rgba(6, 18, 12, .5)')
+  shade.addColorStop(1, 'rgba(6, 18, 12, .72)')
+  ctx.fillStyle = shade
+  ctx.fillRect(0, 0, W, COVER_H)
+
+  // 顶部台标（调用方传入；不传就不画）
+  if (o.topLabel) {
+    ctx.fillStyle = 'rgba(238, 246, 234, .72)'
+    ctx.font = `600 15px ${UI}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillText(o.topLabel, W / 2, 44)
+  }
+
+  // 居中方形专辑封面：白边 + 投影
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, .48)'
+  ctx.shadowBlur = 36
+  ctx.shadowOffsetY = 18
+  roundRect(ctx, artX, artY, ART, ART, 12)
+  ctx.fillStyle = PALETTE.white
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  roundRect(ctx, artX, artY, ART, ART, 12)
+  ctx.clip()
+  if (cover) drawCoverImage(ctx, cover, artX, artY, ART, ART)
+  else drawFallbackCover(ctx, o.title, artX, artY, ART, ART)
+  ctx.restore()
+
+  roundRect(ctx, artX, artY, ART, ART, 12)
+  ctx.strokeStyle = 'rgba(255, 255, 255, .22)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+
+  // 封面下的小状态词（调用方传入；不传就不画）
+  if (o.statusLabel) {
+    ctx.fillStyle = '#a9dd97'
+    ctx.font = `600 13px ${UI}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillText(o.statusLabel, W / 2, 484)
+  }
+  ctx.textAlign = 'left'
+
+  // 标题：最多两行，超出省略
+  const titleTop = 600
+  const titleLines = wrapText(ctx, o.title, `700 44px ${KAI}`, W - PAD * 2, 2)
+  ctx.fillStyle = PALETTE.ink
+  ctx.font = `700 44px ${KAI}`
+  ctx.textBaseline = 'top'
+  titleLines.forEach((line, i) => ctx.fillText(line, PAD, titleTop + i * 58))
+
+  // 摘要（艺人）：左侧竖条 + 最多两行
+  if (o.summary) {
+    const summaryTop = titleTop + titleLines.length * 58 + 22
+    const summaryLines = wrapText(ctx, o.summary, `400 26px ${KAI}`, W - PAD * 2 - 16, 2)
+    roundRect(ctx, PAD, summaryTop + 5, 4, summaryLines.length * 40 - 10, 2)
+    ctx.fillStyle = PALETTE.divider
+    ctx.fill()
+    ctx.fillStyle = PALETTE.gray
+    ctx.font = `400 26px ${KAI}`
+    summaryLines.forEach((line, i) => ctx.fillText(line, PAD + 16, summaryTop + i * 40))
+  }
+
+  // 分隔线
+  const dividerY = 866
+  ctx.fillStyle = PALETTE.divider
+  ctx.fillRect(PAD, dividerY, W - PAD * 2, 1)
+
+  // 底部：头像 + 电台/扫码两段署名 + 右侧二维码
+  const avatarD = 96
+  const avatarY = dividerY + 40
+  drawAvatar(ctx, avatar, PAD, avatarY, avatarD)
+
+  const textX = PAD + avatarD + 26
+  // 电台名可能比作者名长：压成一行，避免压到二维码
+  const authorMaxWidth = W - PAD - 148 - 24 - textX
+  const authorText =
+    wrapText(ctx, o.author, `700 30px ${KAI}`, authorMaxWidth, 1)[0] || o.author
+  const col = [
+    { text: o.authorLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY - 14 },
+    { text: authorText, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 10 },
+    { text: o.qrLabel ?? '', font: `400 20px ${UI}`, color: PALETTE.gray, y: avatarY + 52 },
     { text: o.siteName, font: `700 30px ${KAI}`, color: PALETTE.ink, y: avatarY + 76 }
   ]
   ctx.textBaseline = 'top'

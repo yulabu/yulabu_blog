@@ -24,12 +24,20 @@
           <em>On Air</em>
         </div>
 
-        <RadioPlayerCard :station="displayStation" />
+        <RadioPlayerCard
+          :station="displayStation"
+          :site-origin="siteOrigin"
+          @open-lyrics="lyricsOpen = true"
+        />
 
         <RadioWave variant="mobile" :paused="paused" />
       </div>
 
-      <RadioLyrics />
+      <RadioLyrics
+        :expanded="lyricsOpen"
+        :cover="displayCover"
+        @close="lyricsOpen = false"
+      />
     </div>
 
     <StationDock
@@ -49,6 +57,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { getMusicCatalog } from '@/api/music'
 import { createSilentSync } from '@/utils/liveData'
+import { parseTrackShareParams } from '@/utils/shareLink'
 import { useMusicStore } from '@/stores/music'
 import RadioLyrics from '@/components/radio/RadioLyrics.vue'
 import RadioPlayerCard from '@/components/radio/RadioPlayerCard.vue'
@@ -58,13 +67,17 @@ import StationDock from '@/components/radio/StationDock.vue'
 const props = defineProps({
   // 构建期烘焙的电台目录（radio.astro 注入）。页面必定传入（取数失败传空数组）。
   // 不写 default：Astro 对 JS SFC 的函数式 default 会破坏 .vue 的类型生成
-  initialStations: { type: Array }
+  initialStations: { type: Array },
+  // 分享链接的 canonical origin（blog.yulabu.cn），由 radio.astro 传 Astro.site.origin
+  siteOrigin: { type: String, default: '' }
 })
 
 const musicStore = useMusicStore()
 
 const stations = ref(props.initialStations || [])
 const error = ref('')
+/** 全屏歌词层（手机由封面进入；桌面/平板也可点封面打开） */
+const lyricsOpen = ref(false)
 
 /** 配置的默认台（blog）：由 catalog 的 isDefault 标记；没有就不硬凑「第一个」 */
 const defaultStation = computed(() => stations.value.find((station) => station.isDefault) || null)
@@ -77,9 +90,22 @@ const activeStation = computed(() => musicStore.currentStation || defaultStation
 // 挂载后再切到 store 的真实台（与 HeroPlayer 的 mounted 守卫同一条纪律）。
 const mounted = ref(false)
 const displayStation = computed(() => (mounted.value ? activeStation.value : defaultStation.value))
-const displayCover = computed(
-  () => displayStation.value?.cover || musicStore.currentTrack.cover || ''
+/** 背景铺满全屏，统一要 500px（曲目 VO 默认 300px；台封面本来就是 500px） */
+function coverForBackground(url) {
+  return url.replace(/([?&])param=\d+y\d+/, '$1param=500y500')
+}
+// 背景跟当前曲目封面走；队列未就绪时才用台封面占位（避免首屏空图）
+const isSettled = computed(
+  () =>
+    mounted.value &&
+    (musicStore.playlistState === 'ready' || musicStore.playlistState === 'error')
 )
+const displayCover = computed(() => {
+  const trackCover = musicStore.currentTrack.cover
+  const stationCover = displayStation.value?.cover
+  const source = isSettled.value ? trackCover : stationCover || trackCover
+  return source ? coverForBackground(source) : ''
+})
 const paused = computed(() => !mounted.value || !musicStore.isPlaying)
 
 // ===== 背景交叉淡入：同一张封面两层，切台时把新图放到背层再翻上来 =====
@@ -131,10 +157,14 @@ async function onTune(station) {
   await musicStore.tuneStation(station, { isDefault: station.isDefault === true })
 }
 
+// 深链参数解析在 utils/shareLink.ts（与卡片的 build 同一契约）：
+// /radio?station=<playlistId>&track=<songId>；没有合法 track 就当普通电台页。
 onMounted(() => {
   mounted.value = true
-  // 首屏队列：默认台（或软导航回来时当前选中的台）；store 内幂等单飞
-  void musicStore.loadPlaylists()
+  const shared = parseTrackShareParams(window.location.search)
+  // 深链优先：跳过默认队列，避免两个来源在挂载时抢 store
+  if (shared) void musicStore.openSharedTrack(shared)
+  else void musicStore.loadPlaylists()
   if (stations.value.length) void silentSync()
   else void loadCatalog()
 })

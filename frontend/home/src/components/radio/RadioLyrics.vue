@@ -1,87 +1,114 @@
 <template>
   <!--
-    电台页歌词列：透明文字 + 上下渐隐遮罩，不套第二张玻璃卡。
-    当前行提亮并自动滚到中间；上下行淡出，读起来像歌词本身而不是一块面板。
-    状态：idle（等待开播）/ loading / ready / empty（纯音乐）/ error。
+    电台页歌词：
+    - 桌面 ≥1360：右侧透明歌词列（内联）；
+    - 平板 769–1359：卡片下方 128px 横条（内联）；
+    - 手机 ≤768：隐藏内联条，点播放器封面进入全屏歌词层。
+    内联与全屏共用同一个 useLyrics 状态，只挂一个歌词视口，避免重复请求。
   -->
-  <aside class="radio-lyrics" aria-label="歌词">
-    <div ref="viewportEl" class="radio-lyrics__viewport">
-      <div class="radio-lyrics__inner">
-        <p
-          v-for="(line, index) in lines"
-          :key="index"
-          :ref="(el) => setLineEl(el, index)"
-          class="radio-lyrics__line"
-          :class="{ 'is-current': index === currentIndex }"
+  <aside
+    class="radio-lyrics"
+    aria-label="歌词"
+    :aria-hidden="expanded ? 'true' : null"
+  >
+    <LyricsViewport :lines="lines" :state="state" :current-index="currentIndex" />
+  </aside>
+
+  <Teleport v-if="isMounted" to="body">
+    <div
+      v-if="expanded"
+      class="lyrics-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="歌词"
+    >
+      <div class="lyrics-overlay__bg" :style="coverStyle" aria-hidden="true"></div>
+      <div class="lyrics-overlay__scrim" aria-hidden="true"></div>
+
+      <div
+        class="lyrics-overlay__bar"
+        @touchstart.passive="onTouchStart"
+        @touchend="onTouchEnd"
+      >
+        <span class="lyrics-overlay__label">歌词 <em>Lyrics</em></span>
+        <button
+          type="button"
+          class="lyrics-overlay__close"
+          aria-label="收起歌词"
+          @click="close"
         >
-          {{ line.text }}
-        </p>
+          <AppIcon icon="material-symbols:keyboard-arrow-down" />
+        </button>
+      </div>
+
+      <div class="lyrics-overlay__body">
+        <LyricsViewport
+          :lines="lines"
+          :state="state"
+          :current-index="currentIndex"
+          size="fullscreen"
+        />
       </div>
     </div>
-
-    <p v-if="state !== 'ready'" class="radio-lyrics__placeholder">{{ placeholder }}</p>
-  </aside>
+  </Teleport>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { useLyrics } from '@/composables/useLyrics'
+import LyricsViewport from '@/components/radio/LyricsViewport.vue'
+
+const props = defineProps({
+  /** 手机全屏歌词层是否展开；桌面/平板也可以点封面打开 */
+  expanded: { type: Boolean, default: false },
+  /** 全屏层的模糊背景用的当前曲目封面 */
+  cover: { type: String, default: '' }
+})
+
+const emit = defineEmits(['close'])
 
 const { lines, state, currentIndex } = useLyrics()
 
-const viewportEl = ref(null)
-const lineEls = ref([])
+const isMounted = ref(false)
+let touchStartY = 0
 
-const placeholder = computed(() => {
-  switch (state.value) {
-    case 'loading':
-      return '歌词加载中…'
-    case 'empty':
-      return '暂无歌词'
-    case 'error':
-      return '歌词暂时不可用'
-    default:
-      return '等待开播'
-  }
+const coverStyle = computed(() =>
+  props.cover ? { backgroundImage: `url("${props.cover}")` } : {}
+)
+
+function close() {
+  emit('close')
+}
+
+function onKeydown(e) {
+  if (!props.expanded || e.key !== 'Escape') return
+  e.preventDefault()
+  close()
+}
+
+// 只在顶部栏下滑关闭，避免和歌词区的滚动抢手势
+function onTouchStart(e) {
+  touchStartY = e.touches[0]?.clientY ?? 0
+}
+
+function onTouchEnd(e) {
+  const endY = e.changedTouches[0]?.clientY ?? touchStartY
+  if (endY - touchStartY > 80) close()
+}
+
+onMounted(() => {
+  isMounted.value = true
+  window.addEventListener('keydown', onKeydown)
 })
 
-function setLineEl(el, index) {
-  if (el) lineEls.value[index] = el
-}
-
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
-function scrollToCurrent() {
-  const viewport = viewportEl.value
-  const line = lineEls.value[currentIndex.value]
-  if (!viewport || !line) return
-
-  const top = line.offsetTop - viewport.clientHeight / 2 + line.offsetHeight / 2
-  viewport.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-}
-
-watch(currentIndex, () => nextTick(scrollToCurrent))
-
-watch(state, (value) => {
-  if (value === 'ready') {
-    nextTick(scrollToCurrent)
-    return
-  }
-
-  // 切歌/加载/失败时把旧滚动位置收回；等新歌词渲染后再居中
-  lineEls.value = []
-  if (viewportEl.value) viewportEl.value.scrollTop = 0
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
 })
-
-onMounted(() => nextTick(scrollToCurrent))
 </script>
 
 <style scoped>
+/* ===== 内联：桌面右侧列 / 平板卡片下横条 ===== */
 .radio-lyrics {
   position: relative;
   flex: 0 0 clamp(220px, 19vw, 260px);
@@ -94,52 +121,6 @@ onMounted(() => nextTick(scrollToCurrent))
   mask-image: linear-gradient(180deg, transparent 0, #000 17%, #000 83%, transparent 100%);
 }
 
-.radio-lyrics__viewport {
-  height: 100%;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.radio-lyrics__viewport::-webkit-scrollbar {
-  display: none;
-}
-
-.radio-lyrics__inner {
-  position: relative;
-  padding-block: 180px;
-}
-
-.radio-lyrics__line {
-  margin: 0;
-  padding: 9px 0;
-  overflow-wrap: anywhere;
-  color: rgba(238, 246, 234, .44);
-  font-family: var(--font-kai);
-  font-size: 14px;
-  line-height: 1.55;
-  letter-spacing: .01em;
-  transition: color .35s ease, opacity .35s ease;
-}
-
-.radio-lyrics__line.is-current {
-  color: var(--radio-ink, #eef6ea);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.radio-lyrics__placeholder {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--radio-muted, #a4b8a9);
-  font-family: var(--font-kai);
-  font-size: 12.5px;
-  letter-spacing: .08em;
-}
-
-/* 窄屏：歌词变成卡片下方一条 3 行高的滚动区，舞台改成上下排 */
 @media (max-width: 1359px) {
   .radio-lyrics {
     flex: 0 0 auto;
@@ -149,28 +130,11 @@ onMounted(() => nextTick(scrollToCurrent))
     border-top: 1px solid var(--radio-line, rgba(233, 242, 229, .13));
     border-left: 0;
   }
-
-  .radio-lyrics__inner {
-    padding-block: 52px;
-  }
-
-  .radio-lyrics__line {
-    padding: 6px 0;
-    font-size: 13px;
-  }
-
-  .radio-lyrics__line.is-current {
-    font-size: 16px;
-  }
 }
 
 @media (min-width: 1360px) and (max-height: 720px) {
   .radio-lyrics {
     height: 330px;
-  }
-
-  .radio-lyrics__inner {
-    padding-block: 153px;
   }
 }
 
@@ -178,15 +142,140 @@ onMounted(() => nextTick(scrollToCurrent))
   .radio-lyrics {
     height: 112px;
   }
+}
 
-  .radio-lyrics__inner {
-    padding-block: 44px;
+/* 手机不再保留卡片下方横条：入口改为封面，内容进全屏层 */
+@media (max-width: 768px) {
+  .radio-lyrics {
+    display: none;
   }
 }
 
+/* ===== 全屏层（Teleport 到 body，自带电台深色变量） ===== */
+.lyrics-overlay {
+  --radio-ink: #eef6ea;
+  --radio-soft: #d3e0d6;
+  --radio-muted: #a4b8a9;
+  --radio-faint: #7d9286;
+  --radio-accent: #a9dd97;
+  --radio-line: rgba(233, 242, 229, .13);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #05100b;
+  color: var(--radio-ink);
+  font-family: var(--font-kai);
+}
+
+.lyrics-overlay__bg {
+  position: absolute;
+  inset: -64px;
+  background-color: #0a1a12;
+  background-position: center;
+  background-size: cover;
+  filter: blur(46px) saturate(.86) brightness(.62);
+  transform: scale(1.16);
+}
+
+.lyrics-overlay__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 14, 10, .5) 0%, rgba(4, 14, 10, .72) 42%, rgba(4, 14, 10, .94) 100%),
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .08) 0, transparent 60%);
+}
+
+.lyrics-overlay__bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px 20px;
+  border-bottom: 1px solid rgba(233, 242, 229, .08);
+  background: rgba(4, 14, 10, .24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  touch-action: none;
+  user-select: none;
+}
+
+.lyrics-overlay__label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: rgba(238, 246, 234, .72);
+  font-size: 11px;
+  letter-spacing: .22em;
+}
+
+.lyrics-overlay__label em {
+  color: var(--radio-accent);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+
+.lyrics-overlay__close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--radio-soft);
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, transform .15s ease;
+}
+
+.lyrics-overlay__close:hover {
+  background: rgba(233, 242, 229, .08);
+  color: #fff;
+}
+
+.lyrics-overlay__close:active {
+  transform: scale(.94);
+}
+
+.lyrics-overlay__close:focus-visible {
+  outline: 2px solid var(--radio-accent);
+  outline-offset: 2px;
+}
+
+.lyrics-overlay__close :deep(svg) {
+  font-size: 20px;
+}
+
+.lyrics-overlay__body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 20px env(safe-area-inset-bottom, 0px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .radio-lyrics__line {
+  .lyrics-overlay__close {
     transition: none;
+  }
+
+  .lyrics-overlay__close:active {
+    transform: none;
   }
 }
 </style>

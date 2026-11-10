@@ -126,6 +126,11 @@ let sourceLoadedAt = 0
 /** 来源版本：切台时 +1，用来丢弃在途的旧请求结果（避免默认歌单的响应把电台队列刷掉） */
 let sourceVersion = 0
 /**
+ * 分享深链建队列期间：广播/浮窗岛也会在同一时刻调 loadPlaylists，
+ * 默认队列必须让位，否则会把链接指定的曲目盖回默认第一首。
+ */
+let sharedLoadActive = false
+/**
  * 客户端侧的队列新鲜度：5 分钟。
  * 服务端 60s 就能拿到新歌单，但一个页面里的队列只在加载时取一次 —— 长开着的标签页
  * （软导航也因为播放器 persist 而不重建）会一直用旧队列。超过这个时长后，下一次
@@ -174,10 +179,18 @@ async function fetchDefaultTracks(): Promise<Track[]> {
   return playlists.flatMap((playlist) => playlist.tracks).map(toTrack)
 }
 
+/** 单台详情：队列 + 台元信息（分享深链按 id 还原台时用） */
+async function fetchStationDetail(id: number): Promise<{ tracks: Track[]; station: Station }> {
+  const playlist = await getMusicPlaylist(id)
+  return {
+    tracks: playlist.tracks.map(toTrack),
+    station: { id: playlist.id, name: playlist.name, cover: playlist.cover },
+  }
+}
+
 /** 单台队列：只取这一台的曲目（电台切台的目标） */
 async function fetchStationTracks(id: number): Promise<Track[]> {
-  const playlist = await getMusicPlaylist(id)
-  return playlist.tracks.map(toTrack)
+  return (await fetchStationDetail(id)).tracks
 }
 
 /**
@@ -189,6 +202,8 @@ async function fetchStationTracks(id: number): Promise<Track[]> {
  * 调用时机仍是「用户有交互」或电台页挂载；不在全站首屏无脑请求。
  */
 function loadPlaylists(): Promise<void> {
+  // 分享深链正在建队列：默认队列的并发加载直接让位（见 sharedLoadActive）
+  if (sharedLoadActive) return Promise.resolve()
   const station = currentStation.value
   // 已经拿到歌单：只有放久了才静默换一份新的（长开的标签页也能跟上歌单改动）
   const refreshing = playlistState.value === 'ready'
@@ -232,6 +247,8 @@ function loadPlaylists(): Promise<void> {
  * 返回是否切换成功。
  */
 async function tuneStation(station: Station, { isDefault = false } = {}): Promise<boolean> {
+  // 用户明确切台优先于还在途的分享深链
+  sharedLoadActive = false
   if (tuningStationId.value !== null) return false
   tuningStationId.value = station.id
   const version = ++sourceVersion
@@ -273,9 +290,113 @@ async function tuneStation(station: Station, { isDefault = false } = {}): Promis
   }
 }
 
+/**
+ * 分享深链入口：建队列期间拦住 loadPlaylists（广播/浮窗岛会在同一时刻请求默认队列），
+ * 保证「链接指定的曲目」不会被默认队列抢先覆盖。
+ */
+async function openSharedTrack(input: { stationId?: number; trackId: number }): Promise<void> {
+  sharedLoadActive = true
+  try {
+    await openSharedTrackInner(input)
+  } finally {
+    sharedLoadActive = false
+  }
+}
+
+/**
+ * 分享深链：/radio?station=<playlistId>&track=<songId>
+ *
+ * 与 tuneStation 的区别是「曲目由链接指定」，不一定是第一首；失败时优先退回默认台，
+ * 而不是把播放器留在原地。成功取到新队列后才换源，失败时当前正在播的那首不受影响。
+ * 自动播放可能被浏览器拦截（NotAllowedError），此时停在目标曲目并提示点播放。
+ */
+async function openSharedTrackInner({
+  stationId,
+  trackId,
+}: {
+  stationId?: number
+  trackId: number
+}): Promise<void> {
+  const { toast } = useToast()
+  const wasReady = playlistState.value === 'ready'
+  const version = ++sourceVersion
+  tuningStationId.value = stationId ?? null
+  if (!wasReady) playlistState.value = 'loading'
+
+  let tracks: Track[] = []
+  let station: Station | null = null
+  let fellBack = false
+
+  if (stationId) {
+    try {
+      const detail = await fetchStationDetail(stationId)
+      tracks = detail.tracks
+      station = detail.station
+    } catch (err) {
+      // 台被删 / 转私有 / 上游抖动：退回默认台，分享链接仍然落在「能听」的状态
+      console.warn('[music] 分享链接的电台取数失败，退回默认台', err)
+      fellBack = true
+    }
+  }
+
+  if (!tracks.length) {
+    try {
+      tracks = await fetchDefaultTracks()
+      station = null
+    } catch (err) {
+      console.warn('[music] 分享链接的默认队列取数失败', err)
+    }
+  }
+
+  // 取数期间又切了源（用户点台 / 另一个深链）：这份结果已经过期
+  if (version !== sourceVersion) return
+
+  if (!tracks.length) {
+    if (!wasReady) playlistState.value = 'error'
+    toast('这首分享暂时听不了，请稍后再试', 'error')
+    tuningStationId.value = null
+    return
+  }
+
+  // 先停旧音频再换队列：与 tuneStation 同一条硬换纪律，避免标题与声音错位
+  const el = getAudio()
+  el.pause()
+  isPlaying.value = false
+  loadedIndex.value = -1
+  currentIndex.value = 0
+  currentTime.value = 0
+  duration.value = 0
+
+  currentStation.value = station
+  playlist.value = tracks
+  showTrackDuration(tracks[0])
+  sourceLoadedAt = Date.now()
+  playlistState.value = 'ready'
+  tuningStationId.value = null
+
+  const index = tracks.findIndex((track) => track.remoteId === trackId)
+  if (index < 0) {
+    toast(
+      fellBack
+        ? '这个电台暂时不在了，先放默认台'
+        : stationId
+          ? '这首歌已不在这个电台，从第一首开始'
+          : '这首歌已不在默认台，从第一首开始',
+      'info'
+    )
+    await playAt(0)
+    return
+  }
+
+  if (fellBack) toast('这个电台暂时不在了，已找到默认台里的这首', 'info')
+  currentIndex.value = index
+  showTrackDuration(tracks[index])
+  await playAt(index)
+}
+
 // ============ 播放（直链按需解析） ============
 
-type LoadResult = 'ok' | 'unavailable' | 'error'
+type LoadResult = 'ok' | 'unavailable' | 'error' | 'blocked'
 
 /**
  * 确保曲目的 src 可用（网易云曲目惰性解析直链，过期则重解析）。
@@ -331,9 +452,11 @@ async function loadAndPlay(index: number, startAt = 0): Promise<LoadResult> {
     await el.play()
     isPlaying.value = true
     return 'ok'
-  } catch {
+  } catch (err) {
     isPlaying.value = false
-    return 'error'
+    // 分享深链打开时没有用户手势，浏览器会拦下有声音频；这不是故障，
+    // 停在已加载的这首等用户点播放即可（loadAndPlay 已经把 src 准备好）
+    return (err as { name?: string })?.name === 'NotAllowedError' ? 'blocked' : 'error'
   }
 }
 
@@ -366,6 +489,11 @@ async function playAt(startIndex: number): Promise<void> {
     const result = await loadAndPlay(index)
     if (result === 'ok') {
       if (skipped) toast(`《${skipped.title}》暂时无法播放，已跳到下一首`, 'info')
+      return
+    }
+    if (result === 'blocked') {
+      // 已经在目标曲目上（loadAndPlay 设了 src 与 loadedIndex），点播放即可续上
+      toast('浏览器阻止了播放，请再点一次播放', 'info')
       return
     }
     if (result === 'error') {
@@ -485,6 +613,7 @@ const musicStore = reactive({
   volume,
   loadPlaylists,
   tuneStation,
+  openSharedTrack,
   playTrack,
   togglePlay,
   seek,

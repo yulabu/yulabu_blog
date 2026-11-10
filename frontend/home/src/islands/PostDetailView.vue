@@ -92,13 +92,10 @@
            点击后下载，文章页首屏 JS 零增重 -->
       <SharePanel
         v-if="shareVisible"
-        :post-id="postId"
-        :post-title="post.title"
-        :summary="post.summary || ''"
-        :cover="post.cover || ''"
-        :author="post.author"
-        :created-at="post.createdAt"
-        :site-origin="siteOrigin"
+        :poster="sharePoster"
+        :share-url="shareUrl"
+        dialog-label="分享文章"
+        poster-alt="文章分享海报"
         @close="shareVisible = false"
       />
     </main>
@@ -143,7 +140,7 @@ import CategoryChip from '@/components/ui/CategoryChip.vue'
 import GiscusComments from '@/components/post/GiscusComments.vue'
 
 // 点分享才加载的弹层（模板里 v-if 守着，点击前不拉 chunk）
-const SharePanel = defineAsyncComponent(() => import('@/components/post/SharePanel.vue'))
+const SharePanel = defineAsyncComponent(() => import('@/components/common/SharePanel.vue'))
 
 // SSR 页（post/[id].astro）服务端取好文章与上下篇，经 props 注入首屏；
 // MPA 整页跳转下不需要 watch 路由，prop 缺席时才退回客户端拉取
@@ -188,6 +185,21 @@ const post = ref(props.initialPost || {
   viewCount: 0,
   createdAt: ''
 })
+
+// 分享内容由文章域自己拼：SharePanel 只认 poster + shareUrl，不知道文章字段
+const shareUrl = computed(() => new URL(`/post/${props.postId}`, props.siteOrigin).href)
+const sharePoster = computed(() => ({
+  layout: 'article',
+  title: post.value.title,
+  summary: post.value.summary || '',
+  coverUrl: post.value.cover || '',
+  author: post.value.author,
+  dateText: formatDate(post.value.createdAt),
+  siteName: 'Yulabu',
+  avatarUrl: '/avatar.webp',
+  authorLabel: '作者',
+  qrLabel: '扫码阅读'
+}))
 const catalog = ref([])
 const activeHeading = ref('')
 // 页面传进来的空值约定是 {} 而不是 null（Astro 对 JS SFC 的 props 推断不接受 null），
