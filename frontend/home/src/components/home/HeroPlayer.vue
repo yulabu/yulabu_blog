@@ -1,5 +1,5 @@
 <template>
-  <div class="hero-player" :class="{ compact }" data-banner-player>
+  <div class="hero-player" :class="{ compact }" data-banner-player @dblclick="onDoubleClick">
     <!-- 展开态 / 最小化态同处一个定位容器，靠 visibility+opacity 交叉淡入，
          高度不参与父级布局（两个槽都绝对定位、以 banner 中线为中心）。
          面板与迷你卡都等客户端挂载后才渲染：它们是 store 驱动的播放状态
@@ -42,6 +42,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { navigate } from 'astro:transitions/client'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PlayerPanel from '@/components/common/PlayerPanel.vue'
 import { useMusicStore } from '@/stores/music'
@@ -81,6 +82,17 @@ function syncCompact() {
 // 会被冻结，反而让状态滞后（实测 IAB 滚动后要等下一帧才切换）。
 function onScroll() {
   syncCompact()
+}
+
+// 双击播放器的非控件区域 → 软导航到电台页（保留播放器与音频，不整页刷新）。
+// 按钮 / 滑块 / 链接要排除，避免「双击播放键」被当成跳转。
+const NO_NAV_SELECTOR = 'button, a, input, textarea, select, label, [role="button"], [role="slider"]'
+
+function onDoubleClick(event) {
+  const target = event.target
+  if (target instanceof Element && target.closest(NO_NAV_SELECTOR)) return
+  if (window.location.pathname.replace(/\/+$/, '') === '/radio') return
+  navigate('/radio')
 }
 
 onMounted(() => {
