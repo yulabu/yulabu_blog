@@ -9,8 +9,8 @@
 //
 // 缓存全在进程内存里（不做 DB 表、不加定时任务）：数据本身是可再生的外部内容，
 // 重启后第一个访客多等一次取数即可，不值得为它引入生产库变更与一套失效逻辑。
-const { playlistIds, regionIp, userId } = require('@config/music');
-const { fetchPlaylist, fetchUserPlaylists, fetchTrackUrl } = require('./netease');
+const { playlistIds, regionIp, userId, cookie } = require('@config/music');
+const { fetchLyric, fetchPlaylist, fetchUserPlaylists, fetchTrackUrl } = require('./netease');
 const { warnTagLine } = require('@utils/log');
 const AppError = require('@errors/AppError');
 
@@ -25,13 +25,19 @@ const CATALOG_TTL_MS = 60 * 1000;
 const VIP_TTL_MS = 10 * 60 * 1000;
 // 直链缓存留的余量：网易云的 expi 是「从现在起 20 分钟」，贴着边界用容易在播到一半时失效
 const URL_SAFETY_MARGIN_MS = 60 * 1000;
+// cookie 失效告警的最小间隔：VIP 曲目会连续失败（还有 10 分钟负缓存），一小时最多提示一次
+const COOKIE_WARN_INTERVAL_MS = 60 * 60 * 1000;
+// 歌词缓存 24h：歌词基本不变，纯音乐的空结果也缓存，避免每切一次都打上游
+const LYRIC_TTL_MS = 24 * 60 * 60 * 1000;
 
 const playlistCache = new Map();    // 歌单 id → { data, trackIds: Set, at }
 const playlistInflight = new Map(); // 歌单 id → 进行中的刷新（单飞：并发请求共享同一趟上游取数）
 const urlCache = new Map();         // 曲目 id → { url, br, level, type, expiresAt }
 const vipCache = new Map();         // 曲目 id → { reason, at }，只缓存「与地区无关」的不可播结论
+const lyricCache = new Map();       // 曲目 id → { data: { lrc }, at }
 const catalogCache = { data: null, at: 0 }; // 电台目录 { data, at }
 let catalogInflight = null;                 // 目录进行中的取数（单飞）
+let cookieWarnAt = 0;                       // 上次「cookie 可能失效」告警的时间
 
 function storePlaylist(id, data) {
   const entry = {
@@ -259,26 +265,41 @@ function isMemberOfConfiguredPlaylist(trackId) {
   return false;
 }
 
-// 解析单曲直链（带缓存）。返回值直接就是 vo/music.vo.js 的输入：
-//   { playable: true, url, expiresAt, br, level, type } | { playable: false, reason }
-//
+// 配了 cookie 还解析不出 VIP 曲目，最常见的原因就是 cookie 过期 / 被踢下线。
+// 只在配置了 cookie 时提示，且一小时最多一行（VIP 曲目会连续失败，避免刷日志）。
+// 个别曲目可能本身需要单独购买，这条提示只表示「值得去检查 cookie」。
+function warnCookieMaybeExpired(trackId) {
+  if (!cookie) return;
+  const now = Date.now();
+  if (now - cookieWarnAt < COOKIE_WARN_INTERVAL_MS) return;
+  cookieWarnAt = now;
+  console.warn(warnTagLine('music', `VIP 曲目 ${trackId} 解析失败，NETEASE_COOKIE 可能已失效；请重新登录网易云更新后重启后端`));
+}
+
+// 曲目作用域守卫：直链与歌词共用。
 // playlistId 由前端在「当前台不是默认台」时带上：
 //   · 不带：只放行配置歌单里的曲目（默认队列）
 //   · 带上：只放行该目录歌单里的曲目（切台后的队列）
-// 两种都守住「不能拿这个接口刷任意曲目」，不做成公开直链代理
-async function getTrackStream(trackId, options = {}) {
-  const { playlistId } = options;
-
+// 两种都守住「不能拿接口刷任意曲目」，不做成公开代理
+async function assertTrackInScope(trackId, playlistId) {
   if (playlistId) {
     const playlist = await getPlaylistById(playlistId);
     if (!playlist.tracks.some((track) => track.id === trackId)) {
       throw new AppError(404, '曲目不在该歌单中');
     }
-  } else {
-    // 歌单是白名单的来源，必须先就位（未配置时返回空数组，那就谁都不放行）
-    await getPlaylists();
-    if (!isMemberOfConfiguredPlaylist(trackId)) throw new AppError(404, '曲目不在歌单中');
+    return;
   }
+
+  // 歌单是白名单的来源，必须先就位（未配置时返回空数组，那就谁都不放行）
+  await getPlaylists();
+  if (!isMemberOfConfiguredPlaylist(trackId)) throw new AppError(404, '曲目不在歌单中');
+}
+
+// 解析单曲直链（带缓存）。返回值直接就是 vo/music.vo.js 的输入：
+//   { playable: true, url, expiresAt, br, level, type } | { playable: false, reason }
+async function getTrackStream(trackId, options = {}) {
+  const { playlistId } = options;
+  await assertTrackInScope(trackId, playlistId);
 
   const cached = urlCache.get(trackId);
   if (cached && cached.expiresAt - URL_SAFETY_MARGIN_MS > Date.now()) return cached;
@@ -295,8 +316,27 @@ async function getTrackStream(trackId, options = {}) {
     // 只缓存「与地区无关」的不可播结论（需要 VIP 是账号级的）。地区型/未知失败不缓存——
     // 否则一个海外访客的首访会把大陆访客的解析结果污染成「不可播」，且 10 分钟内无法自愈
     vipCache.set(trackId, { reason: stream.reason, at: Date.now() });
+    warnCookieMaybeExpired(trackId);
   }
   return stream;
 }
 
-module.exports = { getCatalog, getPlaylistById, getPlaylists, getTrackStream };
+// 单曲歌词（原始 LRC）。和直链共用作用域守卫；缓存 24h（纯音乐的空结果也缓存）。
+// 上游失败回 503，前端显示占位，不影响播放——歌词是装饰，不是播放链路的一部分。
+async function getTrackLyric(trackId, options = {}) {
+  await assertTrackInScope(trackId, options.playlistId);
+
+  const cached = lyricCache.get(trackId);
+  if (cached && Date.now() - cached.at <= LYRIC_TTL_MS) return cached.data;
+
+  try {
+    const data = await fetchLyric(trackId);
+    lyricCache.set(trackId, { data, at: Date.now() });
+    return data;
+  } catch (err) {
+    console.warn(warnTagLine('music', `曲目 ${trackId} 歌词取数失败：${err.message}`));
+    throw new AppError(503, '歌词暂时不可用');
+  }
+}
+
+module.exports = { getCatalog, getPlaylistById, getPlaylists, getTrackLyric, getTrackStream };

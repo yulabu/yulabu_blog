@@ -54,6 +54,11 @@ export type TrackStream =
   | { playable: true; url: string; expiresAt: number; br: number; level: string; type: string }
   | { playable: false; reason: 'vip' | 'region' | 'unknown' }
 
+/** 单曲歌词：原始 LRC 文本；空串 = 上游没有歌词（纯音乐等） */
+export interface MusicLyric {
+  lrc: string
+}
+
 /** 默认播放队列（含全部曲目）：刊头播放器 / 其它页迷你条共用，契约不变 */
 export function getMusicPlaylists() {
   return apiGet<{ playlists: MusicPlaylist[] }>('/music/playlists')
@@ -76,6 +81,17 @@ export function getMusicPlaylist(id: number) {
 export function getTrackStream(trackId: number, playlistId?: number) {
   return apiGet<TrackStream>(
     `/music/tracks/${trackId}/url`,
+    playlistId ? { playlist: playlistId } : undefined,
+  )
+}
+
+/**
+ * 单曲歌词：与直链共用白名单；默认台不带 playlistId，切台后带上。
+ * 返回原始 LRC，时间轴解析与元数据过滤在前端做。
+ */
+export function getTrackLyric(trackId: number, playlistId?: number) {
+  return apiGet<MusicLyric>(
+    `/music/tracks/${trackId}/lyric`,
     playlistId ? { playlist: playlistId } : undefined,
   )
 }

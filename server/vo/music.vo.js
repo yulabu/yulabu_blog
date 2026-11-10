@@ -51,6 +51,12 @@ function catalogVO(items) {
   return { playlists: items.map(stationVO) };
 }
 
+// 歌词：只透出原始 LRC。时间轴解析、元数据行过滤、当前行计算都在前端
+//（展示逻辑不进后端；VO 只负责把上游形状收成一个稳定契约）
+function lyricVO(lyric) {
+  return { lrc: lyric.lrc };
+}
+
 // 直链：可播 → 地址 + 过期时刻（epoch ms）；不可播 → playable:false + 原因（200，不是错误——
 // 「这首歌当前听不了」是正常状态，前端要据此标注并跳下一首）
 function trackStreamVO(stream) {
@@ -65,4 +71,4 @@ function trackStreamVO(stream) {
   };
 }
 
-module.exports = { catalogVO, playlistVO, playlistsVO, trackStreamVO };
+module.exports = { catalogVO, lyricVO, playlistVO, playlistsVO, trackStreamVO };

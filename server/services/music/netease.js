@@ -193,6 +193,15 @@ async function fetchUserPlaylists(uid) {
   }));
 }
 
+// 歌词：公开元数据，匿名可读（VIP 曲目也一样）。只取主歌词原文；
+// 时间轴解析、作词/作曲等元数据行过滤、当前行计算都留给前端——
+// 这里是适配器，不决定歌词怎么排版。
+async function fetchLyric(trackId) {
+  const data = await request(`/api/song/lyric?id=${trackId}&lv=-1&kv=-1&tv=-1`);
+  if (!data || data.code !== 200) throw new Error(`歌词接口返回 code=${data && data.code}`);
+  return { lrc: data.lrc?.lyric || '' };
+}
+
 // 不可播的原因归类：
 //   vip     —— 需要 VIP / 未登录（-110），**与地区无关**，可缓存
 //   region  —— 地区或版权限制（404 / cannotListenReason），换一个大陆访客就能播，**不可缓存**
@@ -229,4 +238,4 @@ async function fetchTrackUrl(trackId, { realIp } = {}) {
   };
 }
 
-module.exports = { fetchPlaylist, fetchUserPlaylists, fetchTrackUrl, httpsUrl, MAX_TRACKS };
+module.exports = { fetchLyric, fetchPlaylist, fetchUserPlaylists, fetchTrackUrl, httpsUrl, MAX_TRACKS };

@@ -3,8 +3,8 @@
     音乐电台（沉浸式页面）。刊头由 PageFrame 收到 none，导航栏保留。
 
     结构：同一张封面铺成两层模糊背景（切台时交叉淡入）→ 暗色遮罩 →
-    左上一条随播放跳动的横向波形 → 居中的核心播放器卡 → 底部「节目单」dock。
-    页面固定 100svh；手机舞台可滚动，dock 固定底部。
+    左上波形 + 左侧播放器卡 + 右侧歌词列（≥1360）/ 卡片下方歌词条（<1360）
+    → 底部「节目单」dock。页面固定 100svh；窄屏舞台可滚动，dock 固定底部。
   -->
   <section class="radio-page" aria-label="音乐电台">
     <div class="radio-bg-stack" aria-hidden="true">
@@ -15,17 +15,21 @@
     <div class="radio-top-scrim" aria-hidden="true"></div>
 
     <div class="radio-stage">
-      <RadioWave variant="desktop" :paused="paused" />
+      <div class="radio-stage__main">
+        <RadioWave variant="desktop" :paused="paused" />
 
-      <div class="radio-stage__head">
-        <span class="radio-dot" aria-hidden="true"></span>
-        音乐电台
-        <em>On Air</em>
+        <div class="radio-stage__head">
+          <span class="radio-dot" aria-hidden="true"></span>
+          音乐电台
+          <em>On Air</em>
+        </div>
+
+        <RadioPlayerCard :station="displayStation" />
+
+        <RadioWave variant="mobile" :paused="paused" />
       </div>
 
-      <RadioPlayerCard :station="displayStation" />
-
-      <RadioWave variant="mobile" :paused="paused" />
+      <RadioLyrics />
     </div>
 
     <StationDock
@@ -46,6 +50,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { getMusicCatalog } from '@/api/music'
 import { createSilentSync } from '@/utils/liveData'
 import { useMusicStore } from '@/stores/music'
+import RadioLyrics from '@/components/radio/RadioLyrics.vue'
 import RadioPlayerCard from '@/components/radio/RadioPlayerCard.vue'
 import RadioWave from '@/components/radio/RadioWave.vue'
 import StationDock from '@/components/radio/StationDock.vue'
@@ -202,24 +207,34 @@ onMounted(() => {
   pointer-events: none;
 }
 
-/* ===== 舞台：波形 → 页标 → 播放器卡 ===== */
+/* ===== 舞台：主列（波形 → 页标 → 播放器卡）+ 歌词列 ===== */
 .radio-stage {
   position: absolute;
   inset: 56px 0 132px;
   z-index: 4;
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 20px 44px;
+}
+
+.radio-stage__main {
+  display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  flex: 0 1 900px;
+  min-width: 0;
   gap: 14px;
-  padding: 20px 44px;
 }
 
 .radio-stage__head {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(1000px, 100%);
+  width: 100%;
   color: rgba(238, 246, 234, .8);
   font-size: 11px;
   letter-spacing: .22em;
@@ -246,6 +261,31 @@ onMounted(() => {
 @keyframes radio-pulse {
   0%, 100% { opacity: .45; transform: scale(.9); }
   45% { opacity: 1; transform: scale(1.08); }
+}
+
+/* 窄屏：主列与歌词上下排；内容高于舞台时让舞台滚动（dock 固定） */
+@media (max-width: 1359px) {
+  .radio-stage {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .radio-stage::-webkit-scrollbar { display: none; }
+
+  .radio-stage__main {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 1000px;
+  }
+
+  /* 歌词已经在卡片下方，大波形再占 122px 会把歌词推到折叠线以下；
+     这一档让桌面波形让位（手机短波形在 ≤768 仍保留） */
+  .radio-stage :deep(.wave--desktop) {
+    display: none;
+  }
 }
 
 /* ===== 手机：舞台滚动，dock 固定底部 ===== */
