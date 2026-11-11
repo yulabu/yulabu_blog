@@ -70,11 +70,15 @@
             <span class="post-index">{{ formatIndex(index) }}</span>
             <span v-if="post.category" class="cover-tag">{{ post.category.name }}</span>
           </div>
-          <span v-if="index === featuredIndex" class="featured-label">
-            <AppIcon icon="material-symbols:auto-awesome" />
-            最近更新
-          </span>
-          <h4 v-if="index === featuredIndex" class="featured-title">{{ post.title }}</h4>
+          <!-- 标签与标题同属一个底部文案块：标题换行时整块一起上移，
+               避免两个独立 bottom 定位在长标题下互相压住 -->
+          <div v-if="index === featuredIndex" class="featured-copy">
+            <span class="featured-label">
+              <AppIcon icon="material-symbols:auto-awesome" />
+              最近更新
+            </span>
+            <h4 class="featured-title">{{ post.title }}</h4>
+          </div>
           <span class="cover-arrow">
             <AppIcon icon="material-symbols:arrow-outward-rounded" />
           </span>
@@ -591,11 +595,20 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   backdrop-filter: blur(8px);
 }
 
-.featured-label {
+/* 标签 + 标题共用一个锚点：换行只会把整块顶高，不会互压 */
+.featured-copy {
   position: absolute;
   z-index: 4;
-  bottom: 70px;
+  right: 62px;
+  bottom: 17px;
   left: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.featured-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -610,11 +623,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
 }
 
 .featured-title {
-  position: absolute;
-  z-index: 4;
-  right: 62px;
-  bottom: 17px;
-  left: 20px;
+  width: 100%;
   margin: 0;
   overflow: hidden;
   color: #fff;
@@ -1012,16 +1021,14 @@ watch(() => [props.categoryId, props.searchQuery], () => {
     aspect-ratio: 1.5 / 1;
   }
 
-  .featured-title {
+  .featured-copy {
     right: 56px;
     bottom: 15px;
     left: 16px;
-    font-size: 21px;
   }
 
-  .featured-label {
-    bottom: 62px;
-    left: 16px;
+  .featured-title {
+    font-size: 21px;
   }
 
   .cover-arrow {
