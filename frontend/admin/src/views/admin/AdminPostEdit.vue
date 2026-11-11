@@ -384,7 +384,9 @@ async function uploadImagesForEditor(files) {
 async function handleImport({ markdown, files }) {
   const refs = extractLocalImageRefs(markdown)
   if (refs.length === 0) {
+    // 正文照常导入，但说清楚没图——静默关闭会让「图片没导进来」看起来像成功
     form.value.content = markdown
+    toast('正文已导入，未发现本地图片引用', 'warning')
     closeImportModal()
     return
   }

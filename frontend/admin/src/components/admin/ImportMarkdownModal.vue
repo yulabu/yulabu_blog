@@ -10,7 +10,10 @@
     @confirm="onConfirm"
     @cancel="onCancel"
   >
-    <AdminFormField label="Markdown 正文">
+    <AdminFormField
+      label="Markdown 正文"
+      hint="支持标准 Markdown、![[...]] 双链和 HTML <img> 三种图片引用"
+    >
       <AdminFormInput
         v-model="markdown"
         type="textarea"
@@ -21,7 +24,7 @@
 
     <AdminFormField
       label="选择图片文件夹"
-      hint="请选择包含 Markdown 文件和图片 assets 的文件夹（Chrome / Edge 支持文件夹选择）"
+      hint="请选择笔记所在的文件夹，asset / assets 子目录会递归包含（Chrome / Edge 支持文件夹选择）"
     >
       <AdminFormFile
         ref="fileInputRef"
