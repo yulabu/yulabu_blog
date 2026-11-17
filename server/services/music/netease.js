@@ -19,8 +19,19 @@
 //     （服务器在境外，代理等于让每个字节跨洋绕我们一圈）
 //   · 不下载封面：图片同样直连 CDN，只把地址升级成 https 并索要需要的尺寸
 //     （播放器 300px；电台卡片与背景共用 500px，卡片只显示 260px，模糊背景不放大原图）
-const { apiBase, cookie } = require('@config/music');
+const crypto = require('crypto');
+const { apiBase, cookie: initialCookie } = require('@config/music');
 const { warnTagLine } = require('@utils/log');
+
+// cookie 是**运行期可变状态**：services/music/index.js 的自动续期任务会换掉它。
+// 初值来自 .env（config/music.js），续期后的值由上层持久化（见 services/music/index.js）。
+let currentCookie = initialCookie;
+function getCookie() {
+  return currentCookie;
+}
+function setCookie(cookie) {
+  currentCookie = String(cookie || '');
+}
 
 const TIMEOUT_MS = 8000;
 // 响应体积上限：1000 首歌单的原始响应约 500KB；2MB 是「要么不是歌单，要么有人在喂大文件」的界线
@@ -35,7 +46,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 // cookie 配了才拼（值形如 `MUSIC_U=xxx; __csrf=yyy`，见 config/env.js）
 function baseHeaders() {
   const jar = ['appver=8.9.70'];
-  if (cookie) jar.push(cookie);
+  if (currentCookie) jar.push(currentCookie);
   return {
     'User-Agent': UA,
     Referer: 'https://music.163.com/',
@@ -238,4 +249,129 @@ async function fetchTrackUrl(trackId, { realIp } = {}) {
   };
 }
 
-module.exports = { fetchLyric, fetchPlaylist, fetchUserPlaylists, fetchTrackUrl, httpsUrl, MAX_TRACKS };
+// 登录态续期（2026-11 加）
+//
+// MUSIC_U 的官方 Max-Age 是 15 天（登录响应实测），过期后 VIP / 版权曲目全部变成
+// `reason=vip`（-110）。refresh 接口能让服务端换发一张新的 MUSIC_U（实测换发值的
+// Max-Age 约 68 年，__csrf 也会一起续 15 天），所以每 7 天滚一次即可长期免手动。
+//
+// 只走 **eapi**（客户端加密：AES-128-ECB + MD5 签名）：
+// weapi 的 `/weapi/login/token/refresh` 虽然返回 code 200，但 bizCode=400 且不下发
+// MUSIC_U（2026-11 实测），不能用来续期。
+const EAPI_DOMAIN = 'https://interfacepc.music.163.com';
+const EAPI_KEY = 'e82ckenh8dichen8';
+const EAPI_UA = 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)';
+// 固定的客户端身份：refresh 只关心「是不是同一台已登录设备」，这些值取 iPhone 客户端的常见组合
+const EAPI_DEVICE = { os: 'iPhone OS', osver: '16.2', appver: '9.0.90', channel: 'distribution' };
+
+function parseCookieString(str) {
+  const map = new Map();
+  for (const part of String(str || '').split(';')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    map.set(part.slice(0, index).trim(), part.slice(index + 1).trim());
+  }
+  return map;
+}
+
+function cookieMapToString(map) {
+  return [...map.entries()].map(([key, value]) => `${key}=${value}`).join('; ');
+}
+
+function eapiParams(uri, object) {
+  const text = JSON.stringify(object);
+  const digest = crypto.createHash('md5').update(`nobody${uri}use${text}md5forencrypt`).digest('hex');
+  const data = `${uri}-36cd479b6b5-${text}-36cd479b6b5-${digest}`;
+  const cipher = crypto.createCipheriv('aes-128-ecb', Buffer.from(EAPI_KEY), null);
+  return Buffer.concat([cipher.update(data, 'utf8'), cipher.final()]).toString('hex').toUpperCase();
+}
+
+// 把 Set-Cookie 合并进现有 cookie：只覆盖响应里出现的键；`Max-Age=0` 的空值表示删除。
+// refresh 响应里 MUSIC_A_T / MUSIC_R_T 会重复出现多次，按顺序覆盖即可（值相同）。
+function mergeSetCookies(jar, setCookies) {
+  const next = new Map(jar);
+  for (const raw of setCookies) {
+    const [pair] = raw.split(';');
+    const index = pair.indexOf('=');
+    if (index <= 0) continue;
+    const name = pair.slice(0, index).trim();
+    const value = pair.slice(index + 1).trim();
+    if (!name) continue;
+    if (!value && /Max-Age=0/i.test(raw)) next.delete(name);
+    else next.set(name, value);
+  }
+  return next;
+}
+
+// 用当前 cookie 换发新 cookie。成功返回新 cookie 串并更新模块内状态；
+// 失败抛 Error（cookie 已失效、上游异常等），由 services/music/index.js 记 warn 并维持旧值。
+async function refreshLogin() {
+  if (!currentCookie) throw new Error('未配置 NETEASE_COOKIE');
+  const jar = parseCookieString(currentCookie);
+  const musicU = jar.get('MUSIC_U');
+  if (!musicU) throw new Error('NETEASE_COOKIE 缺少 MUSIC_U');
+
+  const header = {
+    osver: EAPI_DEVICE.osver,
+    // 稳定的设备指纹：cookie 里有 deviceId 就用它，否则从 .env 初值派生。
+    // 不能拿当前 MUSIC_U 派生——续期会换 MUSIC_U，设备指纹跟着变，等于每次都是「新设备」。
+    deviceId: jar.get('deviceId') || crypto.createHash('md5').update(initialCookie || musicU).digest('hex'),
+    os: EAPI_DEVICE.os,
+    appver: EAPI_DEVICE.appver,
+    versioncode: '140',
+    mobilename: '',
+    buildver: String(Date.now()).slice(0, 10),
+    resolution: '1920x1080',
+    __csrf: jar.get('__csrf') || '',
+    channel: EAPI_DEVICE.channel,
+    requestId: `${Date.now()}_${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
+    MUSIC_U: musicU,
+    NMTID: jar.get('NMTID') || ''
+  };
+  const cookieHeader = Object.entries(header)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    .join('; ');
+
+  let res;
+  try {
+    res = await fetch(`${EAPI_DOMAIN}/eapi/login/token/refresh`, {
+      method: 'POST',
+      headers: {
+        'User-Agent': EAPI_UA,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: cookieHeader
+      },
+      body: new URLSearchParams({ params: eapiParams('/api/login/token/refresh', { header }) }).toString(),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+  } catch (err) {
+    const timeout = err.name === 'TimeoutError' || err.name === 'AbortError';
+    throw new Error(timeout ? `刷新请求超时（${TIMEOUT_MS}ms）` : `刷新请求失败：${err.message}`);
+  }
+  if (!res.ok) throw new Error(`刷新接口返回 HTTP ${res.status}`);
+
+  const setCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  const data = await readJsonLimited(res);
+  if (data.code !== 200 || (data.bizCode != null && String(data.bizCode) !== '200')) {
+    throw new Error(`刷新接口返回 code=${data.code} bizCode=${data.bizCode}`);
+  }
+  // 只有响应真的下发了 MUSIC_U 才算续期成功；否则不能拿旧值假装成功（7 天后照样过期）
+  if (!setCookies.some((raw) => raw.startsWith('MUSIC_U='))) {
+    throw new Error('刷新接口未下发新的 MUSIC_U');
+  }
+
+  currentCookie = cookieMapToString(mergeSetCookies(jar, setCookies));
+  return currentCookie;
+}
+
+module.exports = {
+  fetchLyric,
+  fetchPlaylist,
+  fetchTrackUrl,
+  fetchUserPlaylists,
+  getCookie,
+  httpsUrl,
+  refreshLogin,
+  setCookie,
+  MAX_TRACKS
+};

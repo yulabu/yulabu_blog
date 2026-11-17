@@ -22,11 +22,14 @@
 const { runImageGc } = require('@jobs/imageGc')
 const { runDailyStat } = require('@jobs/dailyStat')
 const { runVisitGc } = require('@jobs/visitGc')
+const { runMusicCookie } = require('@jobs/musicCookie')
 const { infoLine, warnTagLine, errTagLine } = require('@utils/log')
 
 const GC_INTERVAL_MS = 24 * 60 * 60 * 1000
 // 每日统计聚合间隔：比 GC 频繁得多，让图表当天数据接近实时
 const STAT_INTERVAL_MS = 10 * 60 * 1000
+// 登录态续期：任务每天叫一次，是否真的请求由 services 里的 7 天判断决定
+const MUSIC_COOKIE_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 const JOBS = [
   {
@@ -51,6 +54,13 @@ const JOBS = [
     // 清理前必须先聚合当日统计：聚合失败就跳过本次清理，宁可不清理也不能用半截数据覆盖历史行
     requires: 'daily-stat',
     onDependencyFailed: () => console.warn(warnTagLine('visit-gc', '聚合未成功，跳过本次清理'))
+  },
+  {
+    name: 'music-cookie',
+    intervalMs: MUSIC_COOKIE_INTERVAL_MS,
+    // 一次 eapi 请求，正常远低于 10s
+    warnAfterMs: 30 * 1000,
+    run: runMusicCookie
   }
 ]
 

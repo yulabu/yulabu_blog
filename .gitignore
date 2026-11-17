@@ -2,3 +2,6 @@ test.html
 /node_modules
 /uploads
 /backups
+# 网易云登录态自动续期的结果（含 cookie，勿提交）
+server/.netease-cookie.json
+server/.netease-cookie.json.tmp

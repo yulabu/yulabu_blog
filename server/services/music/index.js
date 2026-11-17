@@ -7,11 +7,22 @@
 //   ③ 谁可以要求解析直链（白名单守卫）
 //   ④ 上游不可用时怎么退化（旧数据继续用 / 503，前端再退到本地曲目）
 //
-// 缓存全在进程内存里（不做 DB 表、不加定时任务）：数据本身是可再生的外部内容，
+// 缓存全在进程内存里（唯一的持久化是登录态续期结果，见下）；数据本身是可再生的外部内容，
 // 重启后第一个访客多等一次取数即可，不值得为它引入生产库变更与一套失效逻辑。
-const { playlistIds, regionIp, userId, cookie } = require('@config/music');
-const { fetchLyric, fetchPlaylist, fetchUserPlaylists, fetchTrackUrl } = require('./netease');
-const { warnTagLine } = require('@utils/log');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { playlistIds, regionIp, userId, cookie: configCookie } = require('@config/music');
+const {
+  fetchLyric,
+  fetchPlaylist,
+  fetchTrackUrl,
+  fetchUserPlaylists,
+  getCookie,
+  refreshLogin,
+  setCookie
+} = require('./netease');
+const { infoLine, warnTagLine } = require('@utils/log');
 const AppError = require('@errors/AppError');
 
 // 内部实现常量（外部定不了 → 不进 config/，判据见 AGENTS.md「config/ 的职责边界」）
@@ -29,6 +40,10 @@ const URL_SAFETY_MARGIN_MS = 60 * 1000;
 const COOKIE_WARN_INTERVAL_MS = 60 * 60 * 1000;
 // 歌词缓存 24h：歌词基本不变，纯音乐的空结果也缓存，避免每切一次都打上游
 const LYRIC_TTL_MS = 24 * 60 * 60 * 1000;
+// 登录态续期周期：MUSIC_U 官方 Max-Age 是 15 天，7 天续一次留足余量（协议细节见 ./netease）。
+// 续期结果写 server/.netease-cookie.json（600，已 gitignore），不写回 .env——那是运维手工文件。
+const COOKIE_REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const COOKIE_STORE_PATH = path.join(__dirname, '..', '..', '.netease-cookie.json');
 
 const playlistCache = new Map();    // 歌单 id → { data, trackIds: Set, at }
 const playlistInflight = new Map(); // 歌单 id → 进行中的刷新（单飞：并发请求共享同一趟上游取数）
@@ -38,6 +53,43 @@ const lyricCache = new Map();       // 曲目 id → { data: { lrc }, at }
 const catalogCache = { data: null, at: 0 }; // 电台目录 { data, at }
 let catalogInflight = null;                 // 目录进行中的取数（单飞）
 let cookieWarnAt = 0;                       // 上次「cookie 可能失效」告警的时间
+let cookieRefreshedAt = 0;                  // 上次成功续期的时间（0 = 尚未续期）
+
+function cookieSeed(cookie) {
+  return crypto.createHash('sha256').update(String(cookie || '')).digest('hex');
+}
+
+// 启动时恢复上次续期的 cookie。文件里记着写入时的 .env 初值指纹（seed）：
+// 指纹不一致说明运维换了 NETEASE_COOKIE，以新配置为准（否则手动更新会被旧文件压住）。
+function restoreCookie() {
+  try {
+    const data = JSON.parse(fs.readFileSync(COOKIE_STORE_PATH, 'utf8'));
+    if (!data || typeof data.cookie !== 'string' || !data.cookie) return;
+    if (data.seed !== cookieSeed(configCookie)) return;
+    setCookie(data.cookie);
+    cookieRefreshedAt = Number(data.refreshedAt) || 0;
+  } catch {
+    // 文件不存在/损坏都正常：继续用 .env 的值
+  }
+}
+
+function persistCookie(cookie) {
+  const payload = JSON.stringify({ seed: cookieSeed(configCookie), cookie, refreshedAt: Date.now() });
+  const tmp = `${COOKIE_STORE_PATH}.tmp`;
+  try {
+    fs.writeFileSync(tmp, payload, { mode: 0o600 });
+    fs.renameSync(tmp, COOKIE_STORE_PATH);
+  } catch (err) {
+    console.warn(warnTagLine('music', `登录态续期结果写入失败（重启后会退回 .env 的值）：${err.message}`));
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      // 临时文件可能没建出来，忽略
+    }
+  }
+}
+
+restoreCookie();
 
 function storePlaylist(id, data) {
   const entry = {
@@ -269,11 +321,36 @@ function isMemberOfConfiguredPlaylist(trackId) {
 // 只在配置了 cookie 时提示，且一小时最多一行（VIP 曲目会连续失败，避免刷日志）。
 // 个别曲目可能本身需要单独购买，这条提示只表示「值得去检查 cookie」。
 function warnCookieMaybeExpired(trackId) {
-  if (!cookie) return;
+  if (!getCookie()) return;
   const now = Date.now();
   if (now - cookieWarnAt < COOKIE_WARN_INTERVAL_MS) return;
   cookieWarnAt = now;
   console.warn(warnTagLine('music', `VIP 曲目 ${trackId} 解析失败，NETEASE_COOKIE 可能已失效；请重新登录网易云更新后重启后端`));
+}
+
+/**
+ * VIP 登录态自动续期。由 jobs/musicCookie.js 每 24h 调一次；距上次成功超过 7 天才真正请求。
+ * force=true 供排障/验证用。
+ *
+ * 返回 true = 无需续期或续期成功；false = 续期失败（已记日志，不影响播放其它曲目）。
+ * 没配 cookie 是正常配置（只播免费曲目），同样返回 true，不算任务失败。
+ */
+async function refreshMusicCookie({ force = false } = {}) {
+  if (!getCookie()) return true;
+  if (!force && Date.now() - cookieRefreshedAt < COOKIE_REFRESH_INTERVAL_MS) return true;
+
+  try {
+    const cookie = await refreshLogin();
+    cookieRefreshedAt = Date.now();
+    persistCookie(cookie);
+    // 负缓存里可能还压着续期前的「vip」结论；续期成功后清掉，不用等 10 分钟自然过期
+    vipCache.clear();
+    console.log(infoLine('music', 'NETEASE_COOKIE 已自动续期'));
+    return true;
+  } catch (err) {
+    console.warn(warnTagLine('music', `NETEASE_COOKIE 自动续期失败：${err.message}`));
+    return false;
+  }
 }
 
 // 曲目作用域守卫：直链与歌词共用。
@@ -339,4 +416,4 @@ async function getTrackLyric(trackId, options = {}) {
   }
 }
 
-module.exports = { getCatalog, getPlaylistById, getPlaylists, getTrackLyric, getTrackStream };
+module.exports = { getCatalog, getPlaylistById, getPlaylists, getTrackLyric, getTrackStream, refreshMusicCookie };
