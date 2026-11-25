@@ -21,4 +21,6 @@ const siteOrigin = (Astro.site ?? new URL('https://blog.yulabu.cn')).origin
   <PageFrame variant="radio" bannerState="none" tone="dark" framed={false}>
     <RadioView client:load initialStations={catalog?.playlists ?? []} siteOrigin={siteOrigin} />
   </PageFrame>
+  <!-- 幕布是预渲染 HTML 的一部分；无 JS 时没有收幕逻辑，必须直接隐藏，不能挡死页面 -->
+  <noscript><style>.radio-curtain { display: none !important }</style></noscript>
 </Layout>

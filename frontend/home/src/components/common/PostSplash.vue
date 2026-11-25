@@ -38,6 +38,7 @@
 // 且已完成换页才淡出——SSR 慢于 2s 就显示到加载完，SPLASH_MAX_MS 强制兜底。
 // 直接访问/刷新/分享链接没有点击信号，卡片永不出现。
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { petalParams, petalStyle } from '@/utils/petals'
 
 const SPLASH_DWELL_MS = 2000
 const SPLASH_MAX_MS = 6000
@@ -48,34 +49,7 @@ const payload = ref(null)
 const fallbackChar = computed(() => ((payload.value && payload.value.title) || '文').charAt(0) || '文')
 
 // ---- 樱花瓣参数 ----
-// 确定性伪随机（整数哈希 + 雪崩）而非 Math.random：本岛是 client:only、随机值本无所谓，
-// 但确定性生成后即便将来改成 SSR 也不会水合不一致，且每次弹出的画面一致。
-function hash01(n) {
-  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b)
-  x ^= x >>> 13
-  x = Math.imul(x, 0xc2b2ae35)
-  x ^= x >>> 16
-  return (x >>> 0) / 4294967296
-}
-
-function petalParams(count, salt, cfg) {
-  const r3 = (n) => Math.round(n * 1000) / 1000
-  return Array.from({ length: count }, (_, i) => {
-    const r = (n) => hash01(i * 31 + n * 7 + salt)
-    const dur = cfg.dur[0] + r(1) * (cfg.dur[1] - cfg.dur[0])
-    return {
-      x: r3(2 + r(2) * 96),
-      tilt: r3(-40 + r(3) * 80),
-      size: r3(cfg.size[0] + r(4) * (cfg.size[1] - cfg.size[0])),
-      drift: r3(-90 + r(5) * 180),
-      o: r3(cfg.o[0] + r(6) * (cfg.o[1] - cfg.o[0])),
-      dur: r3(dur),
-      // 负延迟：卡片只活 2s，零延迟的话这 2 秒花瓣还在屏幕上方几十 vh 处，等于白做
-      delay: r3(-r(7) * dur),
-    }
-  })
-}
-
+// 生成器（确定性哈希 + 负延迟）在 utils/petals.ts，电台幕布共用同一份。
 // 尺寸/不透明度/数量三者都定过：浅色模式遮罩是薄荷绿(202,242,203)，小而淡的花瓣叠上去会被
 // 中和成中性奶油色——实测 6–16px @0.30–0.55 时全屏只有约 220 个暖粉像素（读作"雪"而非"樱花"）；
 // 提到 13–24px @0.55–0.82 后约 1400 个，粉色才立得住。
@@ -83,18 +57,6 @@ function petalParams(count, salt, cfg) {
 // 改这三个参数后请实观：调大像彩纸，调小回"雪"。
 const backPetals = petalParams(16, 0, { dur: [9, 14], size: [13, 24], o: [0.55, 0.82] })
 const frontPetals = petalParams(8, 97, { dur: [5.5, 8.5], size: [10, 17], o: [0.8, 0.98] })
-
-function petalStyle(p) {
-  return {
-    '--x': `${p.x}%`,
-    '--tilt': `${p.tilt}deg`,
-    '--size': `${p.size}px`,
-    '--dur': `${p.dur}s`,
-    '--delay': `${p.delay}s`,
-    '--drift': `${p.drift}px`,
-    '--o': `${p.o}`,
-  }
-}
 
 let hideTimer = null
 let maxTimer = null

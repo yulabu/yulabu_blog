@@ -50,15 +50,25 @@
       @tune="onTune"
       @retry="loadCatalog"
     />
+
+    <!-- 进入 / 切台 / 深链的拉幕；时机与计时全在本文件，组件只管画面 -->
+    <RadioCurtain
+      :open="curtainOpen"
+      :phase="curtainPhase"
+      :cover="curtainCover"
+      :station-name="curtainName"
+      :status="curtainStatus"
+    />
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getMusicCatalog } from '@/api/music'
 import { createSilentSync } from '@/utils/liveData'
 import { parseTrackShareParams } from '@/utils/shareLink'
 import { useMusicStore } from '@/stores/music'
+import RadioCurtain from '@/components/radio/RadioCurtain.vue'
 import RadioLyrics from '@/components/radio/RadioLyrics.vue'
 import RadioPlayerCard from '@/components/radio/RadioPlayerCard.vue'
 import RadioWave from '@/components/radio/RadioWave.vue'
@@ -129,6 +139,154 @@ function bgStyle(cover) {
   return cover ? { backgroundImage: `url("${cover}")` } : {}
 }
 
+// ===== 幕布：进入电台 / 页内切台 =====
+// 计时与 RadioCurtain.vue 的 CSS 对齐：500ms 拉起、250ms 扫光后开始 500ms 收幕。
+// 三种时机：
+//   · 进入（含深链）：预渲染 HTML 里幕布就是展开的，等到队列/目标曲目就绪且满最短停留才收；
+//   · 切台：300ms 内完成就不出现，超过才拉幕，首曲可播（或被拦/失败）就收，最少停 600ms；
+//   · 上游卡死：5000ms 兜底收幕，页面自己的错误态与重试接棒。
+const CURTAIN_SHEEN_LEAD_MS = 250
+const CURTAIN_COLLAPSE_MS = 500
+const CURTAIN_SWITCH_DELAY_MS = 300
+const CURTAIN_SWITCH_MIN_MS = 600
+const CURTAIN_ENTRY_MIN_MS = 1200
+const CURTAIN_ENTRY_MIN_MOBILE_MS = 900
+const CURTAIN_MAX_MS = 5000
+
+const curtainOpen = ref(true)
+/** 'in' | 'sheen'（收幕前扫光）| 'out'（高度回缩） */
+const curtainPhase = ref('in')
+const curtainMode = ref('entry')
+/** 切台时的目标台快照；进入时为 null，直接跟 displayStation（水合后才会切到真实台） */
+const curtainStation = ref(null)
+
+const curtainName = computed(() => curtainStation.value?.name || displayStation.value?.name || '')
+const curtainCover = computed(() => {
+  // 切台时只认目标台：目标台没有封面就落回渐变色，不能拿旧台的封面顶（会张冠李戴）
+  const raw = curtainStation.value
+    ? curtainStation.value.cover || ''
+    : displayStation.value?.cover || ''
+  return raw ? coverForBackground(raw) : ''
+})
+const curtainStatus = computed(() =>
+  curtainMode.value === 'switch' ? '正在切换电台…' : '正在调频…'
+)
+
+let entryStartedAt = 0
+let entryWarm = false
+let entryCloseTimer = null
+let entryMaxTimer = null
+let switchDelayTimer = null
+let switchCloseTimer = null
+let switchMaxTimer = null
+let switchReady = false
+let switchStartedAt = 0
+let curtainPhaseTimer = null
+let curtainRemoveTimer = null
+let pendingTuneStation = null
+
+function isMobileViewport() {
+  return window.matchMedia('(max-width: 768px)').matches
+}
+
+function clearCurtainTimers() {
+  clearTimeout(entryCloseTimer)
+  clearTimeout(entryMaxTimer)
+  clearTimeout(switchDelayTimer)
+  clearTimeout(switchCloseTimer)
+  clearTimeout(switchMaxTimer)
+  clearTimeout(curtainPhaseTimer)
+  clearTimeout(curtainRemoveTimer)
+  entryCloseTimer = null
+  entryMaxTimer = null
+  switchDelayTimer = null
+  switchCloseTimer = null
+  switchMaxTimer = null
+  curtainPhaseTimer = null
+  curtainRemoveTimer = null
+}
+
+function startCurtainClose() {
+  if (!curtainOpen.value || curtainPhase.value !== 'in') return
+  curtainPhase.value = 'sheen'
+  curtainPhaseTimer = setTimeout(() => {
+    curtainPhaseTimer = null
+    curtainPhase.value = 'out'
+    curtainRemoveTimer = setTimeout(() => {
+      curtainRemoveTimer = null
+      curtainOpen.value = false
+      curtainPhase.value = 'in'
+      curtainMode.value = 'entry'
+      curtainStation.value = null
+      clearCurtainTimers()
+    }, CURTAIN_COLLAPSE_MS + 30)
+  }, CURTAIN_SHEEN_LEAD_MS)
+}
+
+function scheduleEntryClose() {
+  if (!entryWarm || !curtainOpen.value || curtainPhase.value !== 'in' || entryCloseTimer) return
+  const min = isMobileViewport() ? CURTAIN_ENTRY_MIN_MOBILE_MS : CURTAIN_ENTRY_MIN_MS
+  const wait = Math.max(0, min - (Date.now() - entryStartedAt))
+  entryCloseTimer = setTimeout(() => {
+    entryCloseTimer = null
+    startCurtainClose()
+  }, wait)
+}
+
+function scheduleSwitchClose() {
+  if (!switchReady || !curtainOpen.value || curtainPhase.value !== 'in' || switchCloseTimer) return
+  if (curtainMode.value !== 'switch') return
+  const wait = Math.max(0, CURTAIN_SWITCH_MIN_MS - (Date.now() - switchStartedAt))
+  switchCloseTimer = setTimeout(() => {
+    switchCloseTimer = null
+    startCurtainClose()
+  }, wait)
+}
+
+function openSwitchCurtain(station) {
+  curtainMode.value = 'switch'
+  curtainStation.value = { name: station.name, cover: station.cover }
+  curtainPhase.value = 'in'
+  curtainOpen.value = true
+  switchStartedAt = Date.now()
+  switchReady = false
+  switchMaxTimer = setTimeout(() => {
+    switchMaxTimer = null
+    switchReady = true
+    scheduleSwitchClose()
+  }, CURTAIN_MAX_MS)
+}
+
+// tuningStationId 从 null 变成台 id = 切台开始；回到 null = 首曲已就绪（成功 / 不可播 / 被拦）
+watch(
+  () => musicStore.tuningStationId,
+  (id) => {
+    if (id !== null) {
+      clearTimeout(switchDelayTimer)
+      clearTimeout(switchMaxTimer)
+      switchDelayTimer = null
+      switchMaxTimer = null
+      // 入口幕布没收时 dock 被盖住，正常点不到；真遇到也不叠层，等它收完
+      if (curtainOpen.value) return
+      const target = pendingTuneStation
+      if (!target) return
+      switchDelayTimer = setTimeout(() => {
+        switchDelayTimer = null
+        if (musicStore.tuningStationId !== id || curtainOpen.value) return
+        openSwitchCurtain(target)
+      }, CURTAIN_SWITCH_DELAY_MS)
+      return
+    }
+
+    clearTimeout(switchDelayTimer)
+    switchDelayTimer = null
+    if (curtainMode.value === 'switch' && curtainOpen.value && curtainPhase.value === 'in') {
+      switchReady = true
+      scheduleSwitchClose()
+    }
+  }
+)
+
 // ===== 目录烘焙 + 水合对账 =====
 function fingerprintOf(list) {
   return (list || []).map((station) => `${station.id}:${station.trackCount}:${station.updatedAt}`).join(',')
@@ -154,6 +312,8 @@ async function loadCatalog() {
 }
 
 async function onTune(station) {
+  // 先记下目标台：tuningStationId 变化时用它给幕布取台名/封面（store 里没有这份快照）
+  pendingTuneStation = { name: station.name, cover: station.cover }
   await musicStore.tuneStation(station, { isDefault: station.isDefault === true })
 }
 
@@ -161,13 +321,27 @@ async function onTune(station) {
 // /radio?station=<playlistId>&track=<songId>；没有合法 track 就当普通电台页。
 onMounted(() => {
   mounted.value = true
+  entryStartedAt = Date.now()
   const shared = parseTrackShareParams(window.location.search)
   // 深链优先：跳过默认队列，避免两个来源在挂载时抢 store
-  if (shared) void musicStore.openSharedTrack(shared)
-  else void musicStore.loadPlaylists()
+  const warm = shared ? musicStore.openSharedTrack(shared) : musicStore.loadPlaylists()
+  void warm.finally(() => {
+    entryWarm = true
+    clearTimeout(entryMaxTimer)
+    entryMaxTimer = null
+    scheduleEntryClose()
+  })
+  // 上游卡死时幕布也要收：页面自己的错误态 / 重试接棒
+  entryMaxTimer = setTimeout(() => {
+    entryMaxTimer = null
+    entryWarm = true
+    scheduleEntryClose()
+  }, CURTAIN_MAX_MS)
   if (stations.value.length) void silentSync()
   else void loadCatalog()
 })
+
+onUnmounted(clearCurtainTimers)
 </script>
 
 <style scoped>
