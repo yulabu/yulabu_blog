@@ -118,6 +118,7 @@ import { getAdminPost, createPost, updatePost, unbindImages, deletePost, restore
 import { getAdminColumns, addColumnPost, removeColumnPost } from '@/api/column'
 import { uploadImages } from '@/api/image'
 import {
+  convertExternalHtmlImages,
   extractLocalImageRefs,
   matchImagesByFilename,
   buildMarkdownWithImageUrls
@@ -382,10 +383,13 @@ async function uploadImagesForEditor(files) {
 }
 
 async function handleImport({ markdown, files }) {
-  const refs = extractLocalImageRefs(markdown)
+  // 先把代码块外的外链 HTML <img> 转成标准 Markdown：渲染侧已关 HTML，
+  // 不转的话导入后会按文本显示。站内相对路径仍交给下面的上传替换流程。
+  const prepared = convertExternalHtmlImages(markdown)
+  const refs = extractLocalImageRefs(prepared)
   if (refs.length === 0) {
     // 正文照常导入，但说清楚没图——静默关闭会让「图片没导进来」看起来像成功
-    form.value.content = markdown
+    form.value.content = prepared
     toast('正文已导入，未发现本地图片引用', 'warning')
     closeImportModal()
     return
@@ -417,7 +421,7 @@ async function handleImport({ markdown, files }) {
       url: fileToUrl.get(m.file)
     }))
 
-    form.value.content = buildMarkdownWithImageUrls(markdown, replacements)
+    form.value.content = buildMarkdownWithImageUrls(prepared, replacements)
 
     let msg = `导入完成：成功 ${matched.length} 张`
     if (unmatched.length) msg += `，未匹配 ${unmatched.length} 张`

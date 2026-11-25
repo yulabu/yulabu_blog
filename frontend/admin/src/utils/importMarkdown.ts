@@ -52,9 +52,70 @@ function readHtmlAttr(tag: string, name: string): string {
   return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim()
 }
 
+// 代码遮罩：1 = 在代码里。导入器是正则扫描，不认语法——代码示例里的
+// <img> / ![]() 会被误当成图片引用并改写。这里先遮掉围栏代码块（``` / ~~~）、
+// 行内代码和 HTML 注释，后续所有图片匹配都跳过遮罩内的位置。
+// 缩进代码块（4 空格）不处理：嵌套列表里的图片也常有 4 空格缩进，遮掉反而会漏导。
+function buildCodeMask(markdown: string): Uint8Array {
+  const mask = new Uint8Array(markdown.length)
+  let fenceChar = ''
+  let fenceLength = 0
+  let lineStart = 0
+
+  while (lineStart < markdown.length) {
+    const newline = markdown.indexOf('\n', lineStart)
+    const lineEnd = newline === -1 ? markdown.length : newline + 1
+    const line = markdown.slice(lineStart, lineEnd)
+    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/)
+
+    if (fence) {
+      const marker = fence[1] ?? ''
+      const rest = line.slice((fence[0] ?? '').length).trim()
+      if (!fenceChar) {
+        fenceChar = marker[0] ?? ''
+        fenceLength = marker.length
+        mask.fill(1, lineStart, lineEnd)
+      } else if (
+        marker[0] === fenceChar &&
+        marker.length >= fenceLength &&
+        rest === ''
+      ) {
+        // 关闭围栏：同一字符、不短于开启围栏、且后面只有空白
+        mask.fill(1, lineStart, lineEnd)
+        fenceChar = ''
+        fenceLength = 0
+      } else {
+        // 代码块内部的另一种围栏 / 更短的同类围栏仍是代码内容
+        mask.fill(1, lineStart, lineEnd)
+      }
+    } else if (fenceChar) {
+      mask.fill(1, lineStart, lineEnd)
+    }
+
+    if (newline === -1) break
+    lineStart = lineEnd
+  }
+
+  // 行内代码（`...` / ``...``）：限制在同一行，避免一个孤立反引号吞掉后文
+  const inlineCode = /(`+)([^`\n]*?)\1/g
+  let span: RegExpExecArray | null
+  while ((span = inlineCode.exec(markdown)) !== null) {
+    mask.fill(1, span.index, span.index + span[0].length)
+  }
+
+  // HTML 注释：里面的 <img> 是注释文字，不是要渲染的图片
+  const htmlComment = /<!--[\s\S]*?-->/g
+  while ((span = htmlComment.exec(markdown)) !== null) {
+    mask.fill(1, span.index, span.index + span[0].length)
+  }
+
+  return mask
+}
+
 // 提取 Markdown 文档中所有指向本地图片的引用（三种写法按位置合并）
 export function extractLocalImageRefs(markdown: string): ImageRef[] {
   const refs: ImageRef[] = []
+  const codeMask = buildCodeMask(markdown)
   let match: RegExpExecArray | null
 
   MARKDOWN_IMAGE_RE.lastIndex = 0
@@ -65,6 +126,7 @@ export function extractLocalImageRefs(markdown: string): ImageRef[] {
     const rawPath = (match[2] ?? match[3] ?? '').trim()
     if (isExternalPath(rawPath)) continue
     const start = match.index ?? 0
+    if (codeMask[start]) continue
     refs.push({
       full,
       rawPath,
@@ -87,6 +149,7 @@ export function extractLocalImageRefs(markdown: string): ImageRef[] {
     const alias = pipeIndex >= 0 ? inner.slice(pipeIndex + 1).trim() : ''
     if (isExternalPath(rawPath)) continue
     const start = match.index ?? 0
+    if (codeMask[start]) continue
     refs.push({
       full,
       rawPath,
@@ -104,11 +167,12 @@ export function extractLocalImageRefs(markdown: string): ImageRef[] {
     const rawPath = readHtmlAttr(full, 'src')
     if (isExternalPath(rawPath)) continue
     const start = match.index ?? 0
+    if (codeMask[start]) continue
     refs.push({
       full,
       rawPath,
       alt: readHtmlAttr(full, 'alt'),
-      title: '',
+      title: readHtmlAttr(full, 'title'),
       start,
       end: start + full.length,
       syntax: 'html'
@@ -172,15 +236,63 @@ export function matchImagesByFilename(
 
 function formatTitle(title: string): string {
   if (!title) return ''
-  return title.includes('"') ? ` '${title}'` : ` "${title}"`
+  // 标题里的换行会截断 Markdown 语法；两种引号都可能出现在网页 title 里，
+  // 选中哪种引号就把同种引号转义，避免提前闭合。
+  const clean = title.replace(/[\r\n]+/g, ' ')
+  if (clean.includes('"')) {
+    return ` '${clean.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  }
+  return ` "${clean.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 }
 
-function renderImageToken(ref: ImageRef, url: string): string {
+// 外链可能带空格、括号或尖括号：用 Markdown 的尖括号目标形式，
+// 否则 `)` 会提前结束图片语法，`<`/`>` 也会被当成 HTML 边界。
+function formatImageUrl(url: string): string {
+  if (!/[\s()<>]/.test(url)) return url
+  return `<${url.replace(/[<>\r\n]/g, (ch) => encodeURIComponent(ch))}>`
+}
+
+function renderImageToken(ref: Pick<ImageRef, 'alt' | 'title'>, url: string): string {
   const alt = ref.alt
     .replace(/[\r\n]+/g, ' ')
     .replace(/]/g, '\\]')
     .trim()
-  return `![${alt}](${url}${formatTitle(ref.title)})`
+  return `![${alt}](${formatImageUrl(url)}${formatTitle(ref.title)})`
+}
+
+// 外链 HTML <img> 转标准 Markdown：只处理 http(s) 和协议相对 //；
+// data:image / javascript: / file: 等保持原样（渲染侧已关 HTML，会按文本显示）。
+// 站内相对路径不在这里转：交给 extractLocalImageRefs + 上传替换流程。
+export function convertExternalHtmlImages(markdown: string): string {
+  const codeMask = buildCodeMask(markdown)
+  const replacements: Array<{ start: number; end: number; text: string }> = []
+  let match: RegExpExecArray | null
+
+  HTML_IMG_RE.lastIndex = 0
+  while ((match = HTML_IMG_RE.exec(markdown)) !== null) {
+    const full = match[0] ?? ''
+    const start = match.index ?? 0
+    if (codeMask[start]) continue
+
+    const src = readHtmlAttr(full, 'src')
+    if (!/^(?:https?:\/\/|\/\/)/i.test(src)) continue
+
+    replacements.push({
+      start,
+      end: start + full.length,
+      text: renderImageToken(
+        { alt: readHtmlAttr(full, 'alt'), title: readHtmlAttr(full, 'title') },
+        src
+      )
+    })
+  }
+
+  let result = markdown
+  // 从后往前替换，避免前面的改动让后面的位置失效
+  for (const item of replacements.sort((a, b) => b.start - a.start)) {
+    result = result.slice(0, item.start) + item.text + result.slice(item.end)
+  }
+  return result
 }
 
 export function buildMarkdownWithImageUrls(

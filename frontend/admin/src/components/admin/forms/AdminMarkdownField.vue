@@ -15,6 +15,8 @@
 
 <script setup>
 import { computed } from 'vue'
+// 必须先于 MdEditor 实例化：全局关闭原始 HTML 与 mermaid 渲染（见 utils/mdEditorSetup.ts）
+import '@/utils/mdEditorSetup'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import { useMessageBox } from '@/composables/useMessageBox'
@@ -45,7 +47,6 @@ const { toast } = useMessageBox()
 
 const toolbars = [
   'bold',
-  'underline',
   'italic',
   '-',
   'title',
@@ -60,7 +61,6 @@ const toolbars = [
   'link',
   'image',
   'table',
-  'mermaid',
   'katex',
   '-',
   'revoke',

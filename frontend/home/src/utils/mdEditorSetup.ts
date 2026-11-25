@@ -18,6 +18,12 @@ config({
       },
     },
   },
+  // 安全不变量：文章正文是管理员可写的 Markdown，原始 HTML 一律不解析。
+  // html:false 只影响正文里的原始 HTML；代码块、任务列表、Markdown 图片、
+  // 表格由插件/渲染器生成，不受影响。不要删除这行。
+  markdownItConfig: (md) => {
+    md.set({ html: false })
+  },
 })
 
 // md-editor 自带的 highlight 样式注入/切换在「显式传了 instance」时会被整体跳过
