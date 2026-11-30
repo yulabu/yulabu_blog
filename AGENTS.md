@@ -160,7 +160,7 @@ certbot renew --dry-run
 
 ### 8. 验证方式
 - 后端 DTO 可直接：node -e "require('module-alias/register'); require('dotenv').config(); const {...}=require('@dto/...')" 验证
-- 后端三条常驻护栏（零依赖、不连库、不占端口）：`node scripts/check-errors.js`（错误翻译表 25 条断言：原 23 条 + 2026-10 新增「回环免限流 / 访客按 XFF 命中 429 并记 warn」2 条）、`node scripts/check-layers.js`（12 类：env 唯一出口 + 依赖只能向下 + @config/env 白名单 + utils 纯度 + 时间口径白名单 + 日志经 utils/log + 上传前缀 + controller 入参经 DTO + 口令哈希 + dto/vo 依赖白名单 + 别名表一致 + controller 不自己开事务）、`node scripts/check-refs.js`（引用图四向一致：账本 ↔ 模型关联 ↔ FK_TARGETS，有意分歧须登记在 EXCEPTIONS）；动了错误层/依赖边/配置读法/任务分层/限流桶挂载/持图业务就该跑
+- 后端四条常驻护栏（零依赖、不连库、不占端口）：`node scripts/check-errors.js`（错误翻译表 25 条断言：原 23 条 + 2026-10 新增「回环免限流 / 访客按 XFF 命中 429 并记 warn」2 条）、`node scripts/check-layers.js`（12 类：env 唯一出口 + 依赖只能向下 + @config/env 白名单 + utils 纯度 + 时间口径白名单 + 日志经 utils/log + 上传前缀 + controller 入参经 DTO + 口令哈希 + dto/vo 依赖白名单 + 别名表一致 + controller 不自己开事务）、`node scripts/check-refs.js`（引用图四向一致：账本 ↔ 模型关联 ↔ FK_TARGETS，有意分歧须登记在 EXCEPTIONS）、`node scripts/check-ssrf.js`（抓图出站 SSRF 27 条断言：地址段判定 + 连接器 lookup 钉 IP 且保留 Host、不得再解析 DNS + 抓图模块不得再出现裸 fetch）；动了错误层/依赖边/配置读法/任务分层/限流桶挂载/持图业务/出站抓取或地址段就该跑
 - home 以 npm run build 通过 + npm run check（astro check）0 error + `npm run check:layers`（8 条分层断言，零依赖）通过为门槛；admin 仍以 npm run build（含 vue-tsc）为门槛
 - SSR 链路验证：本地起 server（npm run dev）后 `curl -s localhost:4321/post/<id> | grep -E 'og:title|og:image'`
 - 业务改动建议生产实跑：curl -I https://blog.yulabu.cn/og-image.jpg、pm2 logs --err
@@ -317,3 +317,17 @@ certbot renew --dry-run
 - **歌词（2026-11）**：`GET /api/music/tracks/:id/lyric`（与直链共用 `assertTrackInScope` 白名单，24h 内存缓存，返回原始 LRC；上游失败 503）。歌词是公开元数据，**匿名可读，不需要 cookie / X-Real-IP**；纯音乐通常只返回「作词 / 作曲」等元数据行，前端 `utils/lyric.ts` 过滤后按「暂无歌词」处理。前端 `composables/useLyrics.ts` 监听当前曲目 / 当前台 / 队列态，挂载后才请求，token 丢弃过期响应，五态（idle/loading/ready/empty/error）；`RadioLyrics.vue` 在 ≥1360 是右侧 220–260px 透明歌词列（与卡片同高 380，上下渐隐，不套第二张卡），<1360 收到卡片下方 128px 三条区，**这一档隐藏桌面大波形**（否则歌词被推到折叠线以下），手机短波形保留；**手机 ≤768 不再保留内联条**（实测 390×844 下它在舞台可视区下方、dock 后完全看不到），改为点播放器封面（右下「词」角标）进全屏歌词层：`RadioPlayerCard` 的封面是 `<button aria-label="查看歌词">`，`RadioView` 管 `lyricsOpen`，`RadioLyrics` 的 `expanded` 用 Teleport 到 body 渲染「模糊当前曲目封面 + 暗色遮罩 + 当前行居中放大」的全屏层，右上 chevron / ESC / 顶部栏下滑关闭；内联与全屏共用 `LyricsViewport.vue` 和同一个 `useLyrics`，只取一次歌词。当前行按 `currentTime` 二分定位：首次进入 / 换歌 / 首个有效行瞬间居中，后续行平滑，`prefers-reduced-motion` 关平滑。歌词只是装饰，取不到不影响播放。验证 `curl -s https://blog.yulabu.cn/api/music/tracks/<曲目id>/lyric`
 - **曲目分享（2026-11）**：电台卡右上「分享这首歌」→ 5:6 曲目海报（`useSharePoster` 的 `layout:'album'`：上半模糊专辑底 + 真白边方形封面，白色内页从照片下沿叠上来（顶边圆角，接缝被盖住），内页放状态词/时长、歌名、艺人、声波、电台名 + 圆点二维码；封面按 600px 请求，时长由电台调用方按 `mm:ss` 传入；顶部台标/状态词/底部标签同样由调用方传入，`useSharePoster` 不硬编码品牌文案。**模糊底图下沿必须停在遮罩底边**：改前多画 48px 而遮罩只到 `COVER_H`，会留一条没压暗的亮带）→ 二维码与复制链接统一指向 `https://blog.yulabu.cn/radio?station=<台 id>&track=<网易云曲目 id>`。链接 build/parse 的唯一出处是 `utils/shareLink.ts` 的 `buildTrackShareUrl` / `parseTrackShareParams`（卡片拼、页面解，别各写一份）。**不要用歌单名 + 偏移**：排序/插歌/删歌会让链接静默播错歌；曲目 id 才是稳定身份，偏移在打开后 `findIndex(remoteId)` 现算。深链由 `RadioView` 挂载时读 query、调 `openSharedTrack`：按台 id 取队列后定位曲目；台不在了退回默认台，曲目不在队列则从第一首开始并 toast。`sharedLoadActive` 是必要闸门：刊头/浮窗播放器岛也会在同一时刻调 `loadPlaylists`，没有它默认队列会把深链曲目盖回第一首（实测）。浏览器拦截自动播放走 `LoadResult='blocked'`，停在目标曲目并提示再点播放，不当作播放失败。**电台封面跟当前曲目走**：`RadioPlayerCard` 正图与 `RadioView` 背景都取 `currentTrack.cover`（队列未就绪时才用台封面占位）；背景统一升到 500px（曲目 VO 默认 300px）。v1 只改前端：无新接口、无 DB、无新依赖；`SharePanel` 文章/曲目共用但域无关（`poster` + `shareUrl`），文章路径行为不变
 - **部署**：`.env` 加 `NETEASE_PLAYLIST_IDS` 即可，无 DB 变更（不需要 sync-schema）；默认台由它决定（当前 `14359915127` = \里里/）；**服务器 `.env` 不在仓库里，改默认台要在服务器手动改这一行并 `pm2 restart blog-server`**；`NETEASE_USER_ID` 可选（不填自动推导）。验证 `curl -s https://blog.yulabu.cn/api/music/playlists`、`curl -s https://blog.yulabu.cn/api/music/catalog`、`curl -s https://blog.yulabu.cn/api/music/playlists/<id>`；服务器上 `node scripts/music.js --ip=<大陆IP>`（会先打印电台目录）
+
+## Agent skills
+
+### Issue tracker
+
+Issue 和 spec 以本地 markdown 存放在 `.scratch/` 下。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+默认五个角色：needs-triage / needs-info / ready-for-agent / ready-for-human / wontfix。见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+Single-context：根目录 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。

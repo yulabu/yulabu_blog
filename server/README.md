@@ -379,13 +379,14 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 ## 脚本与护栏
 
-零依赖、不连库、不占端口，随时可跑（动了错误层 / 依赖边 / 配置读法 / 任务分层 / 持图业务就顺手跑一遍）：
+零依赖、不连库、不占端口，随时可跑（动了错误层 / 依赖边 / 配置读法 / 任务分层 / 持图业务 / 出站抓取或地址段就顺手跑一遍）：
 
 | 命令 | 作用 |
 |---|---|
 | `node scripts/check-errors.js` | 错误层回归 25 条断言：翻译表与「5xx 必记日志」+ 限流/回环放行（SSR 回源免限流、访客按 XFF 命中 429 并记 warn）；**升级 body-parser / sequelize / multer 后必须重跑**（翻译表依赖它们内部的常量与错误类） |
 | `node scripts/check-layers.js` | 分层护栏 12 类断言：① `process.env` 只出现在 `config/env.js` ② 依赖只能向下 ③ `@config/env` 只有 config 内部与 app.js / seed.js 能引用 ④ `utils/` 必须是纯函数 ⑤ 时间口径白名单（取日期部件 / 本地格式化只允许出现在登记的例外文件） ⑥ 运行期日志必须经 `utils/log.js`（不许直接 `console` 写字符串） ⑦ `/uploads/` 前缀只允许在 `utils/uploadUrl.js` ⑧ controller 的入参一律经 DTO（不许 `req.body.X` / `req.query.X`） ⑨ 口令哈希只允许在 `services/auth/password.js` ⑩ dto/vo 的 `@` 依赖只允许共享内核（`@errors` / `@utils` / `@config`） ⑪ `package.json` 的 `_moduleAliases` 与 `jsconfig.json` 的 `paths` 别名表一致 ⑫ `controllers/` 不许自己开事务（多步写 / 无 DB 兜底的 check-then-act 一律下沉 services） |
 | `node scripts/check-refs.js` | 引用图四向一致：`REFERENCE_SOURCES`（账本，引用语义权威）↔ `models/index.js` 的关联（只服务查询）↔ `reconcile-schema.js` 的 `FK_TARGETS`（老库外键基准）两两对齐；有意分歧必须登记进该脚本的 `EXCEPTIONS` 并写明理由。**新增/改动持图业务后跑一次**——只改账本会漏掉另两份，这个脚本就是拦这种静默漂移的 |
+| `node scripts/check-ssrf.js` | 抓图出站 SSRF 27 条断言：地址段（回环 / 私网 / 链路本地 / CGNAT / IPv4 映射 / NAT64 / 6to4 / Teredo / IPv4 兼容 / 废弃 site-local）判定、连接器用 `lookup` 钉 IP 且保留 Host、抓图模块不得再出现裸 `fetch`。**改出站抓取或地址段后跑一次** |
 
 需要连库 / 改数据的脚本（幂等，可重复执行）：
 
