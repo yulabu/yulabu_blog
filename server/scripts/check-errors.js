@@ -109,7 +109,7 @@ function main() {
     ['AppError 400 不记日志（负向）', () => post('/throw', { kind: 'apperror-400' }), 400, '业务拒绝', false],
     ['AppError 500 原样 + 必记日志', () => post('/throw', { kind: 'apperror-500' }), 500, '备份失败：stderr 摘要', true],
     ['AppError 507 原样 + 必记日志', () => post('/throw', { kind: 'apperror-507' }), 507, '磁盘空间不足，导出已取消', true],
-    ['multer 单张超限', () => post('/throw', { kind: 'multer-file-size' }), 413, '单张图片不能超过 5MB', false],
+    ['multer 单张超限', () => post('/throw', { kind: 'multer-file-size' }), 413, '单张图片不能超过 25MB', false],
     ['multer 张数超限', () => post('/throw', { kind: 'multer-file-count' }), 413, '单次最多上传 50 张图片', false],
     ['multer 字段名不对', () => post('/throw', { kind: 'multer-unexpected' }), 400, '上传字段名不正确，请从页面上传入口重新上传', false],
     ['multer 未映射码 → 中文通用', () => post('/throw', { kind: 'multer-field-value' }), 400, '上传数据不符合要求，请重新上传', false],

@@ -13,7 +13,7 @@ const THUMB_WIDTH = env.image.thumbWidth
 // webp 压缩质量
 const IMAGE_QUALITY = env.image.quality
 
-// 上传限额：单张 / 单次请求总量 / 单次文件数（env 名沿用历史值，默认值不动）。
+// 上传限额：单张 / 单次请求总量 / 单次文件数（env 名沿用历史值；默认值在 config/env.js）。
 // 放 config 是唯一出处——三个消费者都从这里取：中间件的 multer limits、
 // 错误文案（errors/translate/multer.js）、控制器上传后的总量校验（imageController）。
 // 单次请求张数只是护栏：前端 uploadImages 会自己分片（见 admin 的 src/api/image.ts），

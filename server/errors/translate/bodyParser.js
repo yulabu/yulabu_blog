@@ -3,8 +3,8 @@
 // 升级依赖时若这些字符串改名，错误会静默退化成通用 4xx「请求无效」——
 // scripts/check-errors.js 对这些 type 有断言，是唯一的护栏。
 //
-// 顺带记录额度关系：express.json 限 2mb、nginx client_max_body_size 是 10m（见 deploy/astro.md），
-// 所以 2mb~10m 之间的请求会原样打到 Express 并由这里接住。
+// 顺带记录额度关系：express.json 限 2mb、nginx client_max_body_size 是 30m（见 deploy/astro.md），
+// 所以 2mb~30m 之间的请求会原样打到 Express 并由这里接住。
 const TYPES = {
   'entity.parse.failed': { status: 400, message: '请求格式错误' },
   'entity.too.large': { status: 413, message: '请求体过大（正文过长或单次提交数据过多）' },

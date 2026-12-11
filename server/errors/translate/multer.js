@@ -7,7 +7,7 @@
 const { MulterError } = require('multer');
 const { UPLOAD_MAX_FILE_SIZE, UPLOAD_MAX_FILES } = require('@config/image');
 
-// 把字节上限写成「5MB」这类文案，避免提示里只有一句「超过限制」让人不知道上限是多少
+// 把字节上限写成「25MB」这类带单位的文案，避免提示里只有一句「超过限制」让人不知道上限是多少
 function mbText(bytes) {
   return `${Math.round((bytes / (1024 * 1024)) * 100) / 100}MB`;
 }

@@ -52,8 +52,8 @@ cp .env_example .env
 | `JWT_EXPIRES_IN` | `7d` | 签发与验签共用 `config/auth.js` |
 | `PORT` | `3000` | |
 | `UPLOAD_DIR` | 仓库根 `uploads/` | 生产为 `/var/www/yulabu_blog/uploads` |
-| `UPLOAD_MAX_SIZE` | 5 MB | 单张图片上限 |
-| `UPLOAD_MAX_TOTAL_SIZE` | 20 MB | 单次请求总量；生产被 nginx 的 10m 先拦 |
+| `UPLOAD_MAX_SIZE` | 25 MB | 单张图片上限 |
+| `UPLOAD_MAX_TOTAL_SIZE` | 100 MB | 单次请求总量；经 nginx 的请求先受 `client_max_body_size 30m` 限制 |
 | `UPLOAD_MAX_FILES` | 50 | 单次张数护栏（前端已分片上传） |
 | `THUMB_WIDTH` / `IMAGE_QUALITY` | `400` / `85` | 缩略图宽（高按比例）、webp 质量 |
 | `BACKUP_DIR` / `BACKUP_KEEP` | 仓库根 `backups/` / `30` | 备份目录与 dump 保留份数 |

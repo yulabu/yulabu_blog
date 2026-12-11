@@ -1,11 +1,12 @@
 import http from '@/utils/http'
 import type { UploadResult } from '@/types/api'
 
-// 单张图片大小上限，与后端 server/middleware/imageUpload.js 的 UPLOAD_MAX_SIZE（默认 5MB）保持一致
-export const MAX_IMAGE_SIZE = 5 * 1024 * 1024
+// 单张图片大小上限，与后端 server/config/env.js 的 UPLOAD_MAX_SIZE（默认 25MB）保持一致
+export const MAX_IMAGE_SIZE = 25 * 1024 * 1024
 
-// 单次请求的张数与字节上限：刻意远小于后端（50 张 / 20MB）与 nginx（client_max_body_size 10m），
-// 这样"一次粘贴很多张 / 导入 Markdown 附图片"也能传完——批次越大越容易撞 nginx 的请求体上限和请求超时
+// 单次请求的张数与字节上限：刻意远小于后端（50 张 / 100MB）与 nginx（client_max_body_size 30m），
+// 这样"一次粘贴很多张 / 导入 Markdown 附图片"也能传完——批次越大越容易撞 nginx 的请求体上限和请求超时。
+// 单个超大文件独占一片（不切分），所以单片请求体最大就是单张上限 25MB
 const CHUNK_MAX_FILES = 10
 const CHUNK_MAX_BYTES = 8 * 1024 * 1024
 // 上传是大文件长请求，http.ts 默认 15s 会掐断批量上传（同 api/backup.ts 的处理）

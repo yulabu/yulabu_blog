@@ -51,8 +51,8 @@ module.exports = {
   image: {
     thumbWidth: num('THUMB_WIDTH', 400),
     quality: num('IMAGE_QUALITY', 85),
-    maxFileSize: num('UPLOAD_MAX_SIZE', 5 * 1024 * 1024),
-    maxTotalSize: num('UPLOAD_MAX_TOTAL_SIZE', 20 * 1024 * 1024),
+    maxFileSize: num('UPLOAD_MAX_SIZE', 25 * 1024 * 1024),
+    maxTotalSize: num('UPLOAD_MAX_TOTAL_SIZE', 100 * 1024 * 1024),
     maxFiles: num('UPLOAD_MAX_FILES', 50)
   },
 

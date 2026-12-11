@@ -7,6 +7,10 @@ const { errTagLine } = require('@utils/log')
 
 const ALLOWED_FORMATS = ['jpeg', 'jpg', 'png', 'webp']
 
+// 单张输入像素上限（8000 万）：文件字节上限管不住高压缩大图，1G 内存的机器解码超大图容易被打挂
+const MAX_INPUT_PIXELS = 80_000_000
+const PIXEL_LIMIT_TEXT = '图片像素过大（超过 8000 万像素）'
+
 // 当前日期分片相对路径：YYYY/MM
 function dateShardPath(date = new Date()) {
   const y = date.getFullYear()
@@ -28,9 +32,16 @@ async function saveImageFile(sourcePath) {
 
   let metadata
   try {
-    metadata = await sharp(buffer).metadata()
+    metadata = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()
   } catch (err) {
+    if (/pixel limit/i.test(err.message)) {
+      throw new AppError(400, PIXEL_LIMIT_TEXT)
+    }
     throw new AppError(400, '无效的图片文件')
+  }
+
+  if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
+    throw new AppError(400, PIXEL_LIMIT_TEXT)
   }
 
   if (!ALLOWED_FORMATS.includes(metadata.format)) {
@@ -47,7 +58,7 @@ async function saveImageFile(sourcePath) {
 
   // 注意：sharp 0.35 默认（不调用 withMetadata/keepExif）即剥离全部元数据（EXIF/ICC）。
   // 实测 withMetadata(false) 反而会保留元数据并注入 sRGB ICC（行为与文档相反），切勿添加。
-  const saved = await sharp(buffer)
+  const saved = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .webp({ quality: IMAGE_QUALITY })
     .toFile(path.join(targetDir, `${baseName}.webp`))
@@ -56,7 +67,7 @@ async function saveImageFile(sourcePath) {
   // 缩略图阈值与前端画廊的真实比例都以它为准
   const { width, height } = saved
   if (width > THUMB_WIDTH) {
-    await sharp(buffer)
+    await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate()
       .resize({ width: THUMB_WIDTH })
       .webp({ quality: IMAGE_QUALITY })

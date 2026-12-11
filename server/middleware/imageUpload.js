@@ -27,7 +27,9 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage,
   limits: {
-    fileSize: UPLOAD_MAX_FILE_SIZE,
+    // 底层 busboy 在文件字节数「等于」上限时就判超限，+1 才能让恰好 25MB 的文件通过
+    // （前端预检是 file.size > 25MB 才拦，两边语义对齐为「不超过 25MB」）
+    fileSize: UPLOAD_MAX_FILE_SIZE + 1,
     files: UPLOAD_MAX_FILES
   }
 })
