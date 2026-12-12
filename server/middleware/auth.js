@@ -1,23 +1,42 @@
+// 后台请求认证：验签后按 admin_id 查一次库，确认账号仍存在且令牌版本号一致。
+// 删号（查不到行）与改密（版本号 +1）因此都能立即让旧令牌失效。
 const jwt = require('jsonwebtoken');
 const AppError = require('@errors/AppError');
-const { secret: jwtSecret } = require('@config/auth');
+const { secret: jwtSecret, algorithm: jwtAlgorithm } = require('@config/auth');
+const { loadSessionAdmin } = require('@services/auth/session');
 
-// 只验签，不查库：token 载荷直接给下游用（adminAccountController 靠 admin_id 判「只能改自己密码」）。
-// 取舍：删掉管理员后旧 token 仍有效到过期——有效期与密钥的唯一出处是 config/auth.js（默认 7d），
-// 本项目不做实时吊销，规模上不值得为此查库。
-// 401 一律 throw（由 errorHandler 统一出响应）：错误出口只有一处，别在这里自己写 JSON
-module.exports = (req, res, next) => {
+async function requireAuth(req, res, next) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     throw new AppError(401, '未登录，请先登录');
   }
 
-  const token = header.split(' ')[1];
+  let payload;
   try {
-    req.admin = jwt.verify(token, jwtSecret);
+    payload = jwt.verify(header.slice(7), jwtSecret, { algorithms: [jwtAlgorithm] });
   } catch (error) {
     throw new AppError(401, 'token 无效或已过期');
   }
 
+  const admin = await loadSessionAdmin(payload.admin_id, payload.token_version);
+
+  // 用户名与角色取库里的最新值，不信任令牌里的快照
+  req.admin = {
+    admin_id: admin.admin_id,
+    admin_name: admin.admin_name,
+    admin_role: admin.admin_role
+  };
+
   next();
-};
+}
+
+// 高敏操作守卫：必须在 requireAuth 之后挂载
+function requireSuper(req, res, next) {
+  if (req.admin?.admin_role !== 'super') {
+    throw new AppError(403, '需要超级管理员权限');
+  }
+  next();
+}
+
+module.exports = requireAuth;
+module.exports.requireSuper = requireSuper;

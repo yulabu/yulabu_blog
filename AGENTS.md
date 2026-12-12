@@ -129,7 +129,7 @@ certbot renew --dry-run
 - **口令哈希的唯一出口是 `services/auth/password.js`**（`hash` / `verify` + 轮数常量；护栏断言⑨）——bcrypt 不许在别处 import，DTO 只管密码格式（≥8 位）不管哈希
 - **错误出口唯一**：一律 `throw`（含 auth 中间件的 401），由 `middleware/errorHandler.js` 统一出响应，别在中间件/控制器里自己 `res.status(4xx).json()`；错误响应形状只在 `errors/contract.js`、日志行格式只在 `utils/log.js`（**运行期代码不许直接 console 写字符串，护栏断言⑥ 把守**；scripts/ 的 CLI 输出豁免）；哪些错误记日志、记到哪，见 server/README.md「错误处理与日志」（铁律：5xx 必记 stderr、4xx 不记、绝不记请求体与 Authorization）
 - 响应统一经 server/vo/*.vo.js 组装；**/uploads/ 前缀的唯一出处是 utils/uploadUrl.js**（toUploadUrl 拼、storagePathFromPathname 剥），别在控制器里手拼 URL（改前散在 vo + 两个控制器）
-- /api/admin/* 受 auth 中间件保护
+- `/api/admin/*` 受 auth 中间件保护：**每个请求验签后按 `admin_id` 查一次库比对 `token_version`**（行不存在或版本不符 → 401，删号 / 改密立即生效；令牌有效期仍 7d）。角色 `admin_role` 分 `super` / `admin`；**账号管理（列表 / 建 / 删）、备份全部接口、`PUT /settings`、`DELETE /visits` 只给 super**，用 `middleware/auth.js` 的 `requireSuper` 挂载，新增高敏路由必须照此办理（`GET /admins/me` 与本人资料编辑不限）；改密时 `token_version` +1。中间件依赖 `@services/auth/session` 是 check-layers 断言②的唯一登记例外，别再加第二个
 - app.js 已设 trust proxy 'loopback'（express-rate-limit 8.x 必需，否则报 ERR_ERL_UNEXPECTED_X_FORWARDED_FOR）
 - 分层：routes/*Routes.js → controllers/*Controller.js → services/*（领域能力，碰 I/O/DB）→ models/*；dto/* 校验入参、vo/* 组装出参、jobs/* 由调度器驱动（见第 13 节的三分判据）
 - **controller 的职责边界（2026-10-01 收口）**：controller 只做「取参（DTO）→ 调 service / model → 组装（VO）→ 响应」。命中任一条**必须**进 services：① 聚合 / 分组 SQL（fn / col / group / raw）② 一次请求写多张表（必须带事务）③ 被 ≥2 个调用方复用 ④ 领域派生逻辑。单模型单条查询 / 写入可以留在 controller（多数 CRUD 属此）。**controller 里现在 0 事务、0 聚合**（0 事务由护栏断言⑫ 机械把守：controllers/ 出现 `sequelize.transaction` 即违规）——新增接口时按这条判据放代码

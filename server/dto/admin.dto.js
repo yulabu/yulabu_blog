@@ -15,12 +15,23 @@ function validatePassword(admin_password, required = true) {
   return password;
 }
 
+const ADMIN_ROLES = ['admin', 'super'];
+
+function validateAdminRole(admin_role) {
+  if (admin_role === undefined) return 'admin';
+  if (!ADMIN_ROLES.includes(admin_role)) {
+    throw new AppError(400, '角色只能是 admin 或 super');
+  }
+  return admin_role;
+}
+
 function createAdminDTO(body) {
   const admin_name = validateAdminName(body.admin_name);
   const admin_password = validatePassword(body.admin_password, true);
   const admin_avatar = (body.admin_avatar || '').trim() || null;
+  const admin_role = validateAdminRole(body.admin_role);
 
-  return { admin_name, admin_password, admin_avatar };
+  return { admin_name, admin_password, admin_avatar, admin_role };
 }
 
 // 更新管理员资料：返回值把「资料字段」与「改密」分开。

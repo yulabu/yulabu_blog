@@ -13,7 +13,7 @@ exports.getAdminList = async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
 
   const { rows: admins, count: total } = await Admin.findAndCountAll({
-    attributes: { exclude: ['admin_password'] },
+    attributes: { exclude: ['admin_password', 'token_version'] },
     order: [['created_at', 'DESC']],
     limit,
     offset
@@ -30,7 +30,7 @@ exports.getAdminList = async (req, res) => {
 // GET /api/admin/admins/me
 exports.getCurrentAdmin = async (req, res) => {
   const admin = await Admin.findByPk(req.admin.admin_id, {
-    attributes: { exclude: ['admin_password'] }
+    attributes: { exclude: ['admin_password', 'token_version'] }
   });
 
   if (!admin) throw new AppError(404, '管理员不存在');
@@ -40,7 +40,7 @@ exports.getCurrentAdmin = async (req, res) => {
 
 // POST /api/admin/admins
 exports.createAdmin = async (req, res) => {
-  const { admin_name, admin_password, admin_avatar } = createAdminDTO(req.body);
+  const { admin_name, admin_password, admin_avatar, admin_role } = createAdminDTO(req.body);
 
   const exists = await Admin.findOne({ where: { admin_name } });
   if (exists) throw new AppError(409, '用户名已存在');
@@ -48,7 +48,8 @@ exports.createAdmin = async (req, res) => {
   const admin = await Admin.create({
     admin_name,
     admin_password: await password.hash(admin_password),
-    admin_avatar
+    admin_avatar,
+    admin_role
   });
 
   res.status(201).json({ id: admin.admin_id, message: '创建成功' });
@@ -60,6 +61,11 @@ exports.updateAdmin = async (req, res) => {
 
   const admin = await Admin.findByPk(adminId);
   if (!admin) throw new AppError(404, '管理员不存在');
+
+  // 资料编辑：本人或超级管理员
+  if (adminId !== req.admin.admin_id && req.admin.admin_role !== 'super') {
+    throw new AppError(403, '只能修改自己的资料');
+  }
 
   // 资料字段与改密都来自 DTO（控制器不直读 req.body；改密校验在 changePasswordDTO 里）
   const { fields, passwordChange } = updateAdminDTO(req.body);
@@ -86,6 +92,8 @@ exports.updateAdmin = async (req, res) => {
     if (!valid) throw new AppError(400, '旧密码错误');
 
     changedFields.admin_password = await password.hash(passwordChange.new_password);
+    // 版本号 +1：所有旧令牌立即失效，改密后需要重新登录
+    changedFields.token_version = admin.token_version + 1;
   }
 
   if (Object.keys(changedFields).length > 0) {

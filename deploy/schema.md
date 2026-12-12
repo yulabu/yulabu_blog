@@ -16,6 +16,27 @@
 推论（选择结构方案时的默认取向）：**以「模型在当前代码下建表会建成什么样」为唯一基准**，
 老库按它对齐，而不是反过来让模型迁就库里的历史形态。
 
+## 2026-12 增量列：admin.admin_role / admin.token_version
+
+| 列 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `admin.admin_role` | `ENUM('admin','super')` | 存量行补列时 `super`；模型新建 `admin` | 高敏操作只给 super |
+| `admin.token_version` | `INT UNSIGNED` | `0` | 改密时 +1，旧令牌立即失效 |
+
+由 `sync-schema.js` 幂等补列（启动顺序：sync → sync-schema → 监听端口），无数据迁移。老库补 `admin_role` 时先以 `DEFAULT 'super'` 回填存量行，随后立即把列默认值改回 `admin`——存量管理员保住 super，此后新行一律最小权限；新库由 `sync()` 按模型建表（默认 `admin`），`seed.js` 创建的初始管理员显式 `super`。两条路径的最终结构一致。
+
+手工等价 SQL：
+
+```sql
+ALTER TABLE `admin`
+  ADD COLUMN `admin_role` ENUM('admin','super') NOT NULL DEFAULT 'super' COMMENT '角色：super 可执行高敏操作' AFTER `admin_avatar`,
+  ADD COLUMN `token_version` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '令牌版本号，改密时 +1 使旧令牌失效' AFTER `admin_role`;
+ALTER TABLE `admin`
+  MODIFY COLUMN `admin_role` ENUM('admin','super') NOT NULL DEFAULT 'admin' COMMENT '角色：super 可执行高敏操作';
+```
+
+回滚需同时回退代码并 `DROP COLUMN token_version, DROP COLUMN admin_role`；只删列会让认证中间件查不到版本号，所有令牌失效。
+
 ## 2026-10-01 实测基线（只读 information_schema）
 
 「全新库」= 空库上跑 `sequelize.sync()` 建出的结构，即**代码当前声明的基准**；

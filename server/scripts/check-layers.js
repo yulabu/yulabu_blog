@@ -65,6 +65,10 @@ const LAYER_RULES = {
   middleware: ['@models', '@dto', '@vo', '@controllers', '@routes', '@services', '@jobs']
 };
 
+// 断言②唯一例外：认证中间件必须按 token 里的 admin_id 查一次库，才能让删号 / 改密立即生效。
+// 查库逻辑收在 services/auth/session.js，中间件只做验签与管道编排；新增中间件不得照此开口
+const MIDDLEWARE_SERVICE_ALLOWLIST = new Set(['middleware/auth.js']);
+
 // 断言③：@config/env 的合法引用方（其余文件一律走 @config/<domain>）
 const ENV_MODULE_ALLOWLIST = new Set(['config/database.js', 'config/image.js', 'config/backup.js', 'config/auth.js', 'config/music.js', 'app.js', 'seed.js']);
 
@@ -258,6 +262,7 @@ function main() {
       if (!forbidden) continue;
       const alias = target.split('/')[0];
       if (forbidden.includes(alias)) {
+        if (MIDDLEWARE_SERVICE_ALLOWLIST.has(rel) && alias === '@services') continue;
         violations.push(`② ${rel} 依赖 ${target} —— ${layer}/ 不允许依赖上层 ${alias}/`);
       }
     }

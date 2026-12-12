@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const auth = require('@middleware/auth');
+const { requireSuper } = require('@middleware/auth');
 const upload = require('@middleware/imageUpload');
 const adminController = require('@controllers/adminController');
 const adminAccountController = require('@controllers/adminAccountController');
@@ -16,12 +17,12 @@ const settingController = require('@controllers/settingController');
 // 所有 /api/admin/* 接口都需要登录
 router.use(auth);
 
-// 管理员账号管理
-router.get('/admins', adminAccountController.getAdminList);
+// 管理员账号管理（列表 / 创建 / 删除限超级管理员；/me 与本人资料编辑不受限）
+router.get('/admins', requireSuper, adminAccountController.getAdminList);
 router.get('/admins/me', adminAccountController.getCurrentAdmin);
-router.post('/admins', adminAccountController.createAdmin);
+router.post('/admins', requireSuper, adminAccountController.createAdmin);
 router.put('/admins/:id', adminAccountController.updateAdmin);
-router.delete('/admins/:id', adminAccountController.deleteAdmin);
+router.delete('/admins/:id', requireSuper, adminAccountController.deleteAdmin);
 
 // 工作台
 router.get('/dashboard', adminController.getDashboard);
@@ -61,7 +62,7 @@ router.delete('/images/:id', imageController.deleteImage);
 // 访问日志管理
 router.get('/visits', visitController.getVisits);
 router.get('/visits/stats', visitController.getVisitStats);
-router.delete('/visits', visitController.clearAllVisits);
+router.delete('/visits', requireSuper, visitController.clearAllVisits);
 
 // 日记管理
 router.get('/diaries', diaryController.getAdminDiaries);
@@ -72,12 +73,12 @@ router.delete('/diaries/:id', diaryController.deleteDiary);
 
 // 系统设置（读 + 写；公开读另有 /api/settings）
 router.get('/settings', settingController.getSettings);
-router.put('/settings', settingController.updateSettings);
+router.put('/settings', requireSuper, settingController.updateSettings);
 
-// 备份管理（列表 / 立即备份 / 导出完整包 / 删除 dump）
-router.get('/backups', backupController.getBackups);
-router.post('/backups', backupController.createBackup);
-router.get('/backups/:filename/export', backupController.exportBackup);
-router.delete('/backups/:filename', backupController.deleteBackup);
+// 备份管理（列表 / 立即备份 / 导出完整包 / 删除 dump）：全部限超级管理员
+router.get('/backups', requireSuper, backupController.getBackups);
+router.post('/backups', requireSuper, backupController.createBackup);
+router.get('/backups/:filename/export', requireSuper, backupController.exportBackup);
+router.delete('/backups/:filename', requireSuper, backupController.deleteBackup);
 
 module.exports = router;

@@ -20,6 +20,18 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING(255),
       allowNull: true,
       comment: '头像URL'
+    },
+    admin_role: {
+      type: DataTypes.ENUM('admin', 'super'),
+      allowNull: false,
+      defaultValue: 'admin',
+      comment: '角色：super 可执行高敏操作'
+    },
+    token_version: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: false,
+      defaultValue: 0,
+      comment: '令牌版本号，改密时 +1 使旧令牌失效'
     }
   }, {
     tableName: 'admin',

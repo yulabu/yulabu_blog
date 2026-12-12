@@ -12,7 +12,8 @@ async function seed() {
   await Admin.create({
     admin_name: name,
     admin_password: await password.hash(seedPassword),
-    admin_avatar: null
+    admin_avatar: null,
+    admin_role: 'super'
   });
   console.log(infoLine('seed', `管理员创建成功: ${name}`));
   process.exit(0);

@@ -310,6 +310,8 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 认证约定：`/api/admin/*` 整个前缀受 auth 保护（`routes/adminRoutes.js` 里 `router.use(auth)`）；挂在公开路由下的写操作（文章、分类）单独挂 auth——历史路径如此，**不改 URL**（前台与后台是各自独立的构建产物，改路径要一起上线）。请求头 `Authorization: Bearer <token>`。
 
+令牌默认 7 天有效。每个请求验签后按 `admin_id` 查一次库：账号不存在、或库里的 `token_version` 与令牌里的不一致 → 401。因此**删号与改密立即生效**（改密把版本号 +1），不需要等令牌到期，也不需要额外的退出接口。后台分 `super` / `admin` 两种角色：建删管理员、备份全部接口、`PUT /settings`、`DELETE /visits` 仅 `super`，其余接口登录即可。
+
 ### 公开接口
 
 | 方法 | 路径 | 说明 |
@@ -335,7 +337,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 ```
 
 ```json
-{ "token": "eyJhbG...", "admin": { "id": 1, "name": "yulabu", "avatar": null } }
+{ "token": "eyJhbG...", "admin": { "id": 1, "name": "yulabu", "avatar": null, "role": "super" } }
 ```
 
 ### 内容写操作（需登录）
@@ -357,6 +359,8 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 ```
 
 ### 管理后台 `/api/admin/*`（全部需登录）
+
+高敏端点仅超级管理员（`admin_role = super`，其余角色 403）：账号管理（`GET /admins` 列表、`POST /admins` 创建、`DELETE /admins/:id` 删除）、备份全部四个端点、`PUT /settings`、`DELETE /visits`。`GET /admins/me` 与 `PUT /admins/:id`（本人资料 / 改密）不受角色限制；改密只能本人。
 
 | 分组 | 端点 |
 |---|---|

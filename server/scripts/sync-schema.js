@@ -223,6 +223,27 @@ async function syncSchema() {
     }
   }
 
+  // admin.admin_role / admin.token_version（角色 + 令牌版本号）
+  // 存量管理员补列时默认 super：上线后原账号仍能管理账号/备份/设置，不会被锁在门外；
+  // 新建管理员由模型默认值给 admin（最小权限）。
+  if (!(await hasColumn('admin', 'admin_role'))) {
+    await sequelize.query(
+      `ALTER TABLE \`admin\` ADD COLUMN \`admin_role\` ENUM('admin','super') NOT NULL DEFAULT 'super' COMMENT '角色：super 可执行高敏操作' AFTER \`admin_avatar\``
+    );
+    // 回填完立即把列默认值改回 admin：存量行保住 super，此后新行一律最小权限
+    await sequelize.query(
+      `ALTER TABLE \`admin\` MODIFY COLUMN \`admin_role\` ENUM('admin','super') NOT NULL DEFAULT 'admin' COMMENT '角色：super 可执行高敏操作'`
+    );
+    console.log(infoLine('sync-schema', 'admin.admin_role 已添加（存量账号默认 super，列默认值回落 admin）'));
+  }
+
+  if (!(await hasColumn('admin', 'token_version'))) {
+    await sequelize.query(
+      `ALTER TABLE \`admin\` ADD COLUMN \`token_version\` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '令牌版本号，改密时 +1 使旧令牌失效' AFTER \`admin_role\``
+    );
+    console.log(infoLine('sync-schema', 'admin.token_version 已添加'));
+  }
+
   console.log(infoLine('sync-schema', '结构同步完成'));
 }
 
