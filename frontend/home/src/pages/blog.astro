@@ -1,0 +1,43 @@
+---
+// 博客（原首页内容）：标签索引带 + 文章列表 + 右栏（近影 / 专栏）。
+// 顶部沿用内页 420px 刊头（PageFrame 默认 half，文案缺省落到 home 组）
+import Layout from '@/layouts/Layout.astro'
+import PageFrame from '@/components/astro/PageFrame.astro'
+import HomeView from '@/islands/HomeView.vue'
+import { getPosts, POSTS_PAGE_SIZE } from '@/api/post'
+import { getTags } from '@/api/tag'
+import { getPublicDiaries } from '@/api/diary'
+import { getColumns } from '@/api/column'
+import { apiSoft } from '@/api/client'
+
+// 构建期取数：预渲染产物 HTML 里直接带真实内容（取数失败时传空值，
+// 岛内会退化为客户端取数，不会白屏）。
+// limit 取自 api/post 的 POSTS_PAGE_SIZE —— 与 PostList 的对账切片同源。
+// 日记 3 条 / 专栏 = 右栏（近影 + 专栏），都是 apiSoft：任一失败只让对应模块缺席，
+// 不拦构建、不影响文章列表。
+const [posts, tags, diaries, columns] = await Promise.all([
+  apiSoft(getPosts(1, POSTS_PAGE_SIZE)),
+  apiSoft(getTags()),
+  apiSoft(getPublicDiaries(1, 3)),
+  apiSoft(getColumns())
+])
+---
+
+<Layout>
+  <!-- 刊头由 PageFrame 的 header 统一渲染；/blog 不是首页，默认落在 half（420px）状态、
+       文案用缺省的 home 组（欢迎来到鱼辣不的小窝）。
+
+       注意 slot 属性要挂在普通元素上，不能直接挂在 Vue 岛组件上：
+       Astro 传给框架组件的 slot 会作为 fallthrough 属性进入 Vue，而服务端渲染时
+       Astro 不输出该属性 → 水合属性不匹配告警（实测）。 -->
+  <PageFrame>
+    <!-- 标签筛选是 HomeView 内的索引带（TagIndex），横跨内容区顶部，与文章列表同属一个岛。 -->
+    <HomeView
+      client:load
+      initialPosts={posts ?? {}}
+      initialTags={tags ?? []}
+      initialDiaries={diaries?.diaries ?? []}
+      initialColumns={columns ?? []}
+    />
+  </PageFrame>
+</Layout>

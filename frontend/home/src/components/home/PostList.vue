@@ -159,7 +159,7 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  // 构建期烘焙的首屏数据（index.astro 注入），页面必定传入（取数失败传空对象）。
+  // 构建期烘焙的首屏数据（blog.astro 注入），页面必定传入（取数失败传空对象）。
   // 不写 default：Astro 对 JS SFC 的函数式 default 会破坏 .vue 的类型生成
   // （报 "has no default export"），故此处无 default 并在下方兜底
   initialData: {
@@ -176,11 +176,11 @@ const total = ref(baked.total ?? 0)
 const loading = ref(!posts.value.length)
 // 客户端取数失败：就地渲染失败态（可重试），不再只用一句 toast 打发
 const error = ref('')
-// 分页状态。初值全部取自烘焙数据（index.astro 注入的第 1 页），
+// 分页状态。初值全部取自烘焙数据（blog.astro 注入的第 1 页），
 // SSR 与客户端首帧一致 → 无水合差异，分页控件也能直接印进预渲染 HTML
 const page = ref(1)
 const totalPages = ref(baked.totalPages ?? 1)
-// 翻页后要把列表面板滚回视野（首页顶部是整屏 Hero，不能像日记页那样 scrollTo(0)）
+// 翻页后要把列表面板滚回视野（博客页顶部是刊头，不能像日记页那样 scrollTo(0)）
 const panelEl = ref(null)
 // 请求令牌：挂载首取（无筛选）、翻页、搜索词/分类变化的重取彼此存在竞态，
 // 只采纳最后一次请求的结果，防止过期响应覆盖过滤结果

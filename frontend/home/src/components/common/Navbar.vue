@@ -24,7 +24,8 @@
       @keydown="onNavKeydown"
     >
       <div class="nav-brand">
-        <a class="logo" href="/" aria-label="返回首页">Yulabu</a>
+        <!-- 首页 / 是独立封面（不挂 ClientRouter），强制整页跳转避免残留站内壳层 -->
+        <a class="logo" href="/" aria-label="返回首页" data-astro-reload>Yulabu</a>
       </div>
 
       <div ref="navLinksRef" class="nav-links">
@@ -246,7 +247,7 @@ function onGroupFocusOut(event) {
 
 /**
  * 分组 trigger 是 button，不是链接：点击只保证展开，不跳转。
- * 只有面板里的孩子 / 首页叶子是链接；展开项没有自己的落地页。
+ * 只有面板里的孩子 / 顶部博客叶子是链接；展开项没有自己的落地页。
  */
 function onGroupClick(group) {
   clearTimeout(groupTimer)
@@ -335,7 +336,7 @@ function updateIndicator() {
   // 分组 trigger 的 offsetParent 是 .nav-group，不能用 offsetLeft；统一走 rect
   const container = navLinksRef.value.getBoundingClientRect()
   const rect = active.getBoundingClientRect()
-  // 四项盒宽一致：叶子项右侧的隐形 chevron 占位让「首页」文本在整格内居中
+  // 四项盒宽一致：叶子项右侧的隐形 chevron 占位让「博客」文本在整格内居中
   indicatorRef.value.style.opacity = '1'
   indicatorRef.value.style.left = `${rect.left - container.left}px`
   indicatorRef.value.style.width = `${rect.width}px`
@@ -407,7 +408,7 @@ onUnmounted(() => {
 
 function onSearch() {
   const q = searchInput.value.trim().slice(0, 32)
-  navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+  navigate(q ? `/blog?q=${encodeURIComponent(q)}` : '/blog')
   closeSearch()
 }
 
@@ -538,7 +539,7 @@ const vClickOutside = {
   transform: rotate(180deg);
 }
 
-/* 首页没有展开项，但保留和 chevron 等宽的占位，四项盒宽才一致 */
+/* 顶部博客叶子没有展开项，但保留和 chevron 等宽的占位，四项盒宽才一致 */
 .nav-leaf__spacer {
   visibility: hidden;
 }

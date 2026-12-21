@@ -63,7 +63,7 @@ export interface PrevNextPost {
 }
 
 /**
- * 列表页每页条数。**唯一出处**：首页 frontmatter 的烘焙与 PostList 的客户端对账都用它，
+ * 列表页每页条数。**唯一出处**：博客页 frontmatter 的烘焙与 PostList 的客户端对账都用它，
  * 改前是两处各写一个 8 + 一句「必须一致」的注释（不一致 → 指纹永不相等 → 每次访问无谓重绘）
  */
 export const POSTS_PAGE_SIZE = 8

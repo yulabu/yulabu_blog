@@ -15,8 +15,8 @@
  * 视觉约定（2026-11）：面板/目录的行只有 **图标 + 文字**，不再带描述/meta；
  * 需要额外信息时用页面自己表达，导航层保持干净。
  *
- * 当前分组（2026-11）：
- *   首页（独立叶子）
+ * 当前分组：
+ *   博客（独立叶子，/blog = 原首页内容；首页 / 为独立整屏封面，不走站内导航树）
  *   日常（eco）：记忆画廊 /diary、游戏记录 /games、看片记录 /anime、音乐电台 /radio
  *   文章（article）：归档 /archive、专栏 /columns
  *   关于（person）：关于我 /about、友链 /friends
@@ -64,9 +64,9 @@ export function isNavNodeActive(node: NavNode, pathname: string): boolean {
 
 export const NAV: readonly NavNode[] = [
   {
-    key: 'home',
-    label: '首页',
-    href: '/',
+    key: 'blog',
+    label: '博客',
+    href: '/blog',
     icon: 'material-symbols:home-outline',
   },
   {

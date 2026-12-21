@@ -1,11 +1,11 @@
 <template>
   <div class="detail-container">
     <main class="main-content">
-      <!-- 左上角返回链：能回上一页就回上一页，否则落到 href="/" 回首页。
+      <!-- 左上角返回链：能回上一页就回上一页，否则落到 href="/blog" 回文章列表。
            花体 / 箭头 / 叶饰与专栏详情页的 Back to Columns 同款，Cormorant 由
            post/[id].astro 页面级引入 -->
       <nav class="post-topbar">
-        <a class="post-back" href="/" @click="goBack">
+        <a class="post-back" href="/blog" @click="goBack">
           <span class="post-back__arrow" aria-hidden="true">←</span>
           <span class="post-back__text">Back</span>
           <AppIcon class="post-back__leaf" icon="material-symbols:eco" />
@@ -300,7 +300,7 @@ function scrollToHeading(event, id) {
 }
 
 // 左上角返回链：有上一页就回上一页（浏览器原生行为，Astro 软导航接管 popstate），
-// 否则交给 href="/" 回首页 —— history.length > 1 是唯一判据：新标签/书签/分享链接
+// 否则交给 href="/blog" 回文章列表 —— history.length > 1 是唯一判据：新标签/书签/分享链接
 // 直接落地时它天然为 1。不用 document.referrer：软导航不会更新它，站内跳转会被误判成站外。
 // 带修饰键的点击（Ctrl/Cmd+点击开新标签、中键）不拦，交回浏览器默认行为
 function goBack(event) {

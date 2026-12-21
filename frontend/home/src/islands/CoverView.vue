@@ -60,7 +60,7 @@
 
     <main class="cover-center">
       <CoverStarTitle />
-      <p class="cover-sub">记录生活，分享图片，睡觉摸鱼。</p>
+      <p ref="subtitleEl" class="cover-sub">记录生活，分享图片，睡觉摸鱼。</p>
     </main>
 
     <CoverMusicBar />
@@ -71,7 +71,7 @@
 
 <script setup>
 /**
- * 首页封面样稿（/cover-preview）：整屏不滚动；居中标题 + 极简导航 + 底部小音乐条。
+ * 首页整屏封面：整屏不滚动；居中标题 + 极简导航 + 底部小音乐条。
  * 亮色主题显示白天图、暗色主题显示夜晚图；主题首次访问按本地时间 06:00–18:00 自动定，
  * 手动点过主题开关后以手动为准。交互只保留视差/柔光、萤火虫、导航淡出。
  */
@@ -79,6 +79,8 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import CoverMusicBar from '@/components/cover/CoverMusicBar.vue'
 import CoverStarTitle from '@/components/cover/CoverStarTitle.vue'
+import { useUiStore } from '@/stores/ui'
+import { useAutoTheme } from '@/composables/useAutoTheme'
 import { NAV, isNavGroup } from '@/utils/navigation'
 import dayDesktopMeta from '@/assets/img/cover/cover-day-desktop.webp'
 import dayMobileMeta from '@/assets/img/cover/cover-day-mobile.webp'
@@ -90,14 +92,12 @@ const dayMobile = dayMobileMeta.src
 const nightDesktop = nightDesktopMeta.src
 const nightMobile = nightMobileMeta.src
 
-// 导航树是唯一出处；分组没有落地页，暂取第一个可用子项作为封面上的直链。
-// 样稿阶段把「首页」显示为「博客」，暂指向现有首页（下一阶段 /blog 建好后接 /blog）。
+// 导航树是唯一出处；分组没有落地页，取第一个可用子项作为封面上的直链。
+// 当前映射：博客 → /blog、日常 → /diary、文章 → /archive、关于 → /about。
 const navItems = NAV.map((node) => {
-  if (!isNavGroup(node)) {
-    return { label: node.key === 'home' ? '博客' : node.label, href: node.href }
-  }
+  if (!isNavGroup(node)) return { label: node.label, href: node.href }
   const first = node.items.find((item) => item.status !== 'soon')
-  return { label: node.label, href: first?.href ?? '/' }
+  return { label: node.label, href: first?.href ?? '/blog' }
 })
 
 // 位置表固定，SSR 与客户端一致；避开标题正中，主要落在四角与空白处
@@ -113,77 +113,17 @@ const FIREFLIES = [
 ]
 
 const rootEl = ref(null)
+const subtitleEl = ref(null)
 const leaving = ref(false)
+const uiStore = useUiStore()
+const autoTheme = useAutoTheme()
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function currentTheme() {
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
-}
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme
-}
-
-function hasStoredTheme() {
-  try {
-    const raw = localStorage.getItem('theme')
-    return raw === 'light' || raw === 'dark'
-  } catch {
-    return false
-  }
-}
-
 function toggleTheme() {
-  const next = currentTheme() === 'light' ? 'dark' : 'light'
-  applyTheme(next)
-  try {
-    localStorage.setItem('theme', next)
-  } catch {
-    /* 无 localStorage 时仅本次生效 */
-  }
-}
-
-// ============ 主题按时间自动切换（未被手动固定时） ============
-let autoThemeTimer = 0
-
-function timeTheme() {
-  const hour = new Date().getHours()
-  return hour >= 6 && hour < 18 ? 'light' : 'dark'
-}
-
-function msUntilNextBoundary(now = new Date()) {
-  const next = new Date(now)
-  next.setMinutes(0, 0, 0)
-  const hour = now.getHours()
-  if (hour < 6) next.setHours(6)
-  else if (hour < 18) next.setHours(18)
-  else {
-    next.setHours(6)
-    next.setDate(next.getDate() + 1)
-  }
-  return next.getTime() - now.getTime() + 1000
-}
-
-function checkAutoTheme() {
-  if (hasStoredTheme()) return
-  applyTheme(timeTheme())
-}
-
-function scheduleAutoTheme() {
-  if (autoThemeTimer) clearTimeout(autoThemeTimer)
-  autoThemeTimer = window.setTimeout(() => {
-    checkAutoTheme()
-    scheduleAutoTheme()
-  }, Math.max(msUntilNextBoundary(), 1000))
-}
-
-function onVisibilityChange() {
-  if (document.hidden) return
-  if (!hasStoredTheme()) applyTheme(timeTheme())
-  scheduleAutoTheme()
+  uiStore.toggleTheme()
 }
 
 // ============ 鼠标轻微视差 + 柔光跟随 ============
@@ -214,6 +154,18 @@ function onPointerMove(event) {
     gx: event.clientX - rect.left,
     gy: event.clientY - rect.top
   }
+  // 光经过副标题附近时把副标题提亮一点
+  const sub = subtitleEl.value
+  let subLight = 0
+  if (sub) {
+    const sr = sub.getBoundingClientRect()
+    const dist = Math.hypot(
+      event.clientX - (sr.left + sr.width / 2),
+      event.clientY - (sr.top + sr.height / 2)
+    )
+    subLight = Math.max(0, 1 - dist / 240)
+  }
+  el.style.setProperty('--sub-light', subLight.toFixed(3))
   if (!rafId) rafId = requestAnimationFrame(flushPointer)
 }
 
@@ -223,6 +175,7 @@ function onPointerLeave() {
   el.classList.remove('has-glow')
   el.style.setProperty('--mx', '0')
   el.style.setProperty('--my', '0')
+  el.style.setProperty('--sub-light', '0')
 }
 
 // ============ 导航跳转的淡出过渡 ============
@@ -252,18 +205,14 @@ function onNavClick(event) {
 }
 
 onMounted(() => {
-  // 内联脚本已在首帧前写入主题；这里只负责页面开着时跨过 06:00/18:00 的自动切换
-  const stored = hasStoredTheme()
-  if (!stored) applyTheme(timeTheme())
-  scheduleAutoTheme()
-  document.addEventListener('visibilitychange', onVisibilityChange)
+  // 内联脚本已在首帧前写入主题；这里负责页面开着时跨过 06:00/18:00 的自动切换
+  autoTheme.start()
 })
 
 onUnmounted(() => {
-  if (autoThemeTimer) clearTimeout(autoThemeTimer)
+  autoTheme.stop()
   if (leaveTimer) clearTimeout(leaveTimer)
   if (rafId) cancelAnimationFrame(rafId)
-  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
@@ -274,6 +223,9 @@ onUnmounted(() => {
   --gx: 50%;
   --gy: 42%;
   --cover-veil: #f6f2e6;
+  --sub-rgb: 216, 236, 205;
+  --sub-alpha: 0.62;
+  --sub-light: 0;
   position: relative;
   width: 100%;
   height: 100vh;
@@ -333,6 +285,29 @@ onUnmounted(() => {
   transition: opacity 1s ease;
 }
 
+/* 桌面夜晚：四周向中间递进的暗角，标题与星屑更突出 */
+@media (min-width: 769px) {
+  :global(html[data-theme='dark'] .cover-scrim) {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(3, 14, 8, 0.5) 0%,
+        rgba(3, 14, 8, 0.18) 20%,
+        rgba(3, 14, 8, 0.05) 42%,
+        rgba(3, 14, 8, 0.26) 66%,
+        rgba(2, 10, 6, 0.62) 100%
+      ),
+      radial-gradient(
+        ellipse 86% 76% at 50% 47%,
+        rgba(2, 9, 5, 0.62) 0%,
+        rgba(2, 9, 5, 0.5) 40%,
+        rgba(2, 9, 5, 0.28) 68%,
+        rgba(2, 10, 6, 0.12) 88%,
+        transparent 100%
+      );
+  }
+}
+
 /* 白天图整体偏亮：标题与星屑背后压深一档，保证字和粒子对比 */
 :global(html[data-theme='light'] .cover-scrim) {
   background:
@@ -357,14 +332,14 @@ onUnmounted(() => {
   top: var(--gy);
   left: var(--gx);
   z-index: 2;
-  width: 520px;
-  height: 520px;
+  width: 620px;
+  height: 620px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(255, 250, 218, 0.17) 0%,
-    rgba(190, 255, 200, 0.08) 38%,
-    transparent 68%
+    rgba(255, 246, 214, 0.26) 0%,
+    rgba(214, 255, 190, 0.1) 38%,
+    transparent 70%
   );
   opacity: 0;
   mix-blend-mode: screen;
@@ -372,6 +347,15 @@ onUnmounted(() => {
   filter: blur(4px);
   transform: translate(-50%, -50%);
   transition: opacity 0.5s ease;
+}
+
+:global(html[data-theme='light'] .cover-glow) {
+  background: radial-gradient(
+    circle,
+    rgba(255, 242, 196, 0.3) 0%,
+    rgba(230, 255, 196, 0.12) 40%,
+    transparent 72%
+  );
 }
 
 .cover.has-glow .cover-glow {
@@ -557,6 +541,11 @@ onUnmounted(() => {
   --cover-veil: #0e1914;
 }
 
+:global(html[data-theme='light'] .cover) {
+  --sub-rgb: 255, 247, 230;
+  --sub-alpha: 0.74;
+}
+
 /* ===== 居中标题区 ===== */
 .cover-center {
   position: absolute;
@@ -574,13 +563,17 @@ onUnmounted(() => {
 .cover-sub {
   position: relative;
   z-index: 1;
-  margin: 18px 0 0;
-  color: rgba(255, 252, 242, 0.88);
+  margin: 14px 0 0;
+  color: rgba(var(--sub-rgb), calc(var(--sub-alpha) + var(--sub-light) * 0.18));
   font-family: var(--font-kai);
-  font-size: clamp(15px, 1.55vw, 20px);
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-shadow: 0 2px 14px rgba(3, 14, 9, 0.5);
+  font-size: clamp(13px, 1.05vw, 15px);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 10px rgba(3, 14, 9, 0.36);
+}
+
+:global(html[data-theme='light'] .cover-sub) {
+  text-shadow: 0 1px 10px rgba(3, 14, 9, 0.46);
 }
 
 /* ===== 入口淡出遮罩 ===== */
@@ -642,12 +635,12 @@ onUnmounted(() => {
   }
 
   .cover-center {
-    padding: 96px 20px 132px;
+    padding: 96px 20px 260px;
   }
 
   .cover-sub {
-    margin-top: 14px;
-    font-size: 14px;
+    margin-top: 10px;
+    font-size: 12px;
     letter-spacing: 0.12em;
   }
 

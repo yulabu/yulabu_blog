@@ -89,14 +89,21 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       {fontCssUrls.map((href) => <link rel="stylesheet" href={href} />)}
     </noscript>
     <script is:inline>
-      // 首帧前恢复客户端专属状态，防闪烁/弹跳（key 与 stores/ui.ts 的
-      // THEME_KEY / HOME_HERO_COLLAPSED_KEY 保持一致）；
+      // 首帧前恢复客户端专属状态，防闪烁/弹跳（key 与 utils/theme.ts、stores/ui.ts 一致）；
+      // 主题规则与首页封面相同：手动选过以手动为准，否则本地 06:00–18:00 亮色、其余暗色；
       // ClientRouter 软导航 swap 后 html 属性会被新文档覆盖，需在 astro:after-swap 重挂
       function applyClientState() {
         var root = document.documentElement
+        var saved = null
         try {
-          root.dataset.theme = localStorage.getItem('theme') || 'light'
+          saved = localStorage.getItem('theme')
         } catch (e) { /* 无 localStorage 时静默降级 */ }
+        if (saved === 'light' || saved === 'dark') {
+          root.dataset.theme = saved
+        } else {
+          var hour = new Date().getHours()
+          root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
+        }
         try {
           // 刊头全屏态：折叠态会话的首帧直接以 2/3 视口渲染（配合
           // WelcomeBanner 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
@@ -144,21 +151,25 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
     <script>
       import { useAnimatedCursor } from '@/composables/useAnimatedCursor'
       import { useDayPeriod } from '@/composables/useDayPeriod'
+      import { useAutoTheme } from '@/composables/useAutoTheme'
 
       const cursor = useAnimatedCursor()
       const dayPeriod = useDayPeriod()
+      const autoTheme = useAutoTheme()
 
       function startEffects() {
         // armCursors 而非 initCursors：首次指针交互才真正拉 .ani 并生成光标样式
         // （首屏零请求零注入，理由见 useAnimatedCursor.ts 的按需初始化注释）
         cursor.armCursors()
         dayPeriod.start()
+        // 未手动选主题时按本地时间跨 06:00/18:00 自动切换（与封面共用同一 composable）
+        autoTheme.start()
       }
 
       startEffects()
       // ClientRouter 软导航：head 与 html 属性会被新文档整段替换（注入的光标 <style>
       // 被移除、html 上的 data-period 被清掉），after-swap 在浏览器取新快照前触发，
-      // 此时补回不会被拍到；两个 composable 内部均有幂等守卫，重复调用安全
+      // 此时补回不会被拍到；三个 composable 内部均有幂等守卫，重复调用安全
       // （armCursors 已初始化时退回 ensureInjected，把被 swap 掉的光标样式补回来）
       document.addEventListener('astro:after-swap', startEffects)
       document.addEventListener('astro:page-load', startEffects)

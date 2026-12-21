@@ -1,11 +1,22 @@
 import { ref, reactive } from 'vue'
+import { THEME_KEY, timeThemeAt, type Theme } from '@/utils/theme'
 
-const THEME_KEY = 'theme'
 const HOME_HERO_COLLAPSED_KEY = 'homeHeroCollapsed'
-type Theme = 'light' | 'dark'
 
 // Astro SSR 渲染岛组件时无 window/localStorage，读取需降级
 const hasWindow = typeof window !== 'undefined'
+
+// 与首帧内联脚本同一规则：手动选择优先，否则按本地时间 06:00–18:00 自动定
+function readInitialTheme(): Theme {
+  if (!hasWindow) return 'light'
+  try {
+    const raw = localStorage.getItem(THEME_KEY)
+    if (raw === 'light' || raw === 'dark') return raw
+  } catch {
+    /* 无 localStorage 时按时间 */
+  }
+  return timeThemeAt()
+}
 
 // 折叠状态用 sessionStorage：刷新保留（不弹全屏），关闭网站重开清空（重新弹出）
 function getBooleanFromSession(key: string, defaultValue: boolean): boolean {
@@ -31,7 +42,7 @@ function getBooleanFromSession(key: string, defaultValue: boolean): boolean {
  */
 
 /** 主题按钮挂在 Navbar，消费方在别的岛（文章页 mdTheme 决定 md-editor 的暗色类） */
-const theme = ref<Theme>(hasWindow ? ((localStorage.getItem(THEME_KEY) as Theme) || 'light') : 'light')
+const theme = ref<Theme>(readInitialTheme())
 
 const homeHeroCollapsed = ref(getBooleanFromSession(HOME_HERO_COLLAPSED_KEY, false))
 
@@ -54,12 +65,20 @@ function toggleTheme() {
   setTheme(theme.value === 'light' ? 'dark' : 'light')
 }
 
+/** 按时间自动切主题：只同步内存状态与页面属性，不写 localStorage（不算手动选择） */
+function applyAutoTheme(value: Theme) {
+  theme.value = value
+  if (!hasWindow) return
+  document.documentElement.setAttribute('data-theme', value)
+}
+
 // reactive 包装：模板里写 uiStore.theme 不需要 .value（与改前 pinia 的用法一致）
 const uiStore = reactive({
   theme,
   homeHeroCollapsed,
   setTheme,
   toggleTheme,
+  applyAutoTheme,
   setHomeHeroCollapsed,
 })
 

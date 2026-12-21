@@ -1,7 +1,7 @@
 <template>
   <!--
     全屏站点目录（移动端 + 首页全屏刊头态）。
-    数据同样来自 utils/navigation.ts：首页单行 → 三个分组（组标题 = 纯标签，
+    数据同样来自 utils/navigation.ts：顶部单行（博客）→ 三个分组（组标题 = 纯标签，
     下面只列「图标 + 文字」的孩子，没有 meta/箭头/分隔线）。
     用原生 <dialog> + showModal()：焦点陷阱、Escape、背景 inert 都由浏览器给。
   -->
@@ -15,7 +15,7 @@
   >
     <div class="nav-directory__panel">
       <header class="nav-directory__head">
-        <a href="/" class="nav-directory__brand" @click="emit('close')">Yulabu</a>
+        <a href="/" class="nav-directory__brand" data-astro-reload @click="emit('close')">Yulabu</a>
         <button
           class="nav-directory__close"
           type="button"
@@ -135,7 +135,7 @@ const uiStore = useUiStore()
 const dialogRef = ref(null)
 const query = ref('')
 
-// 首页是独立叶子；其余三个是分组
+// 顶部入口是独立叶子（博客 → /blog）；其余三个是分组
 const home = NAV.find((node) => !isNavGroup(node))
 const groups = NAV.filter(isNavGroup)
 
@@ -172,7 +172,7 @@ function restoreBodyScroll() {
 
 function onSearch() {
   const q = query.value.trim().slice(0, 32)
-  navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+  navigate(q ? `/blog?q=${encodeURIComponent(q)}` : '/blog')
   emit('close')
 }
 

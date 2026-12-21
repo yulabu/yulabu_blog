@@ -1,6 +1,6 @@
 <template>
   <!--
-    首页标签索引带（2026-11 个人卡片退场后接手标签筛选）。
+    博客页标签索引带（2026-11 个人卡片退场后接手标签筛选）。
 
     版式：内容区顶部的一条目录行 —— 上下两根发丝线，左边「索引 Index」，
     右边是一排「标签名 + 篇数」的纯文字按钮，选中的那项在线上压一段 2px 绿线。
@@ -12,7 +12,7 @@
       · 选中的标签若不在前 8，折叠态把它钉在第一位，筛选状态不会消失；
       · 排序按篇数降序、同数按 id —— 确定性排序，构建期与客户端算出来一致。
 
-    数据：index.astro 构建期烘焙（预渲染 HTML 里就有这一条带），挂载后按指纹
+    数据：blog.astro 构建期烘焙（预渲染 HTML 里就有这一条带），挂载后按指纹
     静默对账（指纹 = id:count）；首屏烘焙失败时才回退到客户端取一次。
   -->
   <div v-if="tags.length || error" class="tag-index" role="group" aria-label="按标签筛选文章">
@@ -85,7 +85,7 @@ import { getTags } from '@/api/tag'
 import { createSilentSync } from '@/utils/liveData'
 
 const props = defineProps({
-  // 构建期烘焙的标签：index.astro 直接注入，页面必定传入（取数失败传空数组）。
+  // 构建期烘焙的标签：blog.astro 直接注入，页面必定传入（取数失败传空数组）。
   // 不写 default：Astro 对 JS SFC 的函数式 default 会破坏 .vue 的类型生成
   initialTags: { type: Array },
   // 当前筛选的标签 id（null = 全部）。状态由 HomeView 持有：
