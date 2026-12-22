@@ -1,8 +1,8 @@
 <template>
   <!--
-    日记照片墙：展签 + CSS 多列瀑布流。
-    不按视口算列数、不做 JS 高度测量：column-width 自动得到 1/2/3 列，
-    预渲染 HTML 首帧就是最终排版，零 CLS。
+    日记照片墙：展签 + 有机手账拼贴行。
+    按真实宽高比把照片分组排成宽窄不一、高低错落的拼贴行（utils/diary 的 packDiaryRows，
+    确定性纯函数，SSR 与客户端首帧一致，零 CLS、零裁切）。
     职责只有「墙与展签」；一件陈列的视觉/点击测量在 DiaryPrint。
   -->
   <section class="diary-gallery" :aria-label="`记忆画廊，共 ${total} 篇`">
@@ -12,26 +12,47 @@
       <span class="diary-gallery__count">共 {{ total }} 篇</span>
     </header>
 
-    <ul class="diary-gallery__wall">
-      <li
-        v-for="(diary, index) in diaries"
-        :key="diary.id"
-        class="diary-gallery__item"
-        :class="{ 'is-active': index === activeIndex }"
-        data-reveal
+    <div class="diary-gallery__wall">
+      <div
+        v-for="(row, rIdx) in rows"
+        :key="`row-${rIdx}-${row[0].diary.id}`"
+        class="diary-gallery__row"
+        :class="{ 'is-single': row.length === 1 }"
       >
-        <DiaryPrint :diary="diary" :index="index" @open="onOpen(index, $event)" />
-      </li>
-    </ul>
+        <div
+          v-for="item in row"
+          :key="item.diary.id"
+          class="diary-gallery__item"
+          :class="{
+            'is-active': item.index === activeIndex,
+            'is-wide': item.isWide
+          }"
+          :style="{
+            '--weight': item.weight,
+            '--offset-y': `${diaryCardOffset(item.diary.id)}px`
+          }"
+          data-reveal
+        >
+          <DiaryPrint
+            :diary="item.diary"
+            :index="item.index"
+            :prefer-original="item.isWide"
+            @open="onOpen(item.index, $event)"
+          />
+        </div>
+      </div>
+    </div>
 
     <slot />
   </section>
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import DiaryPrint from '@/components/diary/DiaryPrint.vue'
+import { diaryCardOffset, packDiaryRows } from '@/utils/diary'
 
-defineProps({
+const props = defineProps({
   diaries: { type: Array, default: () => [] },
   total: { type: Number, default: 0 },
   /** 正在读的那张：本子打开时把墙上的原件藏起来，避免与飞行冲印重影 */
@@ -40,7 +61,8 @@ defineProps({
 
 const emit = defineEmits(['open'])
 
-// 行内序号就是当前页数组的下标：画廊不再有书架的 12 列换算
+const rows = computed(() => packDiaryRows(props.diaries))
+
 function onOpen(index, payload) {
   emit('open', { ...payload, index })
 }
@@ -73,7 +95,7 @@ function onOpen(index, payload) {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 22px;
   padding: 9px 14px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
@@ -106,25 +128,88 @@ function onOpen(index, payload) {
   white-space: nowrap;
 }
 
+/* 拼贴墙：行内按真实宽高比分配宽度，整体视觉轻重错落且完全不裁切 */
 .diary-gallery__wall {
   position: relative;
   z-index: 1;
-  list-style: none;
-  margin: 0;
-  /* 顶部给第一排的胶带留出越界空间 */
-  padding: 10px 0 0;
-  columns: 280px;
-  column-gap: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  padding: 16px 4px 12px;
+}
+
+.diary-gallery__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
 }
 
 .diary-gallery__item {
-  break-inside: avoid;
-  margin: 0 0 26px;
+  position: relative;
+  flex: var(--weight, 1) 1 0;
+  min-width: 0;
+  max-width: 390px;
+  margin-top: var(--offset-y, 0px);
   transition: opacity 0.2s ease;
 }
 
-/* 本子打开时藏起被点的那一张；关闭后淡回来（本子遮罩之下，观感是干净的交接） */
+/* 横图允许更舒展地铺开，避免被压成窄条 */
+.diary-gallery__item.is-wide {
+  max-width: 580px;
+}
+
+/* 末行只有 1 张时适度居中，不拉成整屏宽条 */
+.diary-gallery__row.is-single .diary-gallery__item {
+  flex: 0 1 360px;
+}
+
+.diary-gallery__row.is-single .diary-gallery__item.is-wide {
+  flex: 0 1 560px;
+}
+
+/* 悬停某张卡时提一层，倾角扶正不压在邻卡下面 */
+.diary-gallery__item:hover,
+.diary-gallery__item:focus-within {
+  z-index: 4;
+}
+
+/* 本子打开时藏起被点的那一张；关闭后淡回来 */
 .diary-gallery__item.is-active {
   opacity: 0;
+}
+
+/* 窄屏（<= 768px）：退回柔和的 2 列自适应拼贴，去掉垂直负偏移保证好滑不遮挡 */
+@media (max-width: 768px) {
+  .diary-gallery__wall {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+    padding: 10px 0 8px;
+  }
+
+  .diary-gallery__row {
+    display: contents;
+  }
+
+  .diary-gallery__item,
+  .diary-gallery__item.is-wide,
+  .diary-gallery__row.is-single .diary-gallery__item,
+  .diary-gallery__row.is-single .diary-gallery__item.is-wide {
+    max-width: none;
+    margin-top: 0;
+  }
+
+  /* 宽横图在手机端自然跨满 2 列，完整舒展展示 */
+  .diary-gallery__item.is-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .diary-gallery__wall {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
 }
 </style>

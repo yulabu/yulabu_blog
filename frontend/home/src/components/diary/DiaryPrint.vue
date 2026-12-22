@@ -10,19 +10,35 @@
     ref="rootEl"
     class="diary-print"
     :class="{ 'diary-print--photo': !!cover, 'diary-print--note': !cover }"
-    :style="{ '--tilt': `${tilt}deg` }"
+    :style="{ '--tilt': `${tilt}deg`, '--cap-pad': `${captionPad}px` }"
     type="button"
     :aria-label="ariaLabel"
     @click="handleClick"
   >
-    <!-- 胶带：只贴一部分，位置/角度确定；压在纸面上方，不参与按钮语义 -->
-    <span
-      v-if="tape"
-      class="diary-print__tape"
-      :class="[`diary-print__tape--${quarter}`, tape.side === 'left' ? 'is-left' : 'is-right']"
-      :style="{ '--tape-angle': `${tape.angle}deg` }"
-      aria-hidden="true"
-    ></span>
+    <!-- 胶带：支持左上 / 右上 / 居中短条 / 双角斜贴（由 id 确定性派生） -->
+    <template v-if="tape">
+      <template v-if="tape.side === 'both'">
+        <span
+          class="diary-print__tape is-corner-left"
+          :class="`diary-print__tape--${quarter}`"
+          :style="{ '--tape-angle': `${-18 + tape.angle * 0.4}deg` }"
+          aria-hidden="true"
+        ></span>
+        <span
+          class="diary-print__tape is-corner-right"
+          :class="`diary-print__tape--${quarter}`"
+          :style="{ '--tape-angle': `${16 + tape.angle * 0.4}deg` }"
+          aria-hidden="true"
+        ></span>
+      </template>
+      <span
+        v-else
+        class="diary-print__tape"
+        :class="[`diary-print__tape--${quarter}`, `is-${tape.side}`]"
+        :style="{ '--tape-angle': `${tape.angle}deg` }"
+        aria-hidden="true"
+      ></span>
+    </template>
 
     <template v-if="cover">
       <span ref="photoEl" class="diary-print__photo">
@@ -69,6 +85,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { formatDateLong, formatDateMD } from '@/utils/date'
 import {
+  diaryCaptionPad,
   diaryCardTilt,
   diaryCover,
   diaryExcerpt,
@@ -80,7 +97,9 @@ import {
 const props = defineProps({
   diary: { type: Object, required: true },
   /** 当前页内的展示序号：0 是第一张，负责 LCP 的 eager/high */
-  index: { type: Number, default: 0 }
+  index: { type: Number, default: 0 },
+  /** 横图大跨度卡传 true，改用原图防止 400px 缩略图拉大发糊 */
+  preferOriginal: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['open'])
@@ -89,16 +108,13 @@ const rootEl = ref(null)
 const photoEl = ref(null)
 
 const title = computed(() => diaryTitle(props.diary))
-const cover = computed(() => diaryCover(props.diary))
+const cover = computed(() => diaryCover(props.diary, props.preferOriginal))
 const excerpt = computed(() => diaryExcerpt(props.diary, 80))
 const dateMD = computed(() => formatDateMD(props.diary.created_at))
 const ariaLabel = computed(() => `${formatDateLong(props.diary.created_at)}，${title.value}`)
 
-// 照片卡只按列宽缩放、不裁切：img 宽 100%、高 auto；coverWidth/coverHeight
-// 只作为 <img width/height> 让浏览器在加载前按真实比例预留（零 CLS）。
-// 缺失/null 时不做预留，图片加载后按自身比例撑开，仍不裁切。
-
 const tilt = computed(() => diaryCardTilt(props.diary.id))
+const captionPad = computed(() => diaryCaptionPad(props.diary.id))
 const tape = computed(() => diaryTape(props.diary.id))
 const quarter = computed(() => diaryQuarter(props.diary.created_at))
 
@@ -174,6 +190,26 @@ function handleClick() {
   right: 11%;
 }
 
+.diary-print__tape.is-center {
+  left: 50%;
+  width: 60px;
+  translate: -50% 0;
+}
+
+.diary-print__tape.is-corner-left {
+  top: -5px;
+  left: -10px;
+  width: 44px;
+  height: 15px;
+}
+
+.diary-print__tape.is-corner-right {
+  top: -5px;
+  right: -10px;
+  width: 44px;
+  height: 15px;
+}
+
 .diary-print__tape--0 {
   background: var(--gallery-tape-1);
 }
@@ -218,7 +254,7 @@ function handleClick() {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 4px 10px;
+  padding: 10px 4px var(--cap-pad, 10px);
 }
 
 .diary-print__date {

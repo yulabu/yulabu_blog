@@ -23,6 +23,17 @@
 
     <span v-if="isArticle" class="rail-progress" title="阅读进度">{{ progress }}%</span>
 
+    <a
+      v-if="isArticle"
+      href="/blog"
+      class="rail-btn"
+      aria-label="返回上一页"
+      title="返回"
+      @click="goBack"
+    >
+      <AppIcon icon="material-symbols:arrow-back-rounded" />
+    </a>
+
     <button
       type="button"
       class="rail-btn"
@@ -98,6 +109,15 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
 }
 
+// 与 PostDetailView 同一返回语义：有历史就回上一页，否则交给 href="/blog"
+function goBack(event) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (window.history.length > 1) {
+    event.preventDefault()
+    window.history.back()
+  }
+}
+
 onMounted(() => {
   isMounted.value = true
   path.value = window.location.pathname
@@ -151,6 +171,7 @@ onUnmounted(() => {
   padding: 0;
   font-size: 18px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .rail-btn:hover {

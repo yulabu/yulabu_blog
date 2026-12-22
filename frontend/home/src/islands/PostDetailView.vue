@@ -1,12 +1,11 @@
 <template>
   <div class="detail-container">
     <header class="article-head">
-      <!-- 返回链：能回上一页就回上一页，否则落到 href="/blog" 回文章列表 -->
-      <nav class="post-topbar">
+      <!-- 返回胶囊：与专栏详情页同款玻璃底衬，有上一页就回上一页，否则落到 /blog -->
+      <nav class="post-topbar" aria-label="面包屑">
         <a class="post-back" href="/blog" @click="goBack">
-          <span class="post-back__arrow" aria-hidden="true">←</span>
-          <span class="post-back__text">Back</span>
-          <AppIcon class="post-back__leaf" icon="material-symbols:eco" />
+          <AppIcon class="post-back__arrow" icon="material-symbols:arrow-back-rounded" />
+          <span>返回</span>
         </a>
       </nav>
       <h1 class="post-title">{{ post.title }}</h1>
@@ -345,41 +344,41 @@ onUnmounted(() => {
 
 .post-topbar {
   display: flex;
-  justify-content: center;
-  margin-bottom: 14px;
+  justify-content: flex-start;
+  margin-bottom: 18px;
 }
 
 .post-back {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  padding: 7px 14px 7px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  color: var(--color-heading);
+  font-family: var(--font-kai);
+  font-size: 14px;
+  font-weight: 600;
   text-decoration: none;
-  color: rgba(242, 252, 243, 0.88);
-  text-shadow: 0 1px 10px rgba(5, 24, 12, 0.45);
   transition: color 0.2s ease, transform 0.25s var(--ease-standard);
 }
 
 .post-back:hover {
-  color: #fff;
+  color: var(--color-primary);
   transform: translateX(-3px);
 }
 
+.post-back:focus-visible {
+  outline: 2px solid rgba(var(--color-gold-rgb), 0.85);
+  outline-offset: 2px;
+}
+
 .post-back__arrow {
-  font-size: 14px;
-  line-height: 1;
-}
-
-.post-back__text {
-  font-family: 'Cormorant Garamond', serif;
-  font-style: italic;
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: 0.02em;
-}
-
-.post-back__leaf {
-  font-size: 13px;
-  opacity: 0.78;
+  font-size: 17px;
 }
 
 .post-title {
