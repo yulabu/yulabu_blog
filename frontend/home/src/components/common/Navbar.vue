@@ -10,10 +10,7 @@
       <a class="logo" href="/" aria-label="返回首页" data-astro-reload>Yulabu</a>
     </div>
 
-    <div ref="navLinksRef" class="nav-links">
-      <!-- 当前项胶囊：绝对定位在条目下面，跨页时左右滑动 -->
-      <span ref="indicatorRef" class="nav-pill" aria-hidden="true"></span>
-
+    <div class="nav-links">
       <template v-for="node in NAV" :key="node.key">
         <a
           v-if="!isNavGroup(node)"
@@ -22,13 +19,7 @@
           :class="{ active: isNodeActive(node) }"
           :aria-current="isNodeActive(node) ? 'page' : null"
         >
-          <AppIcon :icon="node.icon" class="nav-icon" />
           <span>{{ node.label }}</span>
-          <!-- 占位：和分组项的 chevron 同宽，保证四项盒宽完全一致 -->
-          <AppIcon
-            icon="material-symbols:keyboard-arrow-down"
-            class="nav-group__chev nav-leaf__spacer"
-          />
         </a>
 
         <div
@@ -48,7 +39,6 @@
             @click="onGroupClick(node)"
             @focus="onGroupFocus(node)"
           >
-            <AppIcon :icon="node.icon" class="nav-icon" />
             <span>{{ node.label }}</span>
             <AppIcon icon="material-symbols:keyboard-arrow-down" class="nav-group__chev" />
           </button>
@@ -59,7 +49,7 @@
               :id="`nav-group-${node.key}`"
               :group="node"
               :pathname="path"
-              :align="panelAlign(node)"
+              align="left"
               @close="closeGroup"
             />
           </Transition>
@@ -164,7 +154,6 @@ import NavGroupPanel from '@/components/common/NavGroupPanel.vue'
 import { useUiStore } from '@/stores/ui'
 import { useRandomPost } from '@/composables/useRandomPost'
 import { NAV, isNavGroup, isNavNodeActive } from '@/utils/navigation'
-import '@fontsource/lora/600-italic.css'
 
 const props = defineProps({
   currentPath: {
@@ -182,8 +171,6 @@ const uiStore = useUiStore()
 const { openRandom } = useRandomPost()
 
 const isScrolled = ref(false)
-const navLinksRef = ref(null)
-const indicatorRef = ref(null)
 
 // Navbar 跨页常驻（Layout 的 transition:persist），props 只在首帧可信；
 // 软导航后在 astro:after-swap / page-load 从 window 与真实 DOM 重新同步。
@@ -199,20 +186,10 @@ const searchInputRef = ref(null)
 const openGroupKey = ref(null)
 const directoryOpen = ref(false)
 const hoverable = ref(false)
-const groups = NAV.filter(isNavGroup)
 let groupTimer = 0
-let resizeObserver = null
 
 function isNodeActive(node) {
   return isNavNodeActive(node, path.value)
-}
-
-/** 面板对齐：第一组左对齐，最后一组右对齐，中间组窄屏自动改右对齐 */
-function panelAlign(group) {
-  const index = groups.findIndex((item) => item.key === group.key)
-  if (index === groups.length - 1) return 'right'
-  if (index === 0) return 'left'
-  return 'auto'
 }
 
 function openGroup(group) {
@@ -297,44 +274,6 @@ function onRandom() {
   void openRandom()
 }
 
-function updateIndicator() {
-  if (!navLinksRef.value || !indicatorRef.value) return
-  const active = navLinksRef.value.querySelector('.nav-link.active')
-  if (!active) {
-    indicatorRef.value.style.opacity = '0'
-    return
-  }
-  const container = navLinksRef.value.getBoundingClientRect()
-  const rect = active.getBoundingClientRect()
-  indicatorRef.value.style.opacity = '1'
-  indicatorRef.value.style.left = `${rect.left - container.left}px`
-  indicatorRef.value.style.width = `${rect.width}px`
-}
-
-let indicatorRaf = 0
-
-function scheduleIndicatorSync() {
-  if (indicatorRaf) cancelAnimationFrame(indicatorRaf)
-  nextTick(() => {
-    updateIndicator()
-    // 软导航或字体刚替换后补量一帧，防止胶囊停在旧宽度或中途坐标
-    indicatorRaf = requestAnimationFrame(() => {
-      indicatorRaf = 0
-      updateIndicator()
-    })
-  })
-}
-
-function setupNavObserver() {
-  if (!navLinksRef.value) return
-  scheduleIndicatorSync()
-  resizeObserver?.disconnect()
-  if (typeof ResizeObserver === 'function') {
-    resizeObserver = new ResizeObserver(scheduleIndicatorSync)
-    resizeObserver.observe(navLinksRef.value)
-  }
-}
-
 /**
  * 软导航后同步页面上下文：新 URL、是否深色页面、搜索词。
  */
@@ -345,38 +284,26 @@ function syncPageContext() {
     document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
   const q = new URLSearchParams(window.location.search).get('q')
   searchInput.value = q || ''
-  scheduleIndicatorSync()
   handleScroll()
 }
-
-watch(navLinksRef, (el) => {
-  if (el) setupNavObserver()
-})
 
 watch(path, () => {
   closeGroup()
   closeSearch()
   closeDirectory()
-  scheduleIndicatorSync()
   handleScroll()
 })
 
 onMounted(() => {
   hoverable.value = window.matchMedia('(hover: hover)').matches
   syncPageContext()
-  if (document.fonts?.ready) {
-    document.fonts.ready.then(scheduleIndicatorSync).catch(() => {})
-  }
   window.addEventListener('scroll', handleScroll, { passive: true })
   document.addEventListener('astro:after-swap', syncPageContext)
   document.addEventListener('astro:page-load', syncPageContext)
-  setupNavObserver()
 })
 
 onUnmounted(() => {
   clearTimeout(groupTimer)
-  if (indicatorRaf) cancelAnimationFrame(indicatorRaf)
-  resizeObserver?.disconnect()
   window.removeEventListener('scroll', handleScroll)
   document.removeEventListener('astro:after-swap', syncPageContext)
   document.removeEventListener('astro:page-load', syncPageContext)
@@ -404,7 +331,7 @@ const vClickOutside = {
 </script>
 
 <style scoped>
-/* ---------- 顶部导航：首屏透明浅色字，下滚后纸白/深色玻璃 ---------- */
+/* ---------- 顶部导航：与首页封面一致的极简左对齐文字风 ---------- */
 .navbar {
   position: fixed;
   top: 0;
@@ -412,11 +339,12 @@ const vClickOutside = {
   right: 0;
   z-index: 1000;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  height: 64px;
-  padding: 0 28px;
-  color: #f3fbf2;
+  gap: 24px;
+  height: 68px;
+  padding: 0 clamp(20px, 3vw, 40px);
+  color: rgba(255, 252, 242, 0.92);
   background: transparent;
   border-bottom: 1px solid transparent;
   transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
@@ -438,19 +366,19 @@ const vClickOutside = {
 }
 
 .logo {
-  font-family: 'Lora', Georgia, serif;
-  font-style: italic;
-  font-weight: 600;
-  font-size: 27px;
-  letter-spacing: 0.01em;
-  color: inherit;
+  color: #fffdf4;
+  font-family: var(--font-kai);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
   text-decoration: none;
-  text-shadow: 0 2px 14px rgba(5, 24, 12, 0.35);
-  transition: color 0.2s;
+  text-shadow: 0 1px 10px rgba(2, 12, 8, 0.45);
+  transition: opacity 0.2s ease, color 0.2s ease;
 }
 
 .logo:hover {
-  color: #fff;
+  opacity: 0.82;
 }
 
 .navbar.scrolled .logo {
@@ -458,46 +386,65 @@ const vClickOutside = {
   color: var(--color-heading);
 }
 
-/* ---------- 一级项 ---------- */
+/* ---------- 一级项：紧随站名左对齐，纯文字 + 细下划线 ---------- */
 .nav-links {
-  position: relative;
-  justify-self: center;
+  justify-self: start;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
+  gap: clamp(14px, 1.8vw, 26px);
+  margin-left: 6px;
 }
 
 .nav-link {
   position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 9px;
+  gap: 2px;
+  padding: 6px 2px;
   border: none;
-  border-radius: var(--radius-control);
   background: none;
   font-family: var(--font-kai);
   font-size: 15px;
   font-weight: 500;
-  letter-spacing: 0.02em;
-  color: inherit;
+  letter-spacing: 0.06em;
+  color: rgba(255, 252, 242, 0.78);
   text-decoration: none;
   cursor: pointer;
-  text-shadow: 0 1px 12px rgba(6, 26, 14, 0.3);
-  transition: color 0.2s, background 0.2s;
+  text-shadow: 0 1px 10px rgba(2, 12, 8, 0.45);
+  transition: color 0.2s ease;
 }
 
-.nav-link:hover {
+.nav-link::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  left: 2px;
+  height: 1px;
+  background: rgba(255, 253, 244, 0.82);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease, background 0.2s ease;
+}
+
+.nav-link:hover,
+.nav-link.active,
+.nav-group.is-open .nav-group__trigger {
   color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+}
+
+.nav-link:hover::after,
+.nav-link.active::after,
+.nav-group.is-open .nav-group__trigger::after {
+  transform: scaleX(1);
 }
 
 .nav-link.active {
-  color: #fff;
   font-weight: 700;
+}
+
+.nav-link.active::after {
+  height: 1.5px;
 }
 
 .navbar.scrolled .nav-link {
@@ -505,76 +452,35 @@ const vClickOutside = {
   color: var(--color-text);
 }
 
-.navbar.scrolled .nav-link:hover {
-  color: var(--color-primary);
-  background: rgba(var(--color-primary-rgb), 0.08);
+.navbar.scrolled .nav-link::after {
+  background: rgba(var(--color-primary-rgb), 0.78);
 }
 
-.navbar.scrolled .nav-link.active {
+.navbar.scrolled .nav-link:hover,
+.navbar.scrolled .nav-link.active,
+.navbar.scrolled .nav-group.is-open .nav-group__trigger {
   color: var(--color-primary-hover);
-}
-
-.nav-icon {
-  flex: 0 0 auto;
-  font-size: 16px;
-  color: currentColor;
 }
 
 .nav-group {
   position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
-}
-
-.nav-group__trigger {
-  gap: 4px;
 }
 
 .nav-group__chev {
   flex: 0 0 auto;
   font-size: 14px;
-  transition: transform 0.2s ease;
+  opacity: 0.72;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .nav-group.is-open .nav-group__chev {
+  opacity: 1;
   transform: rotate(180deg);
 }
 
-.nav-leaf__spacer {
-  visibility: hidden;
-}
-
-.nav-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  width: 0;
-  height: 32px;
-  border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  opacity: 0;
-  pointer-events: none;
-  transition: left 0.32s cubic-bezier(0.2, 0.7, 0.2, 1),
-    width 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s ease;
-}
-
-.navbar.scrolled .nav-pill {
-  background: rgba(var(--color-primary-rgb), 0.11);
-  box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.16);
-}
-
-.nav-group.is-open .nav-group__trigger {
-  color: #fff;
-}
-
-.navbar.scrolled .nav-group.is-open .nav-group__trigger {
-  color: var(--color-primary-hover);
-}
-
-/* ---------- 右侧圆形图标按钮 ---------- */
+/* ---------- 右侧圆形图标按钮：对齐封面主题开关质感 ---------- */
 .nav-actions {
   justify-self: end;
   display: flex;
@@ -589,19 +495,24 @@ const vClickOutside = {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 253, 244, 0.3);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: #f3fbf2;
+  background: rgba(8, 25, 16, 0.22);
+  color: #fffdf4;
   font-size: 17px;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
 }
 
 .nav-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 253, 244, 0.55);
+  background: rgba(8, 25, 16, 0.34);
+}
+
+.nav-icon-btn:active {
+  transform: scale(0.94);
 }
 
 .navbar.scrolled .nav-icon-btn {
@@ -676,18 +587,14 @@ const vClickOutside = {
   color: rgba(240, 255, 240, 0.86);
 }
 
-.navbar.on-dark.scrolled .nav-link:hover {
-  color: #fff;
-  background: rgba(217, 247, 214, 0.14);
-}
-
-.navbar.on-dark.scrolled .nav-link.active {
+.navbar.on-dark.scrolled .nav-link:hover,
+.navbar.on-dark.scrolled .nav-link.active,
+.navbar.on-dark.scrolled .nav-group.is-open .nav-group__trigger {
   color: #d9f7d6;
 }
 
-.navbar.on-dark.scrolled .nav-pill {
-  background: rgba(217, 247, 214, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(217, 247, 214, 0.16);
+.navbar.on-dark.scrolled .nav-link::after {
+  background: rgba(217, 247, 214, 0.82);
 }
 
 .navbar.on-dark.scrolled .nav-icon-btn {
@@ -821,7 +728,7 @@ const vClickOutside = {
   }
 
   .logo {
-    font-size: 23px;
+    font-size: 21px;
   }
 
   .nav-links {
@@ -852,7 +759,8 @@ const vClickOutside = {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-group__chev,
-  .nav-pill,
+  .nav-link::after,
+  .nav-icon-btn,
   .search-overlay {
     transition: none;
     animation: none;
