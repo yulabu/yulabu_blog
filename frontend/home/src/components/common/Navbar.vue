@@ -89,13 +89,14 @@
       </button>
 
       <button
-        class="nav-icon-btn"
+        class="nav-icon-btn nav-theme-btn"
         type="button"
         aria-label="切换主题"
         title="切换昼夜"
         @click="uiStore.toggleTheme"
       >
-        <AppIcon v-if="isMounted" :icon="themeIcon" />
+        <AppIcon icon="material-symbols:dark-mode" class="nav-theme__icon nav-theme__icon--moon" />
+        <AppIcon icon="material-symbols:light-mode" class="nav-theme__icon nav-theme__icon--sun" />
       </button>
 
       <button
@@ -155,7 +156,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { navigate } from 'astro:transitions/client'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import NavDirectory from '@/components/common/NavDirectory.vue'
@@ -189,16 +190,10 @@ const indicatorRef = ref(null)
 const path = ref(props.currentPath)
 const darkPage = ref(props.darkPage)
 
-// 水合稳态初值：SSR 与客户端首帧渲染必须一致，客户端专属状态（主题）在 onMounted 更新
+// 水合稳态初值：SSR 与客户端首帧渲染必须一致，客户端专属状态在 onMounted 更新
 const searchInput = ref('')
 const searchOpen = ref(false)
 const searchInputRef = ref(null)
-
-const isMounted = ref(false)
-const themeIcon = computed(() => {
-  if (!isMounted.value) return ''
-  return uiStore.theme === 'light' ? 'material-symbols:dark-mode' : 'material-symbols:light-mode'
-})
 
 // 分组下拉 / 全屏目录
 const openGroupKey = ref(null)
@@ -316,12 +311,26 @@ function updateIndicator() {
   indicatorRef.value.style.width = `${rect.width}px`
 }
 
+let indicatorRaf = 0
+
+function scheduleIndicatorSync() {
+  if (indicatorRaf) cancelAnimationFrame(indicatorRaf)
+  nextTick(() => {
+    updateIndicator()
+    // 软导航或字体刚替换后补量一帧，防止胶囊停在旧宽度或中途坐标
+    indicatorRaf = requestAnimationFrame(() => {
+      indicatorRaf = 0
+      updateIndicator()
+    })
+  })
+}
+
 function setupNavObserver() {
   if (!navLinksRef.value) return
-  nextTick(updateIndicator)
+  scheduleIndicatorSync()
   resizeObserver?.disconnect()
   if (typeof ResizeObserver === 'function') {
-    resizeObserver = new ResizeObserver(() => nextTick(updateIndicator))
+    resizeObserver = new ResizeObserver(scheduleIndicatorSync)
     resizeObserver.observe(navLinksRef.value)
   }
 }
@@ -336,7 +345,7 @@ function syncPageContext() {
     document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
   const q = new URLSearchParams(window.location.search).get('q')
   searchInput.value = q || ''
-  nextTick(updateIndicator)
+  scheduleIndicatorSync()
   handleScroll()
 }
 
@@ -348,14 +357,16 @@ watch(path, () => {
   closeGroup()
   closeSearch()
   closeDirectory()
-  nextTick(updateIndicator)
+  scheduleIndicatorSync()
   handleScroll()
 })
 
 onMounted(() => {
-  isMounted.value = true
   hoverable.value = window.matchMedia('(hover: hover)').matches
   syncPageContext()
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(scheduleIndicatorSync).catch(() => {})
+  }
   window.addEventListener('scroll', handleScroll, { passive: true })
   document.addEventListener('astro:after-swap', syncPageContext)
   document.addEventListener('astro:page-load', syncPageContext)
@@ -364,6 +375,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearTimeout(groupTimer)
+  if (indicatorRaf) cancelAnimationFrame(indicatorRaf)
   resizeObserver?.disconnect()
   window.removeEventListener('scroll', handleScroll)
   document.removeEventListener('astro:after-swap', syncPageContext)
@@ -605,6 +617,43 @@ const vClickOutside = {
 .nav-icon-btn.active {
   background: var(--color-primary);
   color: #fff;
+}
+
+/* 主题切换双图标常驻，跟 html[data-theme] 切换，首帧不闪空圆 */
+.nav-theme-btn {
+  position: relative;
+}
+
+.nav-theme__icon {
+  position: absolute;
+  font-size: 17px;
+  transition: opacity 0.25s ease, transform 0.35s var(--ease-standard);
+}
+
+.nav-theme__icon--moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.nav-theme__icon--sun {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.55);
+}
+
+:global(html[data-theme='dark'] .nav-theme__icon--moon) {
+  opacity: 0;
+  transform: rotate(45deg) scale(0.55);
+}
+
+:global(html[data-theme='dark'] .nav-theme__icon--sun) {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-theme__icon {
+    transition: none;
+  }
 }
 
 .nav-menu-btn {

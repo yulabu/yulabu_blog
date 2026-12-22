@@ -155,7 +155,8 @@ const year = new Date().getFullYear()
     }
 
     .site-footer__inner {
-      padding: 20px var(--page-padding);
+      /* 避让窄屏右下角悬浮音乐迷你条（高 48px + 距底 14px） */
+      padding: 20px var(--page-padding) calc(80px + env(safe-area-inset-bottom, 0px));
       gap: 12px;
     }
   }

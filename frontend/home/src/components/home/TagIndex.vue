@@ -358,8 +358,8 @@ onMounted(() => {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 40px), rgba(0, 0, 0, 0.45) calc(100% - 14px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), rgba(0, 0, 0, 0.45) calc(100% - 14px), transparent);
   }
 
   .tag-index__scroll::-webkit-scrollbar {

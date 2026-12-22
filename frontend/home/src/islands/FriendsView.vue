@@ -1,5 +1,5 @@
 <template>
-  <main class="friends-main">
+  <main ref="mainEl" class="friends-main">
     <GlassPanel class="friends-panel">
 
       <Skeleton v-if="loading" variant="card" :count="3" />
@@ -45,6 +45,7 @@
           <img
             v-if="link.avatar && !failedAvatars.has(link.avatar)"
             :src="link.avatar"
+            alt=""
             class="card-avatar"
             loading="lazy"
             @error="failedAvatars.add(link.avatar)"
@@ -169,6 +170,19 @@ const loading = ref(!links.value.length)
 const error = ref('')
 // 外链图加载失败的 URL（回落站名首字；友链图片一律外链，防盗链/死链不可避免）
 const failedAvatars = ref(new Set())
+const mainEl = ref(null)
+
+// 水合前就已失败的外链图不会再补发 error 事件，挂载后补扫一遍
+function sweepBrokenImages() {
+  const imgs = mainEl.value?.querySelectorAll('.preview-img, .card-avatar')
+  if (!imgs) return
+  for (const img of imgs) {
+    const src = img.getAttribute('src')
+    if (src && img.complete && img.naturalWidth === 0) {
+      failedAvatars.value.add(src)
+    }
+  }
+}
 
 // 大封面取图：背景图优先，无背景图时用头像顶上（头像同时在左下角圆形展示）
 function coverSrc(link) {
@@ -204,6 +218,7 @@ async function loadFirstPaint() {
 }
 
 onMounted(() => {
+  sweepBrokenImages()
   if (props.initialLinks.length) silentSync()
   else loadFirstPaint()
 })
