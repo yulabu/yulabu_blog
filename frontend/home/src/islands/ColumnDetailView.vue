@@ -54,7 +54,7 @@
         </ContentState>
 
         <ol v-else class="cd-tracks__list">
-          <li v-for="(post, index) in column.posts" :key="post.id" class="track">
+          <li v-for="(post, index) in column.posts" :key="post.id" class="track" data-reveal>
             <a class="track__link" :href="`/post/${post.id}`" @click="markPostSplash(post)">
               <span class="track__num" aria-hidden="true">
                 {{ String(index + 1).padStart(2, '0') }}

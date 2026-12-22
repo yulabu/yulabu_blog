@@ -1,0 +1,91 @@
+/* ============================================================
+ * 站内换页与滚动出现
+ * 内页软导航：旧页内容淡出、新页内容轻轻上浮淡入。
+ * 滚动出现：带 data-reveal 的元素进入视口时柔和出现（状态由 utils/scrollReveal.ts 写入）。
+ * ============================================================ */
+
+/* 站内换页退场 / 进场：只动页面内容，固定底图与导航保持不动 */
+html[data-page-leaving='out'] .page-frame,
+html[data-page-leaving='out'] .not-found,
+html[data-page-leaving='out'] .site-footer {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition: opacity 0.13s ease-in, transform 0.13s ease-in;
+  pointer-events: none;
+}
+
+/* backwards 而非 both：动画结束立刻撤掉 transform，不给 .page-frame 留持久包含块（保护 sticky 与 fixed） */
+html[data-page-enter='in'] .page-frame,
+html[data-page-enter='in'] .not-found,
+html[data-page-enter='in'] .site-footer {
+  animation: yulabu-page-in 0.3s var(--ease-standard) backwards;
+}
+
+@keyframes yulabu-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 滚动出现：未进入视口前先藏起；JS 接管前元素默认正常显示，无 JS 也不会空白 */
+[data-reveal-state='pending'] {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y, 14px), 0);
+}
+
+/* 键盘聚焦/页内查找滚到还没出现的元素时，先直接露出来 */
+[data-reveal-state='pending']:focus,
+[data-reveal-state='pending']:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
+/* backwards：delay 期间保持起势，落定后交还 transform 给 hover / 拍立得倾角 */
+[data-reveal-state='in'] {
+  animation: yulabu-reveal-in 0.62s var(--ease-standard) backwards;
+  animation-delay: calc(var(--reveal-order, 0) * 55ms);
+}
+
+@keyframes yulabu-reveal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--reveal-y, 14px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --reveal-y: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-page-leaving='out'] .page-frame,
+  html[data-page-leaving='out'] .not-found,
+  html[data-page-leaving='out'] .site-footer,
+  html[data-page-enter='in'] .page-frame,
+  html[data-page-enter='in'] .not-found,
+  html[data-page-enter='in'] .site-footer {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+    pointer-events: auto !important;
+  }
+
+  [data-reveal-state='pending'],
+  [data-reveal-state='in'] {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

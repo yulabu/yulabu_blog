@@ -137,6 +137,8 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
     <script>
       import { useAnimatedCursor } from '@/composables/useAnimatedCursor'
       import { useAutoTheme } from '@/composables/useAutoTheme'
+      import { initInnerPageTransition } from '@/utils/innerPageTransition'
+      import { initScrollReveal } from '@/utils/scrollReveal'
       import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
 
       const cursor = useAnimatedCursor()
@@ -144,6 +146,8 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
 
       initPageRevealLinks()
       playPageRevealArrival()
+      initInnerPageTransition()
+      initScrollReveal()
 
       function startEffects() {
         // armCursors 而非 initCursors：首次指针交互才真正拉 .ani 并生成光标样式

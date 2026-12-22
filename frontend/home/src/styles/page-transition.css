@@ -1,14 +1,10 @@
 /* ============================================================
- * 换页过渡的兜底
+ * 清零浏览器原生 View Transitions 动画。
  *
- * 换页动效由「常驻刊头（PageFrame header + transition:persist）」的 CSS 状态过渡
- * 负责：full / two-thirds / half 之间改 data-state，高度/字号/padding 走 transition。
- * 所以这里把 ClientRouter 的 View Transitions 动画清零：
- *   · 支持 VT 的浏览器：不让浏览器快照再动一次，避免和刊头的过渡叠成两段；
- *   · 不支持 VT 的浏览器：Layout 的 ClientRouter 用 fallback="swap" 直接换页。
- *
- * 实测背景：用户的内嵌 webview 里 startViewTransition 会直接 abort
- * （InvalidStateError），VT 方案在那里完全不可见；刊头的 CSS 过渡则能正常播。
+ * 用户的内嵌 webview 里 startViewTransition 会直接 abort（InvalidStateError），
+ * 站内换页统一走自定义 CSS 过渡（page-motion.css + utils/innerPageTransition.ts），
+ * 封面 ↔ 内页走圆形幕布（page-reveal.css + utils/pageReveal.ts）。
+ * 这里让支持 VT 的浏览器也不再播原生快照动画，避免与自定义过渡叠加。
  * 本文件必须无 layer（VT 伪元素规则不被 Tailwind 层影响）。
  * ============================================================ */
 

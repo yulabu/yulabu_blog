@@ -56,6 +56,7 @@
                   :key="post.id"
                   class="post-row"
                   :href="`/post/${post.id}`"
+                  data-reveal
                   @click="markPostSplash(post)"
                 >
                   <span class="post-day">

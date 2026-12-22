@@ -11,6 +11,7 @@
     v-else
     class="cd-item"
     :class="{ 'cd-item--hero': hero }"
+    :data-reveal="hero ? undefined : ''"
     :href="hero ? undefined : `/columns/${column.id}`"
     :aria-label="hero ? undefined : `${column.name}，${column.post_count} 篇文章`"
     @click="onPick"

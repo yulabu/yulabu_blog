@@ -27,6 +27,7 @@
           :href="link.url"
           target="_blank"
           rel="noopener noreferrer"
+          data-reveal
         >
           <div class="card-preview">
             <img
@@ -64,7 +65,7 @@
 
       <!-- 「添加我到你的友链」信息卡：站长自己的站点信息，是静态内容（同 PersonalCard
            的个人介绍做法），不进后端、不参与取数与降级 -->
-      <footer class="friend-me">
+      <footer class="friend-me" data-reveal>
         <div class="friend-me__head">
           <AppIcon icon="material-symbols:lightbulb-outline" class="friend-me__bulb" />
           <div>
@@ -99,7 +100,7 @@
 
       <!-- 「如何申请友链」：站长联系方式是静态内容（邮箱与 SiteFooter 同源），
            我的链接即信息卡展示的主域，不进后端、不参与取数与降级 -->
-      <footer class="friend-apply">
+      <footer class="friend-apply" data-reveal>
         <span class="friend-apply__icon">
           <AppIcon icon="mdi:account-heart" />
         </span>

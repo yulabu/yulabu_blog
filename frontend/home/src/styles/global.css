@@ -22,6 +22,8 @@
 @import './page-transition.css';
 /* 封面 ↔ 内页换页幕布（圆形幕布 + 水波光晕） */
 @import './page-reveal.css';
+/* 站内换页轻过渡与滚动出现 */
+@import './page-motion.css';
 
 /* 暗色变体跟随既有 html[data-theme] 机制（不引入 .dark class，
    不改 Layout 首帧内联脚本与 stores/ui.ts）。颜色本身走令牌自动翻转，

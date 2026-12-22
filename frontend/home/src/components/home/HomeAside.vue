@@ -4,7 +4,7 @@
     数据：blog.astro 构建期烘焙，组件挂载后按指纹静默对账（发新日记/专栏无需重建）。
   -->
   <aside class="home-aside" aria-label="近影与专栏">
-    <div v-if="diaryItems.length" class="home-aside__panel">
+    <div v-if="diaryItems.length" class="home-aside__panel" data-reveal>
       <div class="home-aside__head">
         <b>近影</b>
         <span>Recent frames</span>
@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <div v-if="columnItems.length" class="home-aside__panel">
+    <div v-if="columnItems.length" class="home-aside__panel" data-reveal>
       <div class="home-aside__head">
         <b>专栏</b>
         <span>Collections</span>

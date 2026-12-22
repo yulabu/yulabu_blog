@@ -45,7 +45,7 @@
           </div>
         </article>
 
-        <nav v-if="prevPost || nextPost" class="chapter-row">
+        <nav v-if="prevPost || nextPost" class="chapter-row" data-reveal>
           <a
             v-if="prevPost"
             class="chapter-link prev"
@@ -70,7 +70,7 @@
           </a>
         </nav>
 
-        <aside class="share-banner">
+        <aside class="share-banner" data-reveal>
           <span class="share-banner__icon">
             <AppIcon icon="material-symbols:share" />
           </span>

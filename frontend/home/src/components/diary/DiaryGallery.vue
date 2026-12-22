@@ -18,6 +18,7 @@
         :key="diary.id"
         class="diary-gallery__item"
         :class="{ 'is-active': index === activeIndex }"
+        data-reveal
       >
         <DiaryPrint :diary="diary" :index="index" @open="onOpen(index, $event)" />
       </li>

@@ -46,6 +46,7 @@
         :key="post.id"
         class="post-card"
         :href="`/post/${post.id}`"
+        data-reveal
         @click="markPostSplash(post)"
       >
         <div class="post-thumb" :class="{ 'is-empty': !post.cover }">
