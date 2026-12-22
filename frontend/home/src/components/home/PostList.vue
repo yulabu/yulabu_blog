@@ -61,7 +61,6 @@
             decoding="async"
           />
           <AppIcon v-else icon="material-symbols:article-outline" class="post-thumb__empty-icon" />
-          <span class="post-idx">{{ formatIndex(index) }}</span>
         </div>
         <div class="post-body">
           <div class="post-meta">
@@ -134,11 +133,6 @@ const page = ref(1)
 const totalPages = ref(baked.totalPages ?? 1)
 const panelEl = ref(null)
 let fetchToken = 0
-
-// 编号跨页连续（第 2 页是 09–16），而不是每页都从 01 重来
-function formatIndex(index) {
-  return String((page.value - 1) * PAGE_SIZE + index + 1).padStart(2, '0')
-}
 
 const hasFilter = computed(() => props.categoryId !== null || props.searchQuery !== '')
 
@@ -386,26 +380,12 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   color: rgba(var(--color-primary-rgb), 0.48);
 }
 
-.post-idx {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: rgba(8, 32, 16, 0.5);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  font-family: var(--font-ui);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-
 .post-body {
   min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding: 2px 2px 2px 0;
 }
 
 .post-meta {
@@ -462,13 +442,6 @@ watch(() => [props.categoryId, props.searchQuery], () => {
     flex-basis: 112px;
     width: 112px;
     height: 86px;
-  }
-
-  .post-idx {
-    left: 6px;
-    top: 6px;
-    padding: 1px 5px;
-    font-size: 9px;
   }
 
   .post-meta {

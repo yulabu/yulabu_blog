@@ -457,6 +457,7 @@ onUnmounted(() => {
 
 /* ========== 文章纸面：半透明纸白玻璃卡 ========== */
 .article-sheet {
+  min-width: 0;
   padding: 34px 40px 40px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
@@ -498,15 +499,20 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-preview) {
+  /* width: 100% + min-width: 0：防止 .md-editor（column flex）在 margin: 0 auto 下
+     关闭 stretch 后被长代码块/长链接的 min-content 撑宽溢出卡片 */
+  width: 100%;
+  min-width: 0;
+  max-width: 720px;
+  margin: 0 auto;
   font-size: 17px;
-  line-height: 1.9;
+  line-height: 1.92;
   color: var(--color-text);
   word-break: break-word;
+  overflow-wrap: break-word;
 }
 
-/* 文楷必须逐元素落到正文子树上：站点 reset 的 `* { font-family: sans-serif }`
-   是直接声明在每个元素上的（global.css @layer base），会盖掉从容器继承的字体。
-   排除 code/pre/kbd（保留等宽）与代码块头栏（UI 标签用系统栈） */
+/* 正文子树统一落文楷（覆盖 md-editor 库默认值），排除代码与代码块头栏 */
 .post-prose :deep(.md-editor-preview *) {
   font-family: var(--font-kai);
 }
@@ -544,10 +550,19 @@ onUnmounted(() => {
   scroll-margin-top: 96px;
 }
 
-.post-prose :deep(.md-editor-preview h1) { font-size: 26px; margin: 36px 0 14px; }
-.post-prose :deep(.md-editor-preview h2) { font-size: 22px; margin: 40px 0 14px; }
-.post-prose :deep(.md-editor-preview h3) { font-size: 18px; margin: 30px 0 10px; }
-.post-prose :deep(.md-editor-preview h4) { font-size: 17px; margin: 24px 0 10px; }
+.post-prose :deep(.md-editor-preview h1) { font-size: 26px; margin: 38px 0 14px; }
+.post-prose :deep(.md-editor-preview h2) { font-size: 23px; margin: 44px 0 16px; }
+.post-prose :deep(.md-editor-preview h3) {
+  font-size: 19px;
+  margin: 34px 0 12px;
+  padding-left: 11px;
+  border-left: 3px solid rgba(var(--color-primary-rgb), 0.55);
+}
+.post-prose :deep(.md-editor-preview h4) {
+  font-size: 17px;
+  margin: 26px 0 10px;
+  color: var(--color-primary-hover);
+}
 .post-prose :deep(.md-editor-preview > h1:first-child),
 .post-prose :deep(.md-editor-preview > h2:first-child) { margin-top: 0; }
 
@@ -560,6 +575,7 @@ onUnmounted(() => {
   color: var(--color-primary);
   text-decoration: none;
   border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.35);
+  overflow-wrap: anywhere;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -589,10 +605,10 @@ onUnmounted(() => {
 
 .post-prose :deep(.md-editor-preview blockquote) {
   margin: 0 0 18px;
-  padding: 12px 18px;
-  border-left: 3px solid rgba(var(--color-primary-rgb), 0.35);
-  border-radius: 0;
-  background: rgba(var(--color-primary-rgb), 0.06);
+  padding: 13px 18px;
+  border-left: 3px solid rgba(var(--color-gold-rgb), 0.8);
+  border-radius: 0 var(--radius-media) var(--radius-media) 0;
+  background: rgba(var(--color-gold-rgb), 0.08);
   color: var(--color-heading);
 }
 
@@ -612,15 +628,16 @@ onUnmounted(() => {
 .post-prose :deep(.md-editor-preview :not(pre) > code) {
   font-size: 0.9em;
   padding: 2px 6px;
-  border-radius: 3px;
-  background: rgba(var(--color-primary-rgb), 0.12);
+  border-radius: var(--radius-control);
+  background: rgba(var(--color-primary-rgb), 0.11);
   color: var(--color-heading);
 }
 
 /* 代码块：只有一层浅底 + 一条头栏发丝线，不再叠卡片阴影 */
 .post-prose :deep(.md-editor-code) {
+  max-width: 100%;
   margin: 20px 0;
-  border-radius: 4px;
+  border-radius: var(--radius-media);
   overflow: hidden;
   background: var(--bg-code);
 }
@@ -634,7 +651,9 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-code pre) {
+  max-width: 100%;
   margin: 0;
+  overflow-x: auto;
   background: transparent;
 }
 
@@ -671,7 +690,7 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-preview img) {
-  border-radius: 4px;
+  border-radius: var(--radius-media);
 }
 
 .post-prose :deep(.md-editor-preview figure) {

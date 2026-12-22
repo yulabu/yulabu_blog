@@ -16,22 +16,24 @@ interface Props {
 const { kicker, title, text } = Astro.props
 ---
 
-<article class="stub-page" data-reveal>
+<main class="stub-page" data-reveal>
   <p class="stub-kicker">{kicker}</p>
   <h1 class="stub-title">{title}</h1>
+  <span class="stub-divider" aria-hidden="true"></span>
   <p class="stub-text">{text}</p>
   <a class="stub-back" href="/diary">先去记忆画廊看看 <span aria-hidden="true">→</span></a>
-</article>
+</main>
 
 <style>
   .stub-page {
-    width: min(900px, calc(100% - 32px));
-    margin: 108px auto 64px;
-    padding: 42px var(--page-padding) 54px;
+    width: min(860px, calc(100% - 32px));
+    margin: 120px auto 128px;
+    padding: 56px var(--page-padding) 62px;
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-card);
     background: var(--glass-bg);
     box-shadow: var(--glass-shadow);
+    text-align: center;
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
     backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
   }
@@ -41,8 +43,8 @@ const { kicker, title, text } = Astro.props
     font-size: 11px;
     font-style: italic;
     font-weight: 600;
-    letter-spacing: 0.22em;
-    color: var(--color-primary);
+    letter-spacing: 0.24em;
+    color: var(--color-primary-hover);
   }
 
   .stub-title {
@@ -54,9 +56,17 @@ const { kicker, title, text } = Astro.props
     color: var(--color-heading);
   }
 
+  .stub-divider {
+    display: block;
+    width: 48px;
+    height: 1px;
+    margin: 18px auto 0;
+    background: linear-gradient(90deg, transparent, rgba(var(--color-gold-rgb), 0.75), transparent);
+  }
+
   .stub-text {
     max-width: 34em;
-    margin-top: 12px;
+    margin: 16px auto 0;
     font-family: var(--font-kai);
     font-size: 14px;
     line-height: 1.9;

@@ -448,7 +448,7 @@ onMounted(() => {
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 3px;
+  border-radius: var(--radius-media);
   box-shadow: 0 10px 20px -14px rgba(var(--color-heading-rgb), 0.55);
   transition: transform 0.25s var(--ease-standard);
 }
@@ -513,12 +513,13 @@ onMounted(() => {
   }
 
   .home-aside__cols {
-    display: flex;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 210px));
+    gap: 14px;
   }
 
   .home-aside__col {
-    width: 120px;
+    width: auto;
   }
 }
 
