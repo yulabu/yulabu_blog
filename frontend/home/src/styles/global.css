@@ -35,10 +35,11 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: sans-serif;
   }
 
   body {
+    /* 默认界面字体放在 body 上由组件自然继承，避免未显式声明 font-family 的元素掉回裸 sans-serif */
+    font-family: var(--font-ui);
     /* body 也要有底色：页面主底色虽由 .page-frame / .site-page-frame 提供，但页脚
        在它们之外，且 .site-footer 是 margin-top 进入的 —— 外边距区域没有任何不透明
        容器覆盖，body 透明就会透出浏览器画布（实测：footer 上方一条 48px 的浅色/黑色
@@ -47,5 +48,12 @@
     background-color: var(--bg-page);
     background-size: cover;
     overflow-x: hidden;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 }

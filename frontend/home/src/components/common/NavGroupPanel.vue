@@ -59,7 +59,7 @@ defineEmits(['close'])
   max-width: calc(100vw - 32px);
   padding: 6px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(24px) saturate(1.06);

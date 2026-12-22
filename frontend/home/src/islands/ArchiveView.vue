@@ -208,7 +208,7 @@ onMounted(() => {
 
 .archive-card {
   padding: 20px 32px 24px;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   /* 全局 reset 给所有元素设了 sans-serif；这里把整张索引的默认字体
      拉回站点 UI 栈，具体标题/日期/花体再由各自规则覆盖 */
   font-family: var(--font-ui);

@@ -30,8 +30,8 @@
   --breakpoint-lg: 64rem;
 
   /* 字体：文楷用于标题/正文（自托管，Layout 非阻塞加载），正文 UI 用系统中文栈 */
-  --font-kai: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-ui: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-kai: 'LXGW WenKai', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-ui: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 
   /* 动效：全站事实标准缓动（PersonalCard/PostList/DiaryBook 等多位移动画共用的
      同一条贝塞尔）→ 生成 ease-standard 工具类 */
@@ -78,10 +78,18 @@
 :root {
   --page-padding: 24px;
 
+  /* 统一圆角尺度：柔和但不幼稚，配合文楷与纳西妲画风 */
+  --radius-card: 12px;
+  --radius-media: 8px;
+  --radius-control: 6px;
+
   --color-primary-rgb: 32, 114, 62;
   --color-accent-rgb: 48, 136, 99;
   --color-heading-rgb: 18, 74, 43;
   --color-danger-rgb: 200, 80, 80;
+  /* 萤火暖金：克制的第二点缀色，呼应净善宫微光与换页水波 */
+  --color-gold-rgb: 196, 154, 68;
+  --color-gold: rgb(196, 154, 68);
 
   --bg-page: rgb(213, 241, 217);
   --bg-card: rgb(252, 254, 249);
@@ -102,12 +110,12 @@
   --navbar-bg: rgba(252, 254, 249, 0.86);
   --navbar-border: rgba(255, 255, 255, 0.56);
 
-  /* 一图流玻璃卡：压在固定风景图上的纸白半透明卡 */
-  --glass-bg: rgba(252, 254, 249, 0.82);
-  --glass-bg-strong: rgba(252, 254, 249, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.66);
-  --glass-shadow: 0 20px 44px -28px rgba(7, 36, 18, 0.55), 0 2px 8px rgba(7, 36, 18, 0.06);
-  --glass-shadow-hover: 0 26px 48px -28px rgba(7, 36, 18, 0.6), 0 3px 10px rgba(7, 36, 18, 0.07);
+  /* 一图流玻璃卡：温润纸白半透明卡，压住底层小屋/窗格高对比细节 */
+  --glass-bg: rgba(252, 254, 249, 0.89);
+  --glass-bg-strong: rgba(255, 255, 252, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-shadow: 0 18px 40px -26px rgba(10, 44, 22, 0.42), 0 2px 10px rgba(10, 44, 22, 0.05);
+  --glass-shadow-hover: 0 24px 46px -26px rgba(10, 44, 22, 0.48), 0 4px 12px rgba(10, 44, 22, 0.07);
   --glass-blur: 14px;
 
   /* 封面 ↔ 内页换页幕布：白天暖纸白 + 暖金水波光晕 */
@@ -173,6 +181,8 @@
   --color-primary-rgb: 126, 174, 128;
   --color-accent-rgb: 122, 166, 153;
   --color-heading-rgb: 236, 240, 234;
+  --color-gold-rgb: 222, 190, 118;
+  --color-gold: rgb(222, 190, 118);
 
   /* 樱花花瓣：暗色底上亮粉刺眼，整体降明度，但因底色很暗需比亮色模式留更多不透明度 */
   --color-sakura-light: rgb(238, 186, 203);
@@ -195,8 +205,8 @@
   --navbar-border: rgba(225, 235, 228, 0.12);
 
   /* 暗色玻璃卡：压在小镇夜景上，透明度略压实保证次要文字可读 */
-  --glass-bg: rgba(27, 37, 31, 0.86);
-  --glass-bg-strong: rgba(26, 36, 30, 0.92);
+  --glass-bg: rgba(26, 36, 30, 0.88);
+  --glass-bg-strong: rgba(29, 41, 34, 0.93);
   --glass-border: rgba(225, 235, 228, 0.14);
   --glass-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.18);
   --glass-shadow-hover: 0 28px 52px -28px rgba(0, 0, 0, 0.78), 0 3px 10px rgba(0, 0, 0, 0.22);
@@ -209,8 +219,11 @@
   /* 暗色木架：专栏 CD 收藏架仍在用 */
   --shelf-ledge: rgb(78, 67, 52);
 
-  /* 暗色只压墙、光池与影子。--paper-* / --gallery-print / --gallery-tape-* /
-     --notebook-* 刻意不在暗色覆盖：纸与胶带是恒定白天材质，回落到 :root 值。 */
+  /* 暗色下相纸与信纸轻降明度、保留暖米感（像夜灯下的纸，不刺眼）；
+     --paper-* 墨色与胶带仍不翻转，在暖米纸上维持 AA 对比度 */
+  --gallery-print: rgb(228, 223, 212);
+  --notebook-paper: rgb(232, 227, 214);
+  --notebook-paper-2: rgb(222, 216, 200);
   --gallery-wall-light: rgba(190, 225, 200, 0.07);
   --gallery-wall-light-2: rgba(190, 225, 200, 0.05);
   --gallery-wall-fiber: rgba(0, 0, 0, 0.02);

@@ -27,25 +27,39 @@ const { eyebrow = '', title, subtitle = '' } = Astro.props
     color: #f4fbf3;
   }
 
+  /* 无框柔暗光晕垫在标题背后，防止白天亮色雾气与树梢吃掉白字 */
+  .page-head::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 58%;
+    width: min(680px, 92vw);
+    height: 150px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(6, 26, 15, 0.34) 0%, rgba(6, 26, 15, 0.14) 48%, transparent 74%);
+    z-index: -1;
+  }
+
   .page-head__eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 9px;
     margin: 0;
-    color: rgba(240, 251, 242, 0.84);
+    color: rgba(252, 248, 232, 0.92);
     font-family: var(--font-ui);
     font-size: 10.5px;
     letter-spacing: 0.3em;
     text-transform: uppercase;
-    text-shadow: 0 1px 10px rgba(5, 24, 12, 0.4);
+    text-shadow: 0 1px 12px rgba(5, 24, 12, 0.55);
   }
 
   .page-head__eyebrow::before,
   .page-head__eyebrow::after {
     content: '';
-    width: 22px;
+    width: 24px;
     height: 1px;
-    background: rgba(240, 251, 242, 0.5);
+    background: rgba(var(--color-gold-rgb), 0.72);
   }
 
   .page-head__title {
@@ -55,17 +69,17 @@ const { eyebrow = '', title, subtitle = '' } = Astro.props
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.08em;
-    color: #f4fbf3;
-    text-shadow: 0 3px 26px rgba(5, 24, 12, 0.55), 0 1px 3px rgba(5, 24, 12, 0.35);
+    color: #f7fcf5;
+    text-shadow: 0 3px 26px rgba(5, 24, 12, 0.62), 0 1px 4px rgba(5, 24, 12, 0.42);
   }
 
   .page-head__subtitle {
     margin: 0;
-    color: rgba(242, 252, 243, 0.92);
+    color: rgba(248, 253, 246, 0.96);
     font-family: var(--font-kai);
     font-size: 15px;
     letter-spacing: 0.12em;
-    text-shadow: 0 2px 14px rgba(5, 24, 12, 0.5);
+    text-shadow: 0 2px 16px rgba(5, 24, 12, 0.68), 0 1px 2px rgba(5, 24, 12, 0.42);
   }
 
   @media (max-width: 768px) {

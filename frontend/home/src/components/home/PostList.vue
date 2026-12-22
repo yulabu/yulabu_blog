@@ -300,7 +300,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   gap: 4px;
   padding: 6px 9px;
   border: 1px solid rgba(var(--color-primary-rgb), 0.18);
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   background: rgba(var(--color-primary-rgb), 0.08);
   color: var(--color-text);
   font-size: 11px;
@@ -335,7 +335,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   margin-bottom: 12px;
   padding: 12px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
@@ -362,7 +362,7 @@ watch(() => [props.categoryId, props.searchQuery], () => {
   width: 176px;
   height: 112px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-media);
   background: rgba(var(--color-primary-rgb), 0.08);
   display: flex;
   align-items: center;

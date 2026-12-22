@@ -158,7 +158,7 @@ onUnmounted(() => {
   height: 48px;
   padding: 0 12px 0 0;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   box-shadow: var(--glass-shadow);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.06);

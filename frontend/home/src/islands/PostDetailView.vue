@@ -459,7 +459,7 @@ onUnmounted(() => {
 .article-sheet {
   padding: 34px 40px 40px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
@@ -695,7 +695,7 @@ onUnmounted(() => {
   min-width: 0;
   padding: 12px 16px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   box-shadow: 0 12px 26px -20px var(--shadow-color);
   -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -750,7 +750,7 @@ onUnmounted(() => {
   gap: 16px;
   padding: 18px 20px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
@@ -818,7 +818,7 @@ onUnmounted(() => {
   max-height: calc(100vh - 112px);
   padding: 14px 10px 12px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);

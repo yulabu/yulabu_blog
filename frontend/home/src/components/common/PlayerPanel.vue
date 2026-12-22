@@ -155,7 +155,7 @@ function onVolumeChange(e) {
   padding: 16px 18px 14px;
   overflow: hidden;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--panel-surface);
   box-shadow: var(--panel-shadow), inset 0 1px 0 var(--panel-highlight);
   backdrop-filter: blur(18px);

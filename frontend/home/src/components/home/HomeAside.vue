@@ -252,7 +252,7 @@ onMounted(() => {
 .home-aside__panel {
   padding: 12px 12px 14px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);

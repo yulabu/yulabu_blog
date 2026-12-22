@@ -231,7 +231,7 @@ onMounted(() => {
 
 .friends-panel {
   padding: 24px 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
 }
 
 /* ---- 头部：图标 + 标题/副标题 + 右侧人数徽标 ---- */
@@ -291,7 +291,7 @@ onMounted(() => {
 }
 
 .friend-card {
-  border-radius: 4px;
+  border-radius: var(--radius-media);
   overflow: hidden;
   text-decoration: none;
   transition: transform 0.25s, box-shadow 0.25s;

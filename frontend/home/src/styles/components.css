@@ -8,7 +8,7 @@
   /* 一图流玻璃卡：压在固定风景图上的纸白半透明卡（亮暗令牌自动翻转） */
   .glass {
     border: 1px solid var(--glass-border);
-    border-radius: 6px;
+    border-radius: var(--radius-card);
     background: var(--glass-bg);
     box-shadow: var(--glass-shadow);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);

@@ -138,7 +138,7 @@ onUnmounted(() => {
   width: 38px;
   height: 38px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-media);
   background: var(--glass-bg);
   color: var(--color-heading);
   box-shadow: 0 12px 26px -18px rgba(7, 36, 18, 0.55);

@@ -288,7 +288,7 @@ function onVolume(e) {
   width: min(330px, calc(100vw - 28px));
   padding: 14px 15px 13px;
   border: 1px solid rgba(255, 253, 244, 0.22);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: rgba(8, 24, 16, 0.5);
   box-shadow:
     0 24px 60px -28px rgba(0, 0, 0, 0.75),

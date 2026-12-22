@@ -477,7 +477,7 @@ const vClickOutside = {
   height: 32px;
   padding: 0 9px;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   background: none;
   font-family: var(--font-kai);
   font-size: 15px;
@@ -552,7 +552,7 @@ const vClickOutside = {
   z-index: 0;
   width: 0;
   height: 32px;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   background: rgba(255, 255, 255, 0.18);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
   opacity: 0;
@@ -723,7 +723,7 @@ const vClickOutside = {
   width: min(560px, calc(100vw - 32px));
   padding: 16px 20px 12px;
   border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg-strong);
   color: var(--color-text);
   box-shadow: 0 30px 80px -32px rgba(0, 0, 0, 0.6);

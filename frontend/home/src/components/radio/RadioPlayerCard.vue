@@ -277,7 +277,7 @@ function onVolume(event) {
   padding: 24px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .16);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .015) 46%, rgba(255, 255, 255, .05)),
     var(--radio-card-bg, rgba(8, 20, 15, .56));

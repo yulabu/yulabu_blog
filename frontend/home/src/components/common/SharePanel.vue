@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
   max-height: 92vh;
   overflow-y: auto;
   padding: 18px 18px 20px;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: #fff;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 }
