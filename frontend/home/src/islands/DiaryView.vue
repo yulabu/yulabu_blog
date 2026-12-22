@@ -33,10 +33,12 @@
       />
     </template>
 
-    <!-- 日记本浮层：点照片 → 冲印从墙上飞到屏幕中央 → 封面翻开 -->
+    <!-- 日记展开卡：自适应左图右文明信片画册卡 -->
     <DiaryNotebook
       v-if="activeDiary"
       :diary="activeDiary"
+      :index="activeIndex"
+      :total="diaries.length"
       :origin-rect="originRect"
       :has-prev="activeIndex > 0"
       :has-next="activeIndex < diaries.length - 1"

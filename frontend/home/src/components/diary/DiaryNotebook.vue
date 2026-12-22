@@ -9,82 +9,87 @@
         aria-labelledby="diary-nb-title"
         @click.self="close"
       >
-        <div class="nb__stage">
-          <div
-            ref="bookEl"
-            class="nb__book"
-            :class="{ 'is-ready': ready, 'is-rest': resting, 'is-flying': flying, 'is-printing': printing }"
-            tabindex="-1"
-          >
-            <!-- 纸面背景层：装订侧压痕 + 打孔 -->
-            <div class="nb__paper" aria-hidden="true">
-              <span class="nb__binding">
-                <span v-for="n in 5" :key="n" class="nb__hole"></span>
-              </span>
-            </div>
+        <div
+          ref="cardEl"
+          class="nb__card"
+          :class="{
+            'is-ready': ready,
+            'is-rest': resting,
+            'is-photo-only': layoutMode === 'photo-only',
+            'is-text-only': layoutMode === 'text-only'
+          }"
+          tabindex="-1"
+          @pointerdown="onPointerDown"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerCancel"
+        >
+          <button class="nb__close" type="button" aria-label="关闭" @click="close">
+            <AppIcon icon="material-symbols:close" class="nb__close-icon" />
+          </button>
 
-            <div ref="scrollEl" class="nb__scroll">
-              <Transition :name="slideName" mode="out-in">
-                <article :key="diary.id" class="nb__leaf">
-                  <header class="nb__head">
-                    <span class="nb__date">{{ longDate }}</span>
-                    <span class="nb__weekday">{{ weekday }}</span>
-                    <span v-if="ago" class="nb__ago">{{ ago }}</span>
-                  </header>
+          <Transition :name="slideName" mode="out-in">
+            <article
+              :key="diary.id"
+              ref="scrollEl"
+              class="nb__content"
+              :class="`nb__content--${layoutMode}`"
+            >
+              <!-- 画幅区：自然比例完整展示，不裁切不歪斜，点击看全屏原图 -->
+              <div v-if="image" class="nb__media">
+                <button
+                  class="nb__photo-btn"
+                  type="button"
+                  aria-label="查看日记原图"
+                  @click="emit('preview-image', diary.images, 0)"
+                >
+                  <img class="nb__photo-img" :src="image" :alt="title" />
+                </button>
+              </div>
 
-                  <h2 id="diary-nb-title" class="nb__title">{{ title }}</h2>
+              <!-- 阅读区：纸感留白，日期 + 文楷标题 + 正文 -->
+              <div class="nb__body">
+                <div class="nb__meta">
+                  <span class="nb__date">{{ longDate }}</span>
+                  <span class="nb__weekday">{{ weekday }}</span>
+                  <span v-if="ago" class="nb__ago">{{ ago }}</span>
+                </div>
 
-                  <p v-if="body" class="nb__text">{{ body }}</p>
-                  <p v-else-if="!image" class="nb__text nb__text--faint">这天只写了一句。</p>
+                <h2 id="diary-nb-title" class="nb__title">{{ title }}</h2>
 
-                  <button
-                    v-if="image"
-                    class="nb__photo"
-                    type="button"
-                    :style="{ '--tilt': tilt + 'deg' }"
-                    @click="emit('preview-image', diary.images, 0)"
-                  >
-                    <img class="nb__photo-img" :src="image" alt="查看日记原图" />
-                  </button>
-                </article>
-              </Transition>
-            </div>
+                <p v-if="body" class="nb__text">{{ body }}</p>
+              </div>
+            </article>
+          </Transition>
 
-            <div class="nb__foot">
-              <button class="nb__step" type="button" :disabled="!hasPrev" @click="go(-1)">
-                <AppIcon icon="material-symbols:chevron-left" class="nb__step-icon" />
-                前一篇
-              </button>
-              <span class="nb__foot-sep" aria-hidden="true"></span>
-              <button class="nb__step" type="button" :disabled="!hasNext" @click="go(1)">
-                后一篇
-                <AppIcon icon="material-symbols:chevron-right" class="nb__step-icon" />
-              </button>
-            </div>
+          <!-- 底部导航条：44px 舒适热区 + 柔和进度计数 -->
+          <footer class="nb__foot">
+            <button
+              class="nb__step"
+              type="button"
+              :disabled="!hasPrev"
+              aria-label="前一篇"
+              @click="go(-1)"
+            >
+              <AppIcon icon="material-symbols:chevron-left" class="nb__step-icon" />
+              <span>前一篇</span>
+            </button>
 
-            <!-- 封面层：飞行落位后绕装订侧翻开，转过 90° 即被 backface 隐去。
-                 冲印白边/胶带只在飞行阶段出现：落位后淡出/飘落，读作「照片被取下来，
-                 变成一本本子」。 -->
-            <div class="nb__cover" aria-hidden="true">
-              <img v-if="coverImage" class="nb__cover-img" :src="coverImage" alt="" />
-              <span class="nb__cover-label">
-                <span class="nb__cover-date">{{ longDate }}</span>
-                <span class="nb__cover-title">{{ title }}</span>
-              </span>
-              <span v-if="coverImage" class="nb__print-mat"></span>
-              <span
-                v-if="coverImage && tape"
-                class="nb__print-tape"
-                :class="[`nb__print-tape--${quarter}`, tape.side === 'left' ? 'is-left' : 'is-right']"
-                :style="{ '--tape-angle': `${tape.angle}deg` }"
-              ></span>
-            </div>
-          </div>
+            <span v-if="total > 0" class="nb__counter" aria-live="polite">
+              {{ index + 1 }} / {{ total }}
+            </span>
+
+            <button
+              class="nb__step"
+              type="button"
+              :disabled="!hasNext"
+              aria-label="后一篇"
+              @click="go(1)"
+            >
+              <span>后一篇</span>
+              <AppIcon icon="material-symbols:chevron-right" class="nb__step-icon" />
+            </button>
+          </footer>
         </div>
-
-        <button class="nb__close" type="button" aria-label="关闭" @click="close">
-          <AppIcon icon="material-symbols:close" class="nb__close-icon" />
-        </button>
       </div>
     </Transition>
   </Teleport>
@@ -94,65 +99,51 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { formatDateLong, formatRelativeTime, formatWeekday } from '@/utils/date'
-import {
-  diaryBody,
-  diaryCardTilt,
-  diaryCover,
-  diaryPhotoTilt,
-  diaryQuarter,
-  diaryTape,
-  diaryTitle
-} from '@/utils/diary'
+import { diaryBody, diaryTitle } from '@/utils/diary'
 
 const props = defineProps({
   diary: { type: Object, required: true },
-  /** 被点那张照片的屏幕矩形：冲印从它那儿起飞（FLIP） */
+  index: { type: Number, default: 0 },
+  total: { type: Number, default: 0 },
+  /** 被点那张照片的屏幕矩形：卡片从它附近轻抬展开（FLIP） */
   originRect: { type: Object, default: null },
   hasPrev: { type: Boolean, default: false },
   hasNext: { type: Boolean, default: false },
-  /** 灯箱压在本子之上时挂起键盘与滚动管理，避免 ESC / 方向键两边同时响应 */
+  /** 灯箱压在展开卡之上时挂起键盘，避免 ESC 两边同时响应 */
   suspended: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['close', 'prev', 'next', 'preview-image'])
 
-// Teleport 守卫：SSR 与客户端首帧都不输出 teleport 标记（Astro 向岛内注入的水合脚本
-// 与 Vue 期望的空注释错位会触发 hydrateTeleport mismatch），挂载后再挂
+// Teleport 守卫：SSR 与客户端首帧都不输出 teleport 标记，挂载后再挂
 const isMounted = ref(false)
-// 关闭由本组件自己走完离场过渡，结束后再通知父级卸载（父级 v-if 直接卸载会吞掉动画）
+// 关闭由本组件自己走完离场过渡，结束后再通知父级卸载
 const open = ref(true)
 
-const bookEl = ref(null)
+const cardEl = ref(null)
 const scrollEl = ref(null)
-// 飞行入场三段：量取起点（隐藏）→ 定稿起点 → 过渡到静止态
 const ready = ref(false)
 const resting = ref(false)
 const dir = ref(1)
 
 const title = computed(() => diaryTitle(props.diary))
 const body = computed(() => diaryBody(props.diary))
-// 正文里的贴纸照片用原图（点开可看灯箱）；飞行的封面用 400px 缩略图，
-// 保证与墙上那张卡同图同裁切、起飞快
 const image = computed(() => (props.diary.images && props.diary.images[0]) || '')
-const coverImage = computed(() => diaryCover(props.diary))
 const longDate = computed(() => formatDateLong(props.diary.created_at))
 const weekday = computed(() => formatWeekday(props.diary.created_at))
-// 相对时间只在客户端出现：放进预渲染/SSR 会烘焙成过期文本，且两侧必然算不出同一句
+// 相对时间仅客户端计算，避免预渲染烘焙过期文本
 const ago = computed(() => formatRelativeTime(props.diary.created_at))
-const tilt = computed(() => diaryPhotoTilt(props.diary.id))
 const slideName = computed(() => (dir.value > 0 ? 'leaf-next' : 'leaf-prev'))
-const tape = computed(() => diaryTape(props.diary.id))
-const quarter = computed(() => diaryQuarter(props.diary.created_at))
 
-// 飞行阶段：有封面时铺白边 + 胶带（printing），纯文字日记飞的是带标题的棕色书壳。
-// flying 单独控制「落位后再翻开」的时序，printing 只控制冲印装饰与封面标签的显隐。
-// 初始 false；book 在 ready 前是 visibility:hidden，不会先闪一帧
-const flying = ref(false)
-const printing = ref(false)
-const FLY_MS = 520
+// 自适应构图：有图有字 → 双栏明信片；纯图/极短无正文 → 居中单图拍立得；纯文字 → 信笺卡
+const layoutMode = computed(() => {
+  if (!image.value) return 'text-only'
+  if (!body.value) return 'photo-only'
+  return 'split'
+})
 
 let bodyOverflow = ''
-let splashTimer = null
+let swipeStart = null
 
 function close() {
   open.value = false
@@ -179,6 +170,28 @@ function onKeydown(e) {
   }
 }
 
+// 手机端轻滑切篇（避开垂直滚动与非触摸指针）
+function onPointerDown(e) {
+  if (e.pointerType !== 'touch' || props.suspended) return
+  swipeStart = { x: e.clientX, y: e.clientY }
+}
+
+function onPointerUp(e) {
+  if (!swipeStart || e.pointerType !== 'touch' || props.suspended) {
+    swipeStart = null
+    return
+  }
+  const dx = e.clientX - swipeStart.x
+  const dy = e.clientY - swipeStart.y
+  swipeStart = null
+  if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return
+  go(dx < 0 ? 1 : -1)
+}
+
+function onPointerCancel() {
+  swipeStart = null
+}
+
 watch(
   () => props.diary.id,
   () => {
@@ -193,7 +206,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
 
   await nextTick()
-  const el = bookEl.value
+  const el = cardEl.value
   const o = props.originRect
   const reduce =
     typeof window.matchMedia === 'function' &&
@@ -201,262 +214,367 @@ onMounted(async () => {
 
   if (el && o && o.height > 0 && !reduce) {
     const r = el.getBoundingClientRect()
-    // 飞行起点：以照片中心为中心、按书体「实际」宽高比校正的冲印矩形。
-    // 用 r 的实际比例而不是写死 660/720——移动端书本被 84dvh 拉成长竖幅，
-    // 写死比例会让等比缩放算错，冲印起跳时变形。
-    const printW = Math.min(Math.max(o.width * 1.1, 240), 480)
-    const printCenterX = o.left + o.width / 2
-    const printCenterY = o.top + o.height / 2
-    el.style.setProperty('--fly-x', `${printCenterX - (r.left + r.width / 2)}px`)
-    el.style.setProperty('--fly-y', `${printCenterY - (r.top + r.height / 2)}px`)
-    el.style.setProperty('--fly-s', String(printW / r.width))
-    el.style.setProperty('--fly-rot', `${diaryCardTilt(props.diary.id)}deg`)
-    // 统一走「飞行 → 落位 → 翻开」：flying 延迟封面翻转；printing 只在有封面时
-    // 铺白边/胶带并暂藏封面标签（纯文字日记保持标题可见）
-    flying.value = true
-    printing.value = Boolean(coverImage.value)
-    // 读一次布局，让"起点"这一帧先定稿（此时 is-ready 未挂、transition 关着）；
-    // 不这样点两次的话起点与终点会合并成一次样式计算，过渡根本不触发
+    const cx = o.left + o.width / 2
+    const cy = o.top + o.height / 2
+    // 轻抬起点：从被点照片中心微缩起跳（限幅 0.65–0.9，利落不拖沓）
+    const scale = Math.min(Math.max((o.width * 1.05) / r.width, 0.65), 0.9)
+    el.style.setProperty('--fly-x', `${(cx - (r.left + r.width / 2)) * 0.45}px`)
+    el.style.setProperty('--fly-y', `${(cy - (r.top + r.height / 2)) * 0.45}px`)
+    el.style.setProperty('--fly-s', String(scale))
     void el.offsetWidth
     ready.value = true
     await nextTick()
-    // 再读一次，确保 is-ready（打开 transition）已被计算过一次，然后才切静止态。
-    // 这里刻意不用 requestAnimationFrame：页面被节流/在后台时 rAF 长时间不回调，
-    // 飞行会卡在起点（实测无头/后台标签页里 rAF 800ms 都不触发）
     void el.offsetWidth
     resting.value = true
-    // 落位后卸掉冲印白边/胶带并允许封面翻转（CSS 再延迟 0.2s 起翻）
-    splashTimer = setTimeout(() => {
-      flying.value = false
-      printing.value = false
-    }, FLY_MS)
   } else {
-    // reduced-motion / 没有起点矩形：直接落位，不铺冲印白边
-    flying.value = false
-    printing.value = false
     ready.value = true
     resting.value = true
   }
 
-  if (bookEl.value) bookEl.value.focus({ preventScroll: true })
+  if (cardEl.value) cardEl.value.focus({ preventScroll: true })
 })
 
 onBeforeUnmount(() => {
-  if (splashTimer) clearTimeout(splashTimer)
   window.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = bodyOverflow
 })
 </script>
 
 <style scoped>
+/* 遮罩：温润林间暗幕（亮暗两态都柔和，不用死沉黑棕） */
 .nb {
   position: fixed;
   inset: 0;
-  /* 在音乐播放器(1100) 与 PostSplash(3000) 之间；灯箱再压在它之上(2600) */
+  /* 在音乐播放器(1100) 与 PostSplash(3000) 之间；灯箱压在它之上(2600) */
   z-index: 2200;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(52% 46% at 50% 44%, var(--notebook-spot), transparent 72%),
-    var(--notebook-scrim);
-  backdrop-filter: blur(7px);
+  background: rgba(10, 26, 17, 0.56);
+  -webkit-backdrop-filter: blur(12px) saturate(1.04);
+  backdrop-filter: blur(12px) saturate(1.04);
 }
 
-.nb__stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
+:global(html[data-theme='dark'] .nb) {
+  background: rgba(4, 12, 8, 0.72);
 }
 
-.nb__book {
+/* 卡片本体：跟随全站主题与圆角令牌（亮色瓷白纸面，暗色深墨绿毛玻璃） */
+.nb__card {
   position: relative;
-  display: block;
-  /* 不能用 min(720px, 100%)：父级 .nb__stage 是 flex 项，宽度又要由内容决定，
-     形成循环依赖 → 百分比解析不了，整条 min() 失效退回 auto → 书宽 0（实踩） */
-  width: min(720px, 92vw);
-  height: min(660px, 78vh);
-  height: min(660px, 78dvh);
-  border-radius: 5px 11px 11px 5px;
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 92vw);
+  max-height: min(680px, 84vh);
+  max-height: min(680px, 84dvh);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card-strong);
+  box-shadow: 0 32px 72px -28px rgba(4, 20, 11, 0.52), 0 4px 18px rgba(4, 20, 11, 0.12);
   visibility: hidden;
   outline: none;
-  perspective: 1800px;
-  /* 起点态（--fly-* 由行内 style 写入）不带过渡，挂上 is-ready 后才开。
-     rotate 让冲印从墙上那张卡的倾斜角起跳，落位时转正 */
-  transform: translate(var(--fly-x, 0px), var(--fly-y, 0px)) rotate(var(--fly-rot, 0deg)) scale(var(--fly-s, 1));
-  box-shadow: 0 42px 72px -30px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  transform: translate3d(var(--fly-x, 0px), var(--fly-y, 16px), 0) scale(var(--fly-s, 0.94));
 }
 
-.nb__book.is-ready {
+:global(html[data-theme='dark'] .nb__card) {
+  background: rgba(25, 36, 30, 0.96);
+  border-color: rgba(225, 235, 228, 0.14);
+  box-shadow: 0 36px 80px -28px rgba(0, 0, 0, 0.78), 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+.nb__card.is-photo-only {
+  width: min(560px, 92vw);
+  max-height: min(760px, 88vh);
+  max-height: min(760px, 88dvh);
+}
+
+.nb__card.is-text-only {
+  width: min(620px, 92vw);
+}
+
+.nb__card.is-ready {
   visibility: visible;
-  transition: transform 0.52s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 0.34s var(--ease-standard), opacity 0.26s ease;
 }
 
-/* 落位态：直接覆盖 transform，而不是在类里把 --fly-* 改回 0 ——
-   起点值写在行内 style 上，行内自定义属性优先级高于类规则，改类里的值是改不动的（实踩） */
-.nb__book.is-rest {
+.nb__card.is-rest {
+  opacity: 1;
   transform: none;
 }
 
-/* 纸面 */
-.nb__paper {
+/* 关闭按钮：收进卡片右上角内侧，视线直达且压在明暗照片上都清晰 */
+.nb__close {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  background:
-    radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, 0.26), transparent 60%),
-    linear-gradient(160deg, var(--notebook-paper), var(--notebook-paper-2));
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.14);
+  border-radius: 50%;
+  background: rgba(252, 254, 249, 0.86);
+  color: var(--color-heading);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background 0.2s ease, transform 0.2s ease;
 }
 
-.nb__binding {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
+:global(html[data-theme='dark'] .nb__close) {
+  border-color: rgba(225, 235, 228, 0.16);
+  background: rgba(22, 33, 27, 0.82);
+  color: #edf4ec;
+}
+
+.nb__close:hover {
+  background: rgba(var(--color-primary-rgb), 0.14);
+  transform: scale(1.04);
+}
+
+:global(html[data-theme='dark'] .nb__close:hover) {
+  background: rgba(225, 235, 228, 0.18);
+}
+
+.nb__close:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.nb__close-icon {
+  font-size: 19px;
+}
+
+/* ---------- 内容布局：三种自适应构图 ---------- */
+.nb__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 1. 双栏明信片（有图 + 有字） */
+.nb__content--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+  align-items: stretch;
+}
+
+/* 2. 纯图居中画册（有图无正文） */
+.nb__content--photo-only {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-around;
-  width: 34px;
-  padding: 22px 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.03) 62%, transparent);
-  border-right: 1px solid rgba(0, 0, 0, 0.09);
-}
-
-.nb__hole {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.34);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.5),
-    0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-.nb__scroll {
-  position: absolute;
-  inset: 0 0 52px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 40px 40px 24px 62px;
 }
 
-.nb__leaf {
-  min-height: 100%;
-}
-
-.nb__head {
+/* 3. 纯文字信笺（无图） */
+.nb__content--text-only {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 14px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  /* 奶油纸是恒定白天材质：纸上的文字必须用 --paper-*，不能走会随暗色翻转的页面主题色 */
-  color: var(--paper-muted);
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.nb__date {
-  font-family: Georgia, 'LXGW WenKai', serif;
-  font-size: 15px;
-  letter-spacing: 0.04em;
+/* ---------- 画幅区 ---------- */
+.nb__media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  background: rgba(var(--color-primary-rgb), 0.055);
 }
 
-.nb__weekday {
-  font-size: 12px;
+:global(html[data-theme='dark'] .nb__media) {
+  background: rgba(8, 16, 12, 0.45);
 }
 
-.nb__ago {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.75;
+.nb__content--photo-only .nb__media {
+  padding: 22px 22px 12px;
+  background: transparent;
 }
 
-.nb__title {
-  margin: 0 0 18px;
-  font-family: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--paper-ink);
-  word-break: break-word;
-}
-
-.nb__text {
-  margin: 0 0 18px;
-  font-size: 15px;
-  line-height: 2;
-  color: var(--paper-text);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.nb__text--faint {
-  opacity: 0.6;
-}
-
-/* 贴在纸上的照片：白边 + 一点倾斜（角度由 id 派生，不是随机） */
-.nb__photo {
-  display: block;
+.nb__photo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: fit-content;
-  max-width: min(100%, 470px);
-  margin: 6px 0 14px;
-  padding: 9px;
+  max-width: 100%;
+  max-height: 100%;
+  margin-inline: auto;
+  padding: 0;
   border: 0;
-  border-radius: 2px;
-  background: var(--gallery-print);
+  background: none;
   cursor: zoom-in;
-  transform: rotate(var(--tilt));
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.22),
-    0 10px 22px -10px rgba(0, 0, 0, 0.45);
+}
+
+.nb__photo-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: var(--radius-media);
 }
 
 .nb__photo-img {
   display: block;
   max-width: 100%;
-  max-height: 46vh;
-  border-radius: 1px;
+  max-height: min(580px, calc(84vh - 96px));
+  max-height: min(580px, calc(84dvh - 96px));
+  border-radius: var(--radius-media);
   object-fit: contain;
+  box-shadow: 0 12px 28px -14px rgba(10, 32, 18, 0.35);
+  transition: transform 0.25s var(--ease-standard);
 }
 
-/* 底部翻页栏 */
-.nb__foot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+.nb__content--photo-only .nb__photo-img {
+  max-height: min(580px, calc(88vh - 170px));
+  max-height: min(580px, calc(88dvh - 170px));
+}
+
+.nb__photo-btn:hover .nb__photo-img {
+  transform: scale(1.012);
+}
+
+/* ---------- 阅读区 ---------- */
+.nb__body {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 36px 56px 26px 32px;
+}
+
+.nb__content--photo-only .nb__body {
+  overflow: visible;
+  padding: 10px 24px 20px;
+}
+
+.nb__content--text-only .nb__body {
+  overflow: visible;
+  padding: 40px 58px 28px 38px;
+}
+
+.nb__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 12px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+
+.nb__date {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-primary-hover);
+}
+
+.nb__ago {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.nb__content--photo-only .nb__meta {
+  margin-bottom: 6px;
+}
+
+.nb__title {
+  position: relative;
+  margin: 0;
+  padding-bottom: 14px;
+  font-family: var(--font-kai);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--color-heading);
+  word-break: break-word;
+}
+
+.nb__content--photo-only .nb__title {
+  padding-bottom: 0;
+  font-size: 19px;
+}
+
+.nb__title::after {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 1.5px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(var(--color-gold-rgb), 0.72);
+}
+
+.nb__content--photo-only .nb__title::after {
+  display: none;
+}
+
+.nb__text {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---------- 底部翻页栏：舒适 44px 热区 + 进度计数 ---------- */
+.nb__foot {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  height: 52px;
-  border-top: 1px solid rgba(0, 0, 0, 0.09);
-  border-radius: 0 0 11px 5px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.05));
+  min-height: 52px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border-light);
+  background: rgba(var(--color-primary-rgb), 0.03);
 }
 
 .nb__step {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 5px 9px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: none;
-  cursor: pointer;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
-  color: var(--paper-text);
+  color: var(--color-text);
+  cursor: pointer;
   transition: color 0.2s ease, background 0.2s ease;
 }
 
+.nb__step:first-child {
+  justify-self: start;
+}
+
+.nb__step:last-child {
+  justify-self: end;
+}
+
 .nb__step:hover:not(:disabled) {
-  color: var(--paper-ink);
-  background: rgba(0, 0, 0, 0.05);
+  color: var(--color-primary-hover);
+  background: rgba(var(--color-primary-rgb), 0.08);
+}
+
+.nb__step:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 .nb__step:disabled {
@@ -465,166 +583,21 @@ onBeforeUnmount(() => {
 }
 
 .nb__step-icon {
-  font-size: 17px;
-}
-
-.nb__foot-sep {
-  width: 1px;
-  height: 15px;
-  background: rgba(0, 0, 0, 0.14);
-}
-
-/* 封面：从装订侧翻开 */
-.nb__cover {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  background: linear-gradient(155deg, var(--notebook-shell), var(--notebook-shell-2));
-  transform-origin: left center;
-  backface-visibility: hidden;
-  transition: transform 0.52s cubic-bezier(0.42, 0, 0.2, 1) 0.2s;
-}
-
-/* 飞行 0.52s → 白边/胶带淡出（flying/printing 在 520ms 卸掉）→ 延迟 0.2s 起翻。
-   :not(.is-flying) 是关键：is-rest 在起飞时就挂上了，如果只按 is-rest 起翻，
-   封面会在飞行途中就翻开。 */
-.nb__book.is-rest:not(.is-flying) .nb__cover {
-  transform: rotateY(-164deg);
-}
-
-.nb__cover-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.nb__cover-label {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 34px 26px 24px;
-  color: var(--book-title);
-  background: linear-gradient(transparent, rgba(8, 10, 9, 0.78));
-  opacity: 1;
-  transition: opacity 0.2s ease;
-}
-
-/* 冲印阶段先藏起封面标签，等白边淡出时再浮现 */
-.nb__book.is-printing .nb__cover-label {
-  opacity: 0;
-}
-
-.nb__cover-date {
-  font-family: Georgia, serif;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  opacity: 0.9;
-}
-
-.nb__cover-title {
-  font-family: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-/* 飞行阶段铺在封面上的冲印白边：落位后淡出，露出满版封面 */
-.nb__print-mat {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border: 8px solid var(--gallery-print);
-  border-bottom-width: 22px;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.18s ease;
-  box-shadow: inset 0 0 0 1px var(--notebook-line);
-}
-
-.nb__book.is-printing .nb__print-mat {
-  opacity: 1;
-}
-
-/* 胶带：与墙上那张卡共用左右/角度；落位后向下飘落并淡出 */
-.nb__print-tape {
-  position: absolute;
-  top: 6px;
-  z-index: 3;
-  width: 64px;
-  height: 20px;
-  border-radius: 1px;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(28px) rotate(calc(var(--tape-angle, 0deg) + 18deg));
-  clip-path: polygon(2% 0, 100% 4%, 97% 100%, 0 95%);
-  box-shadow: inset 0 1px 0 var(--border-light);
-  transition: opacity 0.24s ease, transform 0.3s ease-in;
-}
-
-.nb__print-tape.is-left {
-  left: 14%;
-}
-
-.nb__print-tape.is-right {
-  right: 12%;
-}
-
-.nb__print-tape--0 {
-  background: var(--gallery-tape-1);
-}
-
-.nb__print-tape--1 {
-  background: var(--gallery-tape-2);
-}
-
-.nb__print-tape--2 {
-  background: var(--gallery-tape-3);
-}
-
-.nb__print-tape--3 {
-  background: var(--gallery-tape-4);
-}
-
-.nb__book.is-printing .nb__print-tape {
-  opacity: 0.85;
-  transform: rotate(var(--tape-angle, 0deg));
-}
-
-.nb__close {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.nb__close:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.nb__close-icon {
   font-size: 19px;
 }
 
-/* 整块遮罩淡入淡出；离场时本子收一点 */
+.nb__counter {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 遮罩淡入淡出 */
 .nb-enter-active,
 .nb-leave-active {
-  transition: opacity 0.28s ease;
+  transition: opacity 0.24s ease;
 }
 
 .nb-enter-from,
@@ -632,129 +605,156 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-.nb-leave-active .nb__book {
-  transition: transform 0.28s ease;
-  transform: scale(0.96);
-}
-
-/* 相邻日记切换：按方向滑一小段 */
-.leaf-next-enter-from {
+.nb-leave-active .nb__card {
+  transition: transform 0.22s ease, opacity 0.22s ease;
+  transform: translate3d(0, 8px, 0) scale(0.96);
   opacity: 0;
-  transform: translateX(26px);
 }
 
-.leaf-next-leave-to {
-  opacity: 0;
-  transform: translateX(-26px);
-}
-
-.leaf-prev-enter-from {
-  opacity: 0;
-  transform: translateX(-26px);
-}
-
-.leaf-prev-leave-to {
-  opacity: 0;
-  transform: translateX(26px);
-}
-
+/* 切篇轻滑 */
 .leaf-next-enter-active,
 .leaf-next-leave-active,
 .leaf-prev-enter-active,
 .leaf-prev-leave-active {
-  transition: opacity 0.16s ease, transform 0.2s ease;
+  transition: opacity 0.18s ease, transform 0.22s var(--ease-standard);
 }
 
+.leaf-next-enter-from {
+  opacity: 0;
+  transform: translate3d(16px, 0, 0);
+}
+
+.leaf-next-leave-to {
+  opacity: 0;
+  transform: translate3d(-16px, 0, 0);
+}
+
+.leaf-prev-enter-from {
+  opacity: 0;
+  transform: translate3d(-16px, 0, 0);
+}
+
+.leaf-prev-leave-to {
+  opacity: 0;
+  transform: translate3d(16px, 0, 0);
+}
+
+/* ---------- 手机端：单列统一滚动，图片永不被底栏裁切 ---------- */
 @media (max-width: 768px) {
   .nb {
-    padding: 14px;
+    padding: 12px;
   }
 
-  .nb__book {
-    height: min(660px, 84vh);
-    height: min(660px, 84dvh);
+  .nb__card,
+  .nb__card.is-photo-only,
+  .nb__card.is-text-only {
+    width: 100%;
+    max-width: 480px;
+    max-height: 88vh;
+    max-height: 88dvh;
   }
 
-  .nb__binding {
-    width: 24px;
+  .nb__content--split,
+  .nb__content--photo-only,
+  .nb__content--text-only {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
   }
 
-  .nb__hole {
-    width: 8px;
-    height: 8px;
+  .nb__content--split::-webkit-scrollbar,
+  .nb__content--photo-only::-webkit-scrollbar,
+  .nb__content--text-only::-webkit-scrollbar {
+    display: none;
   }
 
-  .nb__scroll {
-    inset: 0 0 46px;
-    padding: 28px 20px 18px 36px;
+  .nb__media,
+  .nb__content--photo-only .nb__media {
+    flex: 0 0 auto;
+    padding: 14px 14px 6px;
+    background: transparent;
   }
 
-  .nb__title {
-    font-size: 21px;
+  .nb__photo-img,
+  .nb__content--photo-only .nb__photo-img {
+    width: auto;
+    max-width: 100%;
+    max-height: 54vh;
+    max-height: 54dvh;
   }
 
-  .nb__text {
-    font-size: 14.5px;
-    line-height: 1.95;
+  .nb__body,
+  .nb__content--photo-only .nb__body,
+  .nb__content--text-only .nb__body {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 12px 18px 20px;
   }
 
-  .nb__photo-img {
-    max-height: 38vh;
+  .nb__content--text-only .nb__body {
+    padding-top: 28px;
+    padding-right: 48px;
   }
 
-  .nb__foot {
-    height: 46px;
-    gap: 8px;
-  }
-}
-
-@media (max-width: 480px) {
-  .nb {
-    padding: 10px;
-  }
-
-  .nb__book {
-    border-radius: 4px 8px 8px 4px;
-  }
-
-  .nb__scroll {
-    padding: 22px 15px 14px 30px;
-  }
-
-  .nb__head {
-    flex-wrap: wrap;
-    gap: 6px;
+  .nb__meta {
+    margin-bottom: 8px;
+    font-size: 12px;
   }
 
   .nb__ago {
-    margin-left: 0;
+    margin-left: auto;
+  }
+
+  .nb__title {
+    padding-bottom: 12px;
+    font-size: 19px;
+    line-height: 1.45;
+  }
+
+  .nb__title::after {
+    margin-top: 10px;
+  }
+
+  .nb__text {
+    font-size: 14px;
+    line-height: 1.85;
+  }
+
+  .nb__close {
+    top: 10px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .nb__foot {
+    padding: 2px 8px;
+  }
+
+  .nb__step {
+    padding: 0 10px;
   }
 }
 
-/* 降低动态效果：不飞行、不翻封面，本子直接出现 */
 @media (prefers-reduced-motion: reduce) {
+  .nb__card,
+  .nb__photo-img,
+  .nb__close,
+  .nb__step,
   .nb-enter-active,
   .nb-leave-active,
   .leaf-next-enter-active,
   .leaf-next-leave-active,
   .leaf-prev-enter-active,
   .leaf-prev-leave-active {
-    transition: opacity 0.15s ease;
+    transition: none !important;
   }
 
-  .leaf-next-enter-from,
-  .leaf-next-leave-to,
-  .leaf-prev-enter-from,
-  .leaf-prev-leave-to {
+  .nb__photo-btn:hover .nb__photo-img,
+  .nb__close:hover {
     transform: none;
-  }
-
-  .nb-leave-active .nb__book {
-    transform: none;
-  }
-
-  .nb__cover {
-    display: none;
   }
 }
 </style>
