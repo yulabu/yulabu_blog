@@ -169,7 +169,15 @@ function onPick() {
     inset -2px -3px 6px var(--cd-plastic-shade),
     0 3px 6px rgba(60, 80, 65, 0.14),
     0 18px 26px -10px var(--shadow-color);
-  transition: box-shadow 0.7s var(--ease-standard);
+  transition:
+    box-shadow 0.7s var(--ease-standard),
+    translate 0.7s var(--ease-standard);
+}
+
+/* 架上的盒子 hover 时轻轻离开架板一点（hero 陈列不动，只抽碟） */
+a.cd-item:hover .cd-case,
+a.cd-item:focus-visible .cd-case {
+  translate: 0 -3px;
 }
 
 /* 封面内嵌框：右侧与上下的塑料留边薄（碟缘从右边透出），左侧留出书脊。
@@ -257,32 +265,31 @@ function onPick() {
   font-family: var(--font-kai);
   background:
     linear-gradient(to bottom, var(--cd-wood-light), transparent 34%),
-    /* 两组不同周期的木纹细线叠加，打散机械条纹感 */
+    /* 横向木纹：两组互不整除的周期叠加成不规则年轮。纯水平（180deg）
+       保证相邻格子的板条无缝对齐，不会在拼接处错位 */
     repeating-linear-gradient(
-      91deg,
-      transparent 0 13px,
-      var(--cd-wood-grain) 13px 14px,
-      transparent 14px 27px
+      180deg,
+      transparent 0 6px,
+      var(--cd-wood-grain) 6px 7px,
+      transparent 7px 11px
     ),
     repeating-linear-gradient(
-      89.2deg,
-      transparent 0 7px,
-      var(--cd-wood-grain) 7px 7.5px,
-      transparent 7.5px 31px
+      180deg,
+      transparent 0 15px,
+      var(--cd-wood-grain) 15px 15.6px,
+      transparent 15.6px 23px
     ),
     linear-gradient(var(--shelf-ledge), var(--shelf-ledge));
   box-shadow:
     inset 0 1px 0 var(--cd-wood-light),
+    inset 0 2px 0 rgba(var(--color-gold-rgb), 0.16),
     inset 0 -2px 3px var(--cd-wood-shade),
     0 9px 12px -7px var(--shadow-color);
 }
 
-.cd-item:first-child .cd-label {
-  border-radius: 6px 0 0 6px;
-}
-
-.cd-item:last-child .cd-label {
-  border-radius: 0 6px 6px 0;
+.cd-item:hover .cd-label__name,
+.cd-item:focus-visible .cd-label__name {
+  color: var(--color-primary);
 }
 
 .cd-label__name {

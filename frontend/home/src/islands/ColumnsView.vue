@@ -16,10 +16,14 @@
       暂无专栏
     </ContentState>
 
-    <!-- CD 收藏架：4 列（<md 768px 2 列），行尾 ghost 补位格把架板拼成整条 -->
-    <div v-else class="cd-shelf">
-      <CdCase v-for="column in columns" :key="column.id" :column="column" />
-      <CdCase v-for="n in ghostCount" :key="`ghost-${n}`" ghost />
+    <!-- CD 收藏架：桌面最多 4 列、不足 4 张时按实际张数居中成一整条架；
+         窄屏 2 列。行尾 ghost 补位格把架板拼成整条，按断点决定显隐 -->
+    <div v-else class="cd-shelf" :style="{ '--shelf-cols': deskCols }">
+      <!-- 槽位类挂在包裹 div 上：CdCase 根是 v-if + <component :is> 链，
+           透传 class 在 SSR 与客户端不一致会引发水合失配 -->
+      <div v-for="(slot, i) in slots" :key="slot.key" class="cd-slot" :class="slotClass(i)">
+        <CdCase :column="slot.column" :ghost="!slot.column" />
+      </div>
     </div>
   </main>
 </template>
@@ -57,12 +61,39 @@ const silentSync = createSilentSync({
   }
 })
 
-// 行尾补位格数：总数补到 4 的倍数（同时必然是 2 的倍数，窄屏两列同样成行），
-// 让每一条架板都完整收边，像真实的展示架而不是断在半截
-const ghostCount = computed(() => {
+const MOBILE_COLS = 2
+
+// 桌面列数：不足 4 张就按实际张数排，整条架居中，不再留出一截空板
+const deskCols = computed(() => Math.max(1, Math.min(4, columns.value.length)))
+
+// 两个断点各自需要的补位格数（把最后一层架补满）
+const deskGhosts = computed(() => {
   const n = columns.value.length
-  return n ? (4 - (n % 4)) % 4 : 0
+  return (deskCols.value - (n % deskCols.value)) % deskCols.value
 })
+const mobileGhosts = computed(() => columns.value.length % MOBILE_COLS)
+
+const slots = computed(() => {
+  const ghosts = Math.max(deskGhosts.value, mobileGhosts.value)
+  return [
+    ...columns.value.map((column) => ({ key: column.id, column })),
+    ...Array.from({ length: ghosts }, (_, i) => ({ key: `ghost-${i}`, column: null }))
+  ]
+})
+
+// 每层架的首尾格给圆角收边；某断点用不到的补位格在该断点隐藏
+function slotClass(i) {
+  const n = columns.value.length
+  const d = deskCols.value
+  return {
+    'slot--hide-d': i >= n + deskGhosts.value,
+    'slot--hide-m': i >= n + mobileGhosts.value,
+    'slot--start-d': i % d === 0,
+    'slot--end-d': i % d === d - 1,
+    'slot--start-m': i % MOBILE_COLS === 0,
+    'slot--end-m': i % MOBILE_COLS === MOBILE_COLS - 1
+  }
+}
 
 // 客户端兜底取数（烘焙数据缺席时）：失败落在页面上的失败态里，可重试
 async function loadFirstPaint() {
@@ -89,96 +120,56 @@ onMounted(() => {
   padding: 6px 0 28px;
 }
 
-/* ---- 页头：光碟徽标 + 标题 + 破折号 + 副标题，右侧 Cormorant 花体 ---- */
-.cd-page__header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin: 4px 2px 30px;
-}
-
-.cd-page__icon {
-  align-self: center;
-  width: 27px;
-  height: 27px;
-  color: var(--color-primary);
-  opacity: 0.9;
-}
-
-.cd-page__title {
-  margin: 0;
-  font-family: var(--font-kai);
-  font-size: 23px;
-  font-weight: 700;
-  color: var(--color-heading);
-  letter-spacing: 0.06em;
-}
-
-.cd-page__rule {
-  align-self: center;
-  width: 30px;
-  height: 1px;
-  background: var(--border-divider);
-}
-
-.cd-page__subtitle {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--color-muted);
-}
-
-.cd-page__en {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-  font-family: 'Cormorant Garamond', serif;
-  font-style: italic;
-  font-weight: 600;
-  font-size: 21px;
-  color: var(--color-primary);
-  opacity: 0.9;
-  white-space: nowrap;
-}
-
-.cd-page__en::before,
-.cd-page__en::after {
-  content: '';
-  width: 26px;
-  height: 1px;
-}
-
-.cd-page__en::before {
-  background: linear-gradient(to right, transparent, var(--border-divider));
-}
-
-.cd-page__en::after {
-  background: linear-gradient(to left, transparent, var(--border-divider));
-}
-
 /* ---- 收藏架：格子间不留缝，铭牌板条靠相邻格子拼接成整条；
-     row-gap 是上下两层架之间的墙面呼吸空隙 ---- */
+     row-gap 是上下两层架之间的墙面呼吸空隙。单格宽沿用 4 列满架时的 280px ---- */
 .cd-shelf {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--shelf-cols, 4), minmax(0, 1fr));
   row-gap: 46px;
+  width: 100%;
+  max-width: calc(var(--shelf-cols, 4) * 280px);
+  margin-inline: auto;
+}
+
+.cd-slot {
+  min-width: 0;
+}
+
+@media (min-width: 769px) {
+  .slot--hide-d {
+    display: none;
+  }
+
+  .slot--start-d :deep(.cd-label) {
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+  }
+
+  .slot--end-d :deep(.cd-label) {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+  }
 }
 
 @media (max-width: 768px) {
   .cd-shelf {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 36px;
+    max-width: none;
   }
 
-  .cd-page__header {
-    flex-wrap: wrap;
-    row-gap: 4px;
-    margin-bottom: 22px;
-  }
-
-  .cd-page__en {
+  .slot--hide-m {
     display: none;
+  }
+
+  .slot--start-m :deep(.cd-label) {
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+  }
+
+  .slot--end-m :deep(.cd-label) {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
   }
 }
 </style>

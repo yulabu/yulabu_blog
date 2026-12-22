@@ -38,8 +38,8 @@ const ICONS = {
     'share',
     // ColumnsView（专栏页头光碟徽标）
     'album',
-    // ColumnDetailView（Back to Columns 叶饰 / Hero 更新日期）
-    'eco',
+    // ColumnDetailView（专辑眉标叶饰 / 返回胶囊 / 曲目正倒序）
+    'eco', 'arrow-back-rounded', 'sort-rounded',
   ],
   mdi: [
     // 页脚 / 友链 / 评论区 / About 导览入口

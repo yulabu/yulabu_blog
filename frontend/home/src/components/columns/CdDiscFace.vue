@@ -10,6 +10,7 @@
     <span v-else class="cd-disc-face__art cd-disc-face__art--fallback">
       <CoverFallback :text="char" />
     </span>
+    <span class="cd-disc-face__grooves" aria-hidden="true"></span>
     <span class="cd-disc-face__film" aria-hidden="true"></span>
     <span class="cd-disc-face__sheen" aria-hidden="true"></span>
     <span class="cd-disc-face__hub" aria-hidden="true"></span>
@@ -24,7 +25,9 @@
  *   1. 根元素  —— 银色基底（radial-gradient 多段）+ mask 冲出中心透明孔
  *                 （孔里透出页面底色，与真实光碟一致）；孔径取碟半径 12%
  *                 （实物 15mm/120mm ≈ 12.5%）。
- *   2. art     —— 同一张 cover 裁圆满铺作碟面印刷，hub 负责把中心盖回银色。
+ *   2. art     —— 同一张 cover 放大 + 重度柔焦，只取封面的气氛色作碟面印刷
+ *                 （清晰原图会和塑料盒封面并排成「双胞胎重影」），叠一层
+ *                 同心细纹模拟刻槽；hub 负责把中心盖回银色。
  *   3. film    —— 彩虹镀膜：低饱和粉彩 conic-gradient + mix-blend-mode:screen，
  *                 在银底与印刷上做加色反光（发彩不发灰）。
  *   4. sheen   —— 斜向高光扫面 + 左上定点高光；透明度走 --disc-sheen
@@ -77,8 +80,24 @@ defineProps({
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.92;
-  filter: saturate(1.05) brightness(0.97);
+  opacity: 0.88;
+  transform: scale(1.35);
+  filter: blur(9px) saturate(1.35) brightness(1.04);
+}
+
+/* 刻槽：极细的同心环，让柔焦色块读作「光碟」而不是一团模糊 */
+.cd-disc-face__grooves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: repeating-radial-gradient(
+    circle closest-side,
+    rgba(255, 255, 255, 0) 0 2.1%,
+    rgba(255, 255, 255, 0.16) 2.1% 2.4%,
+    rgba(0, 0, 0, 0.035) 2.4% 2.7%
+  );
+  mix-blend-mode: soft-light;
 }
 
 .cd-disc-face__art--fallback {

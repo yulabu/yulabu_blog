@@ -1,46 +1,46 @@
 <template>
   <Transition name="post-splash" @after-leave="onAfterLeave">
-    <div v-if="visible" class="post-splash">
-      <!-- 花瓣层：绝对定位、不参与 flex 居中；卡后层虚、卡前层实，靠 z-index 造景深 -->
-      <div class="post-splash__petals post-splash__petals--back" aria-hidden="true">
-        <span v-for="(p, i) in backPetals" :key="`b${i}`" class="petal" :style="petalStyle(p)" />
+    <div v-if="visible" class="post-splash" role="status" aria-live="polite">
+      <!-- 萤火微光：克制的暖金光点在扉页周围缓缓浮起，呼应净善宫与换页水波 -->
+      <div class="post-splash__motes" aria-hidden="true">
+        <span v-for="(m, i) in motes" :key="i" class="mote" :style="moteStyle(m)" />
       </div>
 
-      <div class="post-splash__card">
-        <div class="post-splash__cover">
-          <template v-if="payload && payload.cover">
-            <!-- 底层：同图模糊放大铺满，给竖版图做两侧延伸 -->
+      <article v-if="payload" class="post-splash__card">
+        <div class="post-splash__plate">
+          <template v-if="payload.cover">
+            <!-- 底层同图柔焦衬底：竖图不裁切也不留生硬黑边 -->
             <img class="post-splash__cover-bg" :src="payload.cover" alt="" aria-hidden="true" />
             <img class="post-splash__cover-main" :src="payload.cover" :alt="payload.title" />
           </template>
           <span v-else class="post-splash__cover-fallback">{{ fallbackChar }}</span>
         </div>
+
         <div class="post-splash__body">
+          <span class="post-splash__eyebrow">
+            <AppIcon class="post-splash__leaf" icon="material-symbols:eco" />
+            正在展卷
+          </span>
           <h3 class="post-splash__title">{{ payload.title }}</h3>
           <p v-if="payload.summary" class="post-splash__summary">{{ payload.summary }}</p>
-          <span class="post-splash__hint" role="status">
-            正在打开文章<span class="post-splash__dots" aria-hidden="true"><i /><i /><i /></span>
-          </span>
         </div>
-      </div>
 
-      <div class="post-splash__petals post-splash__petals--front" aria-hidden="true">
-        <span v-for="(p, i) in frontPetals" :key="`f${i}`" class="petal" :style="petalStyle(p)" />
-      </div>
+        <!-- 底缘暖金进度细线：取代跳动省略号，安静提示页面正在载入 -->
+        <span class="post-splash__progress" aria-hidden="true" />
+      </article>
     </div>
   </Transition>
 </template>
 
 <script setup>
-// 文章过渡卡片：常驻遮罩岛（transition:persist 跨页存活）。
-// 点击文章条目的瞬间由 markPostSplash 广播事件、本组件同步弹出（数据来自被点击
-// 条目，零网络等待），文章 SSR 在卡片背后并行加载；点击起算满 SPLASH_DWELL_MS
-// 且已完成换页才淡出——SSR 慢于 2s 就显示到加载完，SPLASH_MAX_MS 强制兜底。
-// 直接访问/刷新/分享链接没有点击信号，卡片永不出现。
+// 文章过渡扉页：常驻遮罩岛（transition:persist 跨页存活）。
+// 点击文章条目的瞬间由 markPostSplash 广播事件、本组件同步弹出（零网络等待），
+// 文章 SSR 在背后并行加载；满 SPLASH_DWELL_MS 且已完成换页即淡出，
+// SSR 更慢时继续顶着直到加载完成（SPLASH_MAX_MS 兜底）。
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { petalParams, petalStyle } from '@/utils/petals'
+import AppIcon from '@/components/ui/AppIcon.vue'
 
-const SPLASH_DWELL_MS = 2000
+const SPLASH_DWELL_MS = 1050
 const SPLASH_MAX_MS = 6000
 
 const visible = ref(false)
@@ -48,15 +48,30 @@ const payload = ref(null)
 
 const fallbackChar = computed(() => ((payload.value && payload.value.title) || '文').charAt(0) || '文')
 
-// ---- 樱花瓣参数 ----
-// 生成器（确定性哈希 + 负延迟）在 utils/petals.ts，电台幕布共用同一份。
-// 尺寸/不透明度/数量三者都定过：浅色模式遮罩是薄荷绿(202,242,203)，小而淡的花瓣叠上去会被
-// 中和成中性奶油色——实测 6–16px @0.30–0.55 时全屏只有约 220 个暖粉像素（读作"雪"而非"樱花"）；
-// 提到 13–24px @0.55–0.82 后约 1400 个，粉色才立得住。
-// 卡后花瓣会被卡片半透明玻璃洗淡（约一半落在卡后），所以数量给得比"看起来需要的"多。
-// 改这三个参数后请实观：调大像彩纸，调小回"雪"。
-const backPetals = petalParams(16, 0, { dur: [9, 14], size: [13, 24], o: [0.55, 0.82] })
-const frontPetals = petalParams(8, 97, { dur: [5.5, 8.5], size: [10, 17], o: [0.8, 0.98] })
+// 10 颗确定性分布的萤火微光（避开中心主阅读区，集中在四周）
+const motes = [
+  { x: 14, y: 24, s: 5, d: 3.4, delay: -0.6 },
+  { x: 22, y: 74, s: 4, d: 4.1, delay: -1.8 },
+  { x: 10, y: 56, s: 3, d: 3.8, delay: -2.5 },
+  { x: 31, y: 15, s: 3, d: 4.4, delay: -0.9 },
+  { x: 70, y: 16, s: 4, d: 3.9, delay: -2.1 },
+  { x: 84, y: 28, s: 5, d: 3.6, delay: -1.2 },
+  { x: 90, y: 58, s: 3, d: 4.2, delay: -0.4 },
+  { x: 78, y: 78, s: 4, d: 3.7, delay: -2.8 },
+  { x: 52, y: 11, s: 3, d: 4.5, delay: -1.5 },
+  { x: 46, y: 88, s: 4, d: 3.5, delay: -0.2 }
+]
+
+function moteStyle(m) {
+  return {
+    left: `${m.x}%`,
+    top: `${m.y}%`,
+    width: `${m.s}px`,
+    height: `${m.s}px`,
+    animationDuration: `${m.d}s`,
+    animationDelay: `${m.delay}s`
+  }
+}
 
 let hideTimer = null
 let maxTimer = null
@@ -96,7 +111,6 @@ function onSplashEvent(e) {
 
 function onAfterSwap() {
   if (!payload.value) return
-  // 换页结果与被点击文章一致 → 补足停留时长后淡出；中途改点别的页 → 立即隐藏
   if (location.pathname === `/post/${payload.value.id}`) {
     scheduleHide()
   } else {
@@ -116,6 +130,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 幕布：复用全站封面↔内页换页的 --page-reveal-veil / --page-reveal-glow，
+   白天暖纸白、夜晚深墨绿，告别旧版的薄荷绿粉樱雾罩 */
 .post-splash {
   position: fixed;
   inset: 0;
@@ -123,99 +139,64 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px;
-  background: var(--overlay-bg);
-  backdrop-filter: blur(10px);
+  padding: 28px;
+  background:
+    radial-gradient(62% 56% at 50% 46%, rgba(var(--page-reveal-glow), 0.16), transparent 72%),
+    color-mix(in srgb, var(--page-reveal-veil) 90%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
-/* 花瓣层：卡后层（默认 z-index 0）与卡前层（z-index 2）夹住卡片。
-   overflow: hidden 必需——花瓣 translate 到 110vh，不裁会撑出滚动条。 */
-.post-splash__petals {
+/* ---- 萤火微光 ---- */
+.post-splash__motes {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
-.post-splash__petals--front {
-  z-index: 2;
-}
-
-/* 花瓣形状：非对称圆角（圆润瓣身 + 一个偏尖的瓣尖）。
-   别用 border-radius: 100% 0 100% 0——那是两尖的梭形，在 13–24px 尺度上经 rotateY 压缩
-   会读成"粉色针片/叶片"，实测对比过 6 种瓣形后选了这个。
-   底色是浅粉→深粉的对角渐变，这是读作"樱花"的关键色；白色高光只占上左一小块做瓣面反光，
-   若高光铺满（如整瓣径向浅粉）会把基色洗成中性奶油色。 */
-.petal {
+.mote {
   position: absolute;
-  top: 0;
-  left: var(--x);
-  width: var(--size);
-  height: calc(var(--size) * 1.15);
-  border-radius: 62% 38% 58% 42% / 55% 62% 38% 45%;
-  background:
-    radial-gradient(48% 48% at 28% 24%, rgba(255, 255, 255, 0.3), transparent 64%),
-    linear-gradient(150deg, var(--color-sakura-light), var(--color-sakura-deep));
-  /* rotate 是独立变换属性，与下面动画的 translate / transform 互不覆盖 */
-  rotate: var(--tilt);
-  opacity: calc(var(--o) * var(--petal-alpha, 1));
-  animation:
-    petal-fall var(--dur) linear var(--delay) infinite,
-    petal-flutter calc(var(--dur) / 3.6) ease-in-out var(--delay) infinite;
+  border-radius: 50%;
+  background: rgb(var(--color-gold-rgb));
+  box-shadow:
+    0 0 8px 2px rgba(var(--color-gold-rgb), 0.55),
+    0 0 18px 4px rgba(var(--page-reveal-glow), 0.28);
+  opacity: 0;
+  animation: mote-drift ease-in-out infinite;
 }
 
-.post-splash__petals--back .petal {
-  filter: blur(2.5px);
-}
-
-/* 下落路径走非线性折线（横向来回摆），比直线更像樱花飘落；首尾淡入淡出避免硬切 */
-@keyframes petal-fall {
-  0% {
-    translate: 0 -10vh;
-    opacity: 0;
-  }
-  8% {
-    opacity: calc(var(--o) * var(--petal-alpha, 1));
-  }
-  25% {
-    translate: calc(var(--drift) * 0.3) 24vh;
-  }
-  50% {
-    translate: calc(var(--drift) * 0.72) 52vh;
-  }
-  75% {
-    translate: calc(var(--drift) * 0.52) 82vh;
-  }
-  92% {
-    opacity: calc(var(--o) * var(--petal-alpha, 1));
-  }
-  100% {
-    translate: var(--drift) 110vh;
-    opacity: 0;
-  }
-}
-
-/* 翻滚：绕 Z 摆动 + 绕 Y 翻面，花瓣时正时侧。
-   注意 rotateY 只能到 52°——翻到 90° 时花瓣完全侧视、投影宽度归零（实测有花瓣宽度掉到 2px，
-   即每轮都有一段时间看不见），只在小角度内摆动才有"翻面"感又不会闪没 */
-@keyframes petal-flutter {
+@keyframes mote-drift {
   0%,
   100% {
-    transform: rotate(-30deg) rotateY(0deg);
+    opacity: 0.12;
+    transform: translate3d(0, 6px, 0) scale(0.85);
   }
   50% {
-    transform: rotate(18deg) rotateY(52deg);
+    opacity: 0.85;
+    transform: translate3d(0, -10px, 0) scale(1.15);
   }
 }
 
-.post-splash-enter-active,
-.post-splash-leave-active {
-  transition: opacity 0.4s ease;
+/* ---- 进退场动画 ---- */
+.post-splash-enter-active {
+  transition: opacity 0.28s ease-out;
 }
 
-.post-splash-enter-active .post-splash__card,
+.post-splash-leave-active {
+  transition: opacity 0.32s ease-in;
+}
+
+.post-splash-enter-active .post-splash__card {
+  transition:
+    transform 0.42s var(--ease-standard),
+    opacity 0.3s ease-out;
+}
+
 .post-splash-leave-active .post-splash__card {
-  transition: transform 0.4s ease;
+  transition:
+    transform 0.32s var(--ease-standard),
+    opacity 0.26s ease-in;
 }
 
 .post-splash-enter-from,
@@ -224,76 +205,48 @@ onUnmounted(() => {
 }
 
 .post-splash-enter-from .post-splash__card {
-  transform: translateY(20px);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.97);
 }
 
 .post-splash-leave-to .post-splash__card {
-  transform: translateY(-14px);
+  opacity: 0;
+  transform: translate3d(0, -8px, 0) scale(1.015);
 }
 
+/* ---- 扉页卡片 ---- */
 .post-splash__card {
   position: relative;
   z-index: 1;
-  width: min(840px, 100%);
-  border-radius: var(--radius-card);
+  width: min(640px, 100%);
+  padding: 16px 16px 0;
   overflow: hidden;
-  border-top: 1px solid var(--border-light);
-  border-left: 1px solid var(--border-light);
-  background: linear-gradient(to right bottom, var(--bg-glass-start), var(--bg-glass-mid), var(--bg-glass-end));
-  backdrop-filter: blur(18px);
-  box-shadow: 0 28px 64px var(--shadow-color);
+  border: 1px solid rgba(var(--color-gold-rgb), 0.24);
+  border-radius: var(--radius-card);
+  background: rgba(255, 253, 248, 0.96);
+  box-shadow:
+    0 28px 64px -28px rgba(18, 52, 32, 0.32),
+    0 4px 16px rgba(18, 52, 32, 0.06);
 }
 
-.post-splash__cover {
+:global(html[data-theme='dark'] .post-splash__card) {
+  border-color: rgba(225, 235, 228, 0.14);
+  background: rgba(24, 34, 29, 0.96);
+  box-shadow:
+    0 32px 72px -28px rgba(0, 0, 0, 0.72),
+    0 4px 16px rgba(0, 0, 0, 0.24);
+}
+
+/* 内嵌插画板：像书页里贴着的插图，不再斜扫强白光、也不把底边洗发白 */
+.post-splash__plate {
   position: relative;
   width: 100%;
-  /* 固定高度：img 用 contain + 模糊铺底适配任意宽高比（竖版图完整显示不裁切） */
-  height: clamp(280px, 56.25vw, 472px);
-  max-height: 52vh;
+  aspect-ratio: 16 / 9;
+  max-height: 44vh;
   overflow: hidden;
-  background: rgba(var(--color-primary-rgb), 0.1);
-}
-
-/* 封底渐隐：消掉封面与正文之间的硬切边，让画面化进卡片玻璃底 */
-.post-splash__cover::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  z-index: 1;
-  height: 30%;
-  background: linear-gradient(to top, var(--bg-glass-start), transparent);
-  pointer-events: none;
-}
-
-/* 入场扫光：一次性斜向高光扫过封面，给「打开」一点仪式感。
-   动画必须挂在 ::before 的基础规则上、不能挂 post-splash-enter-active——那个类在根节点
-   opacity 过渡结束（0.4s）就被 Vue 摘掉，而这条时间轴是 0.12s + 0.9s，挂上去只会跑到 31%
-   就把亮带掐没（实测 translate 停在 -45.6%，亮带刚压到封面左边缘，肉眼看不见）。
-   卡片整体由 v-if 重建，所以每次弹出都会重播一次。 */
-.post-splash__cover::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.5) 48%, transparent 62%);
-  translate: -120% 0;
-  opacity: 0;
-  pointer-events: none;
-  animation: cover-sheen 0.9s ease-out 0.12s 1 both;
-}
-
-@keyframes cover-sheen {
-  0% {
-    translate: -120% 0;
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    translate: 120% 0;
-    opacity: 0;
-  }
+  border-radius: var(--radius-media);
+  background: rgba(var(--color-primary-rgb), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--color-gold-rgb), 0.18);
 }
 
 .post-splash__cover-bg {
@@ -302,9 +255,9 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(20px) saturate(1.15);
-  transform: scale(1.12);
-  opacity: 0.85;
+  filter: blur(22px) saturate(1.12);
+  transform: scale(1.14);
+  opacity: 0.78;
 }
 
 .post-splash__cover-main {
@@ -320,154 +273,145 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-family: 'LXGW WenKai', 'Microsoft YaHei', sans-serif;
-  font-size: 96px;
+  font-family: var(--font-kai);
+  font-size: 76px;
   font-weight: 700;
-  color: rgba(var(--color-primary-rgb), 0.4);
+  color: rgba(var(--color-primary-rgb), 0.36);
 }
 
+/* ---- 扉页文字区 ---- */
 .post-splash__body {
-  padding: 32px 40px 36px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
+  padding: 20px 12px 24px;
+}
+
+.post-splash__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--color-muted);
+}
+
+.post-splash__leaf {
+  font-size: 14px;
+  color: var(--color-gold);
 }
 
 .post-splash__title {
-  margin: 0;
-  font-family: 'LXGW WenKai', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--color-heading);
-}
-
-.post-splash__summary {
-  margin: 0;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 18px;
-  line-height: 1.6;
-  color: var(--color-text);
-  opacity: 0.85;
-  overflow: hidden;
-  text-overflow: ellipsis;
   display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-kai);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-heading);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 
-.post-splash__hint {
-  font-size: 14px;
+.post-splash__summary {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 14.5px;
+  line-height: 1.7;
   color: var(--color-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
-/* 动态省略号：三点错峰脉冲（宽度恒定，不抖） */
-.post-splash__dots {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 5px;
-  vertical-align: middle;
+/* ---- 底缘暖金细进度线 ---- */
+.post-splash__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(var(--color-gold-rgb), 0.14);
 }
 
-.post-splash__dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: splash-dot 1.2s ease-in-out infinite;
+.post-splash__progress::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(var(--color-primary-rgb), 0.65),
+    rgb(var(--color-gold-rgb))
+  );
+  transform-origin: left center;
+  animation: splash-progress 1.05s cubic-bezier(0.25, 0.7, 0.25, 1) forwards;
 }
 
-.post-splash__dots i:nth-child(2) {
-  animation-delay: 0.16s;
-}
-
-.post-splash__dots i:nth-child(3) {
-  animation-delay: 0.32s;
-}
-
-@keyframes splash-dot {
-  0%,
-  100% {
-    opacity: 0.22;
-    translate: 0 0;
+@keyframes splash-progress {
+  from {
+    transform: scaleX(0);
   }
-  30% {
-    opacity: 1;
-    translate: 0 -2px;
-  }
-}
-
-/* 暗色底（25,35,30）比亮色底暗得多，花瓣不透明度不能压太狠，否则同样读不出粉色。
-   整个选择器必须一起包进 :global()——Vue scoped 对「:global() + 后代」混用会丢弃后代部分 */
-:global(html[data-theme='dark'] .post-splash__petals) {
-  --petal-alpha: 0.85;
-}
-
-/* 移动端收紧：砍的必须是卡后层——带 filter: blur() 的才是合成成本大头，且小屏上卡片几乎
-   占满视野、卡后花瓣本就落在玻璃后被洗淡。所以留清晰可见的卡前层，只削减数量：
-   卡后 16 → 6（768px）→ 4（480px），卡前 8 → 4 → 3，合计 24 → 10 → 7 片 */
-@media (max-width: 768px) {
-  .post-splash {
-    padding: 20px;
-  }
-
-  .post-splash__petals--back .petal:nth-child(n + 7) {
-    display: none;
-  }
-
-  .post-splash__petals--front .petal:nth-child(n + 5) {
-    display: none;
+  to {
+    transform: scaleX(1);
   }
 }
 
+/* ---- 移动端 ---- */
 @media (max-width: 480px) {
   .post-splash {
-    padding: 12px;
+    padding: 16px;
   }
 
-  .post-splash__cover {
-    height: clamp(200px, 52vw, 300px);
-    max-height: 42vh;
+  .post-splash__card {
+    padding: 12px 12px 0;
+  }
+
+  .post-splash__plate {
+    max-height: 38vh;
   }
 
   .post-splash__cover-fallback {
-    font-size: 64px;
+    font-size: 56px;
   }
 
   .post-splash__body {
-    padding: 20px 20px 24px;
-    gap: 12px;
+    padding: 16px 8px 20px;
+    gap: 6px;
   }
 
   .post-splash__title {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .post-splash__summary {
-    font-size: 15px;
+    font-size: 13.5px;
   }
 
-  .post-splash__petals--back .petal:nth-child(n + 5) {
-    display: none;
-  }
-
-  .post-splash__petals--front .petal:nth-child(n + 4) {
+  .mote:nth-child(n + 7) {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-splash__petals {
+  .post-splash__motes {
     display: none;
   }
 
-  .post-splash__dots i {
+  .post-splash__progress::after {
     animation: none;
-    opacity: 0.6;
+    transform: scaleX(1);
   }
 
-  .post-splash__cover::before {
-    animation: none;
+  .post-splash-enter-active,
+  .post-splash-leave-active,
+  .post-splash-enter-active .post-splash__card,
+  .post-splash-leave-active .post-splash__card {
+    transition-duration: 0.15s;
   }
 }
 </style>

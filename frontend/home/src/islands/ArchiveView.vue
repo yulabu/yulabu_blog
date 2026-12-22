@@ -1,8 +1,6 @@
 <template>
   <main class="archive-main">
     <GlassPanel class="archive-card">
-      <p v-if="totalPosts > 0" class="archive-total">共 {{ totalPosts }} 篇文章</p>
-
       <Skeleton v-if="loading" variant="row" :count="4" />
 
       <ContentState
@@ -19,38 +17,83 @@
         暂无文章
       </ContentState>
 
-      <div v-else class="year-list">
-        <section v-for="year in archives" :key="year.year" class="year-section">
-          <h2 class="year-heading">
-            <button
-              class="year-toggle"
-              type="button"
-              :aria-expanded="!!expandedYears[year.year]"
-              :aria-controls="`year-content-${year.year}`"
-              @click="toggleYear(year.year)"
-            >
-              <span class="year-number">{{ year.year }}</span>
-              <span class="year-meta">{{ year.count }} 篇</span>
-              <span class="year-chevron" :class="{ 'is-open': expandedYears[year.year] }">
-                <AppIcon icon="material-symbols:chevron-right" />
-              </span>
-            </button>
-          </h2>
+      <template v-else>
+        <!-- 概览：写了多少、跨了几个月、被读了多少次 -->
+        <dl class="archive-stats">
+          <div class="archive-stat">
+            <dt>文章</dt>
+            <dd><b>{{ totalPosts }}</b> 篇</dd>
+          </div>
+          <div class="archive-stat">
+            <dt>落笔月份</dt>
+            <dd><b>{{ totalMonths }}</b> 个月</dd>
+          </div>
+          <div class="archive-stat">
+            <dt>累计阅读</dt>
+            <dd><b>{{ formatViewCount(totalViews) }}</b> 次</dd>
+          </div>
+        </dl>
 
-          <div
-            v-show="expandedYears[year.year]"
-            :id="`year-content-${year.year}`"
-            class="year-content"
+        <!-- 分类筛选：只在有两个以上分类时出现 -->
+        <div v-if="categories.length > 1" class="archive-filter" role="group" aria-label="按分类筛选">
+          <button
+            class="filter-pill"
+            :class="{ 'is-active': activeCategory === null }"
+            type="button"
+            :aria-pressed="activeCategory === null"
+            @click="activeCategory = null"
           >
-            <section v-for="month in year.months" :key="month.month" class="month-section">
-              <h3 class="month-heading">
-                <span class="month-number">{{ formatMonth(month.month) }}</span>
-                <span class="month-unit">月</span>
-                <span class="month-rule" aria-hidden="true"></span>
-                <span class="month-count">{{ month.count }} 篇</span>
-              </h3>
+            全部
+          </button>
+          <button
+            v-for="cat in categories"
+            :key="cat.name"
+            class="filter-pill"
+            :class="{ 'is-active': activeCategory === cat.name }"
+            type="button"
+            :aria-pressed="activeCategory === cat.name"
+            @click="activeCategory = activeCategory === cat.name ? null : cat.name"
+          >
+            {{ cat.name }}
+            <span class="filter-pill__count">{{ cat.count }}</span>
+          </button>
+        </div>
 
-              <div class="post-list">
+        <div class="year-list">
+          <section v-for="year in visibleArchives" :key="year.year" class="year-section">
+            <h2 class="year-heading">
+              <button
+                class="year-toggle"
+                type="button"
+                :aria-expanded="!!expandedYears[year.year]"
+                :aria-controls="`year-content-${year.year}`"
+                @click="toggleYear(year.year)"
+              >
+                <span class="year-number">{{ year.year }}</span>
+                <span class="year-meta">{{ year.count }} 篇</span>
+                <span class="year-rule" aria-hidden="true"></span>
+                <span class="year-chevron" :class="{ 'is-open': expandedYears[year.year] }">
+                  <AppIcon icon="material-symbols:chevron-right" />
+                </span>
+              </button>
+            </h2>
+
+            <!-- 时间轴：日期列 | 轴线与节点 | 正文。轴线由每行的节点列各画一段拼成 -->
+            <div
+              v-show="expandedYears[year.year]"
+              :id="`year-content-${year.year}`"
+              class="year-content"
+            >
+              <section v-for="month in year.months" :key="month.month" class="month-section">
+                <h3 class="month-heading">
+                  <span class="month-label">
+                    <span class="month-number">{{ formatMonth(month.month) }}</span>
+                    <span class="month-unit">月</span>
+                  </span>
+                  <span class="tl-node tl-node--month" aria-hidden="true"></span>
+                  <span class="month-count">{{ month.count }} 篇</span>
+                </h3>
+
                 <a
                   v-for="post in month.posts"
                   :key="post.id"
@@ -59,37 +102,30 @@
                   data-reveal
                   @click="markPostSplash(post)"
                 >
-                  <span class="post-day">
-                    <span class="post-day__num">{{ dayOf(post.createdAt) }}</span>
-                    <span class="post-month">{{ monthOf(post.createdAt) }}</span>
-                  </span>
-
-                  <div class="post-body">
-                    <h4 class="post-title">{{ post.title }}</h4>
-                    <p v-if="post.summary" class="post-summary">{{ post.summary }}</p>
-                    <div class="post-meta">
+                  <span class="post-day">{{ dayOf(post.createdAt) }}</span>
+                  <span class="tl-node" aria-hidden="true"></span>
+                  <span class="post-body">
+                    <span class="post-title">{{ post.title }}</span>
+                    <span v-if="post.summary" class="post-summary">{{ post.summary }}</span>
+                    <span class="post-meta">
                       <CategoryChip v-if="post.category" size="sm">
                         {{ post.category.name }}
                       </CategoryChip>
                       <span class="post-views" :aria-label="`阅读 ${post.viewCount}`">
-                        <AppIcon
-                          icon="material-symbols:visibility-outline"
-                          class="post-views__icon"
-                        />
+                        <AppIcon icon="material-symbols:visibility-outline" class="post-views__icon" />
                         {{ formatViewCount(post.viewCount) }}
                       </span>
-                    </div>
-                  </div>
-
+                    </span>
+                  </span>
                   <span class="post-arrow" aria-hidden="true">
                     <AppIcon icon="material-symbols:arrow-forward-rounded" />
                   </span>
                 </a>
-              </div>
-            </section>
-          </div>
-        </section>
-      </div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </template>
     </GlassPanel>
   </main>
 </template>
@@ -118,10 +154,46 @@ const archives = ref(props.initialArchives || [])
 const loading = ref(!archives.value.length)
 const error = ref('')
 const expandedYears = ref({})
+const activeCategory = ref(null)
 if (archives.value.length) markYearsExpanded(archives.value)
 
-const totalPosts = computed(() => {
-  return archives.value.reduce((sum, year) => sum + year.count, 0)
+function allPosts(list) {
+  return list.flatMap((y) => y.months.flatMap((m) => m.posts))
+}
+
+const totalPosts = computed(() => archives.value.reduce((sum, year) => sum + year.count, 0))
+const totalMonths = computed(() => archives.value.reduce((sum, year) => sum + year.months.length, 0))
+const totalViews = computed(() =>
+  allPosts(archives.value).reduce((sum, p) => sum + (p.viewCount || 0), 0)
+)
+
+// 分类按篇数降序（同篇数按名字），给筛选条用
+const categories = computed(() => {
+  const counts = new Map()
+  allPosts(archives.value).forEach((p) => {
+    const name = p.category?.name
+    if (name) counts.set(name, (counts.get(name) || 0) + 1)
+  })
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'))
+})
+
+// 筛选后重新计数，空月份 / 空年份直接不出现
+const visibleArchives = computed(() => {
+  const cat = activeCategory.value
+  if (!cat) return archives.value
+  return archives.value
+    .map((year) => {
+      const months = year.months
+        .map((m) => {
+          const posts = m.posts.filter((p) => p.category?.name === cat)
+          return { ...m, posts, count: posts.length }
+        })
+        .filter((m) => m.count > 0)
+      return { ...year, months, count: months.reduce((s, m) => s + m.count, 0) }
+    })
+    .filter((y) => y.count > 0)
 })
 
 // 归档默认全部展开
@@ -156,12 +228,6 @@ function dayOf(date) {
   return formatDayMonth(date).day
 }
 
-// 行内日期只显示日号 + 月份（月份分组已给出上下文，这里保留完整日期便于单行阅读）
-function monthOf(date) {
-  const month = formatDayMonth(date).month
-  return month ? `${month}月` : '--'
-}
-
 // 月份分组标签补零（09 月），与年份数字一起构成索引的层级
 function formatMonth(month) {
   return String(month).padStart(2, '0')
@@ -192,129 +258,138 @@ onMounted(() => {
 <style scoped>
 /* 页面骨架（含左栏空位与常驻个人卡片）在 Astro 层
    （pages/archive.astro + components/astro/PageFrame.astro），本组件只负责主内容。
-   版式思路：把归档当一本索引来做 —— 年份/月份负责分区，日期列负责定位，
-   标题负责可读性；不再给每篇文章套一张玻璃卡（卡套卡会把层级压平）。 */
+   版式思路：把归档当一本手账时间轴来做 —— 年份分卷，月份是轴上的大节点，
+   每篇文章是轴上的小节点；不再给每篇文章套一张玻璃卡（卡套卡会把层级压平）。 */
 .archive-main {
   min-width: 0;
-}
-
-.archive-total {
-  margin: 0 0 6px;
-  text-align: right;
-  font-family: var(--font-ui);
-  font-size: 11.5px;
-  color: var(--color-muted);
+  /* 时间轴三列：日期 | 节点 | 正文（月份标题与文章行共用，轴线才能对齐） */
+  --tl-date: 54px;
+  --tl-node: 22px;
+  --tl-gap: 14px;
 }
 
 .archive-card {
-  padding: 20px 32px 24px;
-  border-radius: var(--radius-card);
-  /* 全局 reset 给所有元素设了 sans-serif；这里把整张索引的默认字体
-     拉回站点 UI 栈，具体标题/日期/花体再由各自规则覆盖 */
-  font-family: var(--font-ui);
+  padding: 26px 32px 22px;
 }
 
-/* ---------- 页头 ---------- */
-.archive-head {
-  position: relative;
+/* ---------- 概览 ---------- */
+.archive-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid rgba(var(--color-gold-rgb), 0.35);
+}
+
+.archive-stat {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border-divider);
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
-/* 复用首页列表页头的 72px 主色短线，让两页像同一个系统里的 */
-.archive-head::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 72px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-primary);
+.archive-stat + .archive-stat {
+  border-left: 1px solid var(--border-divider);
 }
 
-.archive-head__copy {
-  min-width: 0;
+.archive-stat dt {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
 }
 
-.archive-kicker {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--color-primary-hover);
+.archive-stat dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.archive-stat b {
+  margin-right: 2px;
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 20px;
+  font-size: 30px;
   font-style: italic;
   font-weight: 600;
   line-height: 1;
-}
-
-.archive-title {
-  margin: 0;
   color: var(--color-heading);
-  font-family: var(--font-kai);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
-.archive-count {
+/* ---------- 分类筛选 ---------- */
+.archive-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 0 4px;
+}
+
+.filter-pill {
   display: inline-flex;
-  flex-shrink: 0;
-  align-items: baseline;
-  gap: 5px;
-  padding: 7px 12px;
-  border: 1px solid rgba(var(--color-accent-rgb), 0.18);
-  border-radius: 3px;
-  background: rgba(var(--color-accent-rgb), 0.09);
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--border-divider);
+  border-radius: 999px;
+  background: transparent;
   color: var(--color-text);
-  font-family: var(--font-ui);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.filter-pill:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.45);
+  color: var(--color-primary);
+}
+
+.filter-pill.is-active {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--bg-card-strong);
+}
+
+.filter-pill__count {
   font-size: 11px;
-  white-space: nowrap;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
 }
 
-.archive-count strong,
-.archive-count span {
-  font-family: var(--font-ui);
-}
-
-.archive-count strong {
-  color: var(--color-heading);
-  font-size: 17px;
-  line-height: 1;
+.filter-pill:focus-visible,
+.year-toggle:focus-visible,
+.post-row:focus-visible {
+  outline: 2px solid rgba(var(--color-gold-rgb), 0.85);
+  outline-offset: 2px;
 }
 
 /* ---------- 年份 ---------- */
-.year-list {
-  margin-top: 4px;
-}
-
 .year-section {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .year-section + .year-section {
-  margin-top: 30px;
+  margin-top: 26px;
 }
 
 .year-heading,
 .month-heading {
   font: inherit;
+  margin: 0;
 }
 
 .year-toggle {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 14px 8px 10px;
+  padding: 10px 8px;
   border: 0;
-  border-bottom: 1px solid var(--border-divider);
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -330,11 +405,6 @@ onMounted(() => {
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 
-.year-toggle:focus-visible {
-  outline: 2px solid var(--color-primary-hover);
-  outline-offset: -2px;
-}
-
 .year-number {
   color: var(--color-primary-hover);
   font-family: 'Cormorant Garamond', Georgia, serif;
@@ -347,17 +417,20 @@ onMounted(() => {
 }
 
 .year-meta {
-  color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 12.5px;
+}
+
+.year-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, rgba(var(--color-gold-rgb), 0.5), var(--border-divider) 50%, transparent);
 }
 
 .year-chevron {
   display: inline-flex;
-  align-self: center;
-  margin-left: auto;
   color: var(--color-primary-hover);
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1;
   transition: transform 0.25s var(--ease-standard);
 }
@@ -367,30 +440,86 @@ onMounted(() => {
 }
 
 .year-content {
-  padding-top: 2px;
+  padding: 4px 0 0;
+}
+
+/* ---------- 时间轴节点 ----------
+   每个节点格画一段贯通的竖线（::before），再在中间放一颗圆点（::after）。
+   相邻行之间没有外边距，竖线就连成一整条轴 */
+.tl-node {
+  position: relative;
+  align-self: stretch;
+  width: var(--tl-node);
+}
+
+.tl-node::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  translate: -0.5px 0;
+  background: rgba(var(--color-primary-rgb), 0.22);
+}
+
+.tl-node::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--glass-bg-strong);
+  box-shadow: 0 0 0 1.5px rgba(var(--color-primary-rgb), 0.55);
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    scale 0.3s var(--ease-standard);
+}
+
+/* 月份节点：大一号的实心叶绿圆点 + 暖金光环 */
+.tl-node--month::after {
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(var(--color-gold-rgb), 0.2);
+}
+
+/* 每个月的第一个节点从圆点往上不再出线，最后一行到圆点为止，避免轴线戳出月份 */
+.month-section:first-child .tl-node--month::before {
+  top: 50%;
+}
+
+.month-section:last-child .post-row:last-child .tl-node::before {
+  bottom: auto;
+  height: 22px;
 }
 
 /* ---------- 月份 ---------- */
-.month-section {
-  margin-top: 12px;
-}
-
-.month-section + .month-section {
-  margin-top: 20px;
-}
-
 .month-heading {
+  display: grid;
+  grid-template-columns: var(--tl-date) var(--tl-node) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--tl-gap);
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.month-label {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 0 0 2px;
-  padding: 0 8px;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
 .month-number {
   color: var(--color-primary-hover);
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 21px;
+  font-size: 24px;
   font-style: italic;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -404,81 +533,55 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.month-rule {
-  flex: 1;
-  height: 1px;
-  background: var(--border-divider);
-  opacity: 0.55;
-}
-
 .month-count {
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(var(--color-gold-rgb), 0.14);
   color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
 /* ---------- 文章行 ---------- */
-.post-list {
-  display: flex;
-  flex-direction: column;
-}
-
 .post-row {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) 18px;
-  gap: 16px;
-  padding: 13px 8px;
-  border-bottom: 1px dashed var(--border-divider);
-  border-radius: 3px;
+  grid-template-columns: var(--tl-date) var(--tl-node) minmax(0, 1fr) 18px;
+  column-gap: var(--tl-gap);
+  padding: 0 8px;
+  border-radius: var(--radius-media);
   color: inherit;
   text-decoration: none;
   transition: background 0.2s ease;
 }
 
-.post-row:last-child {
-  border-bottom: 0;
+.post-row:hover {
+  background: rgba(var(--color-primary-rgb), 0.05);
 }
 
-.post-row:hover,
-.post-row:focus-visible {
-  background: rgba(var(--color-primary-rgb), 0.06);
-}
-
-.post-row:active {
-  background: rgba(var(--color-primary-rgb), 0.1);
-}
-
-.post-row:focus-visible {
-  outline: 2px solid var(--color-primary-hover);
-  outline-offset: -2px;
+.post-row:hover .tl-node::after,
+.post-row:focus-visible .tl-node::after {
+  background: var(--color-gold);
+  box-shadow: 0 0 0 1.5px var(--color-gold), 0 0 10px rgba(var(--color-gold-rgb), 0.6);
+  scale: 1.25;
 }
 
 .post-day {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  padding-top: 1px;
-  padding-right: 14px;
-  border-right: 1px solid var(--border-divider);
-  color: var(--color-heading);
+  padding-top: 12px;
+  text-align: right;
+  color: var(--color-muted);
   font-family: Georgia, 'Times New Roman', serif;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.post-day__num {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
 }
 
-.post-month {
-  color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+.post-day::after {
+  content: ' 日';
+  font-family: var(--font-kai);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .post-body {
@@ -486,15 +589,15 @@ onMounted(() => {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  padding: 11px 0 13px;
 }
 
 .post-title {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0;
   color: var(--color-heading);
   font-family: var(--font-kai);
-  font-size: 17.5px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.45;
   text-wrap: pretty;
@@ -505,19 +608,16 @@ onMounted(() => {
 
 .post-row:hover .post-title,
 .post-row:focus-visible .post-title {
-  color: var(--color-primary-hover);
+  color: var(--color-primary);
 }
 
 .post-summary {
-  display: -webkit-box;
   overflow: hidden;
-  margin: 0;
-  color: var(--color-text);
-  font-family: var(--font-ui);
+  color: var(--color-muted);
   font-size: 13px;
-  line-height: 1.7;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .post-meta {
@@ -525,21 +625,14 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
-  font-family: var(--font-ui);
-}
-
-/* 共享 chip 自己不声明字体（吃全局 reset 的 sans）；这里把它拉回站点 UI 栈 */
-.post-meta :deep(.ui-chip) {
-  font-family: var(--font-ui);
+  margin-top: 3px;
 }
 
 .post-views {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--color-text);
-  font-family: var(--font-ui);
+  color: var(--color-muted);
   font-size: 11.5px;
 }
 
@@ -566,43 +659,55 @@ onMounted(() => {
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 768px) {
+  .archive-main {
+    --tl-date: 40px;
+    --tl-node: 16px;
+    --tl-gap: 10px;
+  }
+
   .archive-card {
-    padding: 22px 18px 20px;
+    padding: 22px 16px 18px;
   }
 
-  .archive-kicker {
-    font-size: 18px;
+  .archive-stat b {
+    font-size: 26px;
   }
 
-  .archive-title {
-    font-size: 22px;
+  .archive-filter {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 14px 16px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .year-toggle {
-    gap: 10px;
-    padding: 12px 4px 9px;
+  .archive-filter::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-pill {
+    flex-shrink: 0;
   }
 
   .year-number {
     font-size: 34px;
   }
 
-  .month-heading {
+  .month-heading,
+  .post-row {
     padding: 0 4px;
   }
 
   .post-row {
-    grid-template-columns: 40px minmax(0, 1fr) 16px;
-    gap: 12px;
-    padding: 12px 4px;
+    grid-template-columns: var(--tl-date) var(--tl-node) minmax(0, 1fr);
   }
 
-  .post-day {
-    padding-right: 10px;
+  .post-arrow {
+    display: none;
   }
 
-  .post-day__num {
-    font-size: 17px;
+  .post-day::after {
+    content: none;
   }
 
   .post-title {
@@ -612,106 +717,38 @@ onMounted(() => {
   .post-summary {
     font-size: 12.5px;
   }
-
-  .post-meta {
-    gap: 8px;
-  }
 }
 
 @media (max-width: 480px) {
-  .archive-card {
-    padding: 20px 14px 18px;
+  .archive-stat dt {
+    font-size: 11px;
   }
 
-  .archive-head {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .archive-kicker {
-    font-size: 17px;
-  }
-
-  .archive-title {
-    font-size: 21px;
-  }
-
-  .year-toggle {
-    gap: 8px;
-    padding: 11px 2px 8px;
+  .archive-stat dd {
+    font-size: 12px;
   }
 
   .year-number {
     font-size: 30px;
   }
 
-  .year-meta {
-    font-size: 11px;
-  }
-
-  .year-chevron {
-    font-size: 17px;
-  }
-
-  .month-heading {
-    gap: 6px;
-    padding: 0 2px;
-  }
-
   .month-number {
-    font-size: 19px;
-  }
-
-  .month-unit {
-    font-size: 12px;
-  }
-
-  .month-count {
-    font-size: 10.5px;
-  }
-
-  .post-row {
-    grid-template-columns: 34px minmax(0, 1fr) 14px;
-    gap: 10px;
-    padding: 11px 2px;
-  }
-
-  .post-day {
-    padding-right: 8px;
-  }
-
-  .post-day__num {
-    font-size: 16px;
-  }
-
-  .post-month {
-    font-size: 9.5px;
+    font-size: 21px;
   }
 
   .post-title {
     font-size: 15.5px;
-  }
-
-  .post-summary {
-    font-size: 12px;
-  }
-
-  .post-views {
-    font-size: 11px;
-  }
-
-  .post-arrow {
-    font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .year-toggle,
   .year-chevron,
+  .filter-pill,
   .post-row,
   .post-title,
-  .post-arrow {
+  .post-arrow,
+  .tl-node::after {
     transition: none;
   }
 
