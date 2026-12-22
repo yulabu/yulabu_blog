@@ -30,7 +30,6 @@ let spriteNight = null
 let spriteDay = null
 let spriteNightLit = null
 let spriteDayLit = null
-let hazeNight = null
 let particles = []
 let canvasRect = null
 let titleRect = null
@@ -99,28 +98,6 @@ function isMobile() {
   return window.matchMedia('(max-width: 768px)').matches
 }
 
-// 整词背后一层很淡的柔光：负责“朦胧”，与每颗清晰的星芯分开
-function buildHaze(cr, hr, cs, fontSize) {
-  const scale = 0.5
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(cr.width * scale))
-  canvas.height = Math.max(1, Math.round(cr.height * scale))
-  const c = canvas.getContext('2d')
-  if (!c) return null
-  c.scale(scale, scale)
-  c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillStyle = '#fff'
-  c.shadowColor = 'rgba(255, 250, 225, 1)'
-  c.shadowBlur = 34
-  const x = hr.left - cr.left + hr.width / 2
-  const y = hr.top - cr.top + hr.height / 2 - fontSize * 0.015
-  c.fillText(TITLE, x, y)
-  c.fillText(TITLE, x, y)
-  return canvas
-}
-
 // 把文字画到离屏画布上再采样，得到字形内的目标点
 function sampleTitlePoints() {
   const canvas = canvasEl.value
@@ -145,7 +122,6 @@ function sampleTitlePoints() {
   const cs = getComputedStyle(title)
   const fontSize = parseFloat(cs.fontSize) || 100
   titleFontSize = fontSize
-  hazeNight = buildHaze(cr, hr, cs, fontSize)
 
   const pad = 10
   const bufferW = Math.ceil((hr.width + pad * 2) * dpr)
@@ -285,15 +261,6 @@ function draw(now) {
   const litSprite = isDay ? spriteDayLit : spriteNightLit
   const sizeMult = isDay ? 4.3 : 4.0
   const elapsed = now - entranceStart
-
-  // 夜晚整词背后的一层柔光（白天有暗边与遮罩，不叠这层）
-  if (!isDay && hazeNight) {
-    ctx.save()
-    ctx.globalCompositeOperation = 'screen'
-    ctx.globalAlpha = 0.24
-    ctx.drawImage(hazeNight, 0, 0, cssW, cssH)
-    ctx.restore()
-  }
 
   if (!entered) {
     let allDone = true
@@ -442,6 +409,10 @@ onUnmounted(() => {
   text-shadow:
     0 10px 48px rgba(3, 14, 9, 0.5),
     0 2px 10px rgba(3, 14, 9, 0.28);
+  /* 继承 html:hover 上的普通纳西妲动画光标，禁止落回文本 I-beam */
+  cursor: inherit;
+  -webkit-user-select: none;
+  user-select: none;
   transition: opacity 0.25s ease;
 }
 

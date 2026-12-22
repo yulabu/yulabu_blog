@@ -76,7 +76,10 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
     <CoverView client:load />
     <ToastHost client:only="vue" />
     <script>
+      import { useAnimatedCursor } from '@/composables/useAnimatedCursor'
       import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
+      const cursor = useAnimatedCursor()
+      cursor.armCursors()
       initPageRevealLinks()
       playPageRevealArrival()
     </script>
