@@ -414,7 +414,7 @@ onUnmounted(clearCurtainTimers)
 /* ===== 舞台：主列（波形 → 页标 → 播放器卡）+ 歌词列 ===== */
 .radio-stage {
   position: absolute;
-  inset: 56px 0 132px;
+  inset: 64px 0 132px;
   z-index: 4;
   display: flex;
   flex-direction: row;
@@ -494,16 +494,15 @@ onUnmounted(clearCurtainTimers)
 
 /* ===== 手机：舞台滚动，dock 固定底部 ===== */
 @media (max-width: 768px) {
-  /* 手机导航是 sticky、占据文档流的 56px；页面本身只应占余下的一屏，
-     否则 dock 的底边会被推出视口（实踩：dock bottom 900 > 844） */
-  .radio-page { height: calc(100svh - 56px); }
+  /* 手机导航改为 fixed 后不再占文档流，页面自己占满一屏，舞台顶部让开 56px */
+  .radio-page { height: 100svh; }
 
   .radio-bg { filter: blur(38px) saturate(.86) brightness(.66); }
 
   .radio-top-scrim { display: none; }
 
   .radio-stage {
-    inset: 0 0 112px;
+    inset: 56px 0 112px;
     justify-content: flex-start;
     gap: 14px;
     padding: 28px 16px 0;

@@ -13,7 +13,11 @@ const links = await apiSoft(getFriendLinks())
 <Layout title="友链">
   <!-- 与首页/归档/专栏同一套骨架（PageFrame 的 framed 阅读宽度，1120）。
        个人卡片与左栏 2026-11 退场，这里不再有 rail。 -->
-  <PageFrame variant="friends">
+  <PageFrame
+    eyebrow="Friends"
+    title="友链"
+    subtitle="一些很棒的朋友，一起看更大的世界"
+  >
     <FriendsView client:load initialLinks={links ?? []} />
   </PageFrame>
 </Layout>

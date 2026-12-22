@@ -144,14 +144,15 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   text-decoration: none;
-  color: var(--color-primary);
+  color: rgba(242, 252, 243, 0.88);
+  text-shadow: 0 1px 10px rgba(5, 24, 12, 0.45);
   transition:
-    color 0.5s var(--ease-standard),
-    transform 0.5s var(--ease-standard);
+    color 0.2s ease,
+    transform 0.25s var(--ease-standard);
 }
 
 .cd-back:hover {
-  color: var(--color-primary-hover);
+  color: #fff;
   transform: translateX(-3px);
 }
 
@@ -179,7 +180,7 @@ onMounted(() => {
   align-items: center;
   gap: 44px;
   padding: 34px 40px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 /* CdCase 几何全以格子宽的百分比派生：容器给多大，盒与碟就等比放大多大
@@ -231,7 +232,7 @@ onMounted(() => {
 /* ---- Track List ---- */
 .cd-tracks {
   padding: 26px 34px 16px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .cd-tracks__head {

@@ -1,0 +1,69 @@
+/* 封面 ↔ 内页换页幕布：圆形幕布 + 水波光晕（半径由 JS 每帧写 --pr-r） */
+.page-reveal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html[data-page-reveal='in'] .page-reveal,
+.page-reveal.is-active {
+  display: block;
+  pointer-events: auto;
+}
+
+.page-reveal__veil,
+.page-reveal__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 首帧到脚本接管前、以及退场结束后的幕布底色 */
+.page-reveal__veil {
+  background: var(--page-reveal-veil);
+}
+
+/* 进场：幕布从点击处留出圆形窗口，露出已经准备好的新页面 */
+.page-reveal.is-in .page-reveal__veil {
+  background: radial-gradient(
+    circle at var(--pr-x) var(--pr-y),
+    transparent 0,
+    transparent max(0px, calc(var(--pr-r) - 0.75px)),
+    var(--page-reveal-veil) max(0px, calc(var(--pr-r) + 0.75px)),
+    var(--page-reveal-veil) 100%
+  );
+}
+
+/* 退场：幕布从点击处圆形铺开，盖住旧页面 */
+.page-reveal.is-out .page-reveal__veil {
+  background: var(--page-reveal-veil);
+  clip-path: circle(var(--pr-r) at var(--pr-x) var(--pr-y));
+}
+
+/* 圆形边界的水波光晕：细亮边 + 一圈渐淡的柔光（透明度由 JS 随进度推进） */
+.page-reveal__glow {
+  opacity: 0;
+  background:
+    radial-gradient(
+      circle at var(--pr-x) var(--pr-y),
+      transparent max(0px, calc(var(--pr-r) - 6px)),
+      rgba(var(--page-reveal-glow), 0.55) max(0px, calc(var(--pr-r) - 1px)),
+      rgba(var(--page-reveal-glow), 0) max(0px, calc(var(--pr-r) + 5px))
+    ),
+    radial-gradient(
+      circle at var(--pr-x) var(--pr-y),
+      transparent max(0px, calc(var(--pr-r) - 170px)),
+      rgba(var(--page-reveal-glow), 0.16) max(0px, calc(var(--pr-r) - 70px)),
+      rgba(var(--page-reveal-glow), 0.12) max(0px, calc(var(--pr-r) - 5px)),
+      rgba(var(--page-reveal-glow), 0) max(0px, calc(var(--pr-r) + 22px))
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-reveal {
+    display: none !important;
+  }
+}

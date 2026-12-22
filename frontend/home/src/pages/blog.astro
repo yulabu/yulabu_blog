@@ -30,7 +30,11 @@ const [posts, tags, diaries, columns] = await Promise.all([
        注意 slot 属性要挂在普通元素上，不能直接挂在 Vue 岛组件上：
        Astro 传给框架组件的 slot 会作为 fallthrough 属性进入 Vue，而服务端渲染时
        Astro 不输出该属性 → 水合属性不匹配告警（实测）。 -->
-  <PageFrame>
+  <PageFrame
+    eyebrow="Yulabu · Journal"
+    title="鱼辣不的小窝"
+    subtitle="记录生活，分享图片，睡觉摸鱼。"
+  >
     <!-- 标签筛选是 HomeView 内的索引带（TagIndex），横跨内容区顶部，与文章列表同属一个岛。 -->
     <HomeView
       client:load

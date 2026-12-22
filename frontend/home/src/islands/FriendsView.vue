@@ -1,16 +1,6 @@
 <template>
   <main class="friends-main">
     <GlassPanel class="friends-panel">
-      <header class="friends-header">
-        <span class="friends-header__icon">
-          <AppIcon icon="material-symbols:group-outline" />
-        </span>
-        <div class="friends-header__text">
-          <h1 class="friends-title">我的友链</h1>
-          <p class="friends-subtitle">一些很棒的朋友，一起看更大的世界</p>
-        </div>
-        <span v-if="links.length" class="friends-count">{{ links.length }} 人</span>
-      </header>
 
       <Skeleton v-if="loading" variant="card" :count="3" />
 
@@ -224,8 +214,8 @@ onMounted(() => {
 }
 
 .friends-panel {
-  padding: 28px 32px;
-  border-radius: 4px;
+  padding: 24px 26px;
+  border-radius: 6px;
 }
 
 /* ---- 头部：图标 + 标题/副标题 + 右侧人数徽标 ---- */

@@ -1,15 +1,10 @@
 <template>
   <!--
-    博客页右栏：近影 + 专栏。
-    原来播放器搬去刊头后，这里空出一列；现在用它承载「生活切片」与「专栏入口」，
-    不再把博客页做成纯文章列表。
-
-    视觉：近影沿用日记页的奶油相纸 / 胶带 / 批注语汇（只取缩略图与标题，
-    点击统一去 /diary，不在这里开日记本）；专栏沿用 CD 封面的方形封面。
+    博客页右栏：近影 + 专栏（玻璃卡包住；相纸/胶带与 CD 封面材质保留）。
     数据：blog.astro 构建期烘焙，组件挂载后按指纹静默对账（发新日记/专栏无需重建）。
   -->
   <aside class="home-aside" aria-label="近影与专栏">
-    <template v-if="diaryItems.length">
+    <div v-if="diaryItems.length" class="home-aside__panel">
       <div class="home-aside__head">
         <b>近影</b>
         <span>Recent frames</span>
@@ -60,10 +55,10 @@
           <p class="home-aside__cap">{{ item.caption }}</p>
         </a>
       </div>
-    </template>
+    </div>
 
-    <template v-if="columnItems.length">
-      <div class="home-aside__head" :class="{ 'is-spaced': diaryItems.length }">
+    <div v-if="columnItems.length" class="home-aside__panel">
+      <div class="home-aside__head">
         <b>专栏</b>
         <span>Collections</span>
         <a href="/columns">全部 →</a>
@@ -89,11 +84,7 @@
           <small>{{ column.post_count }} 篇</small>
         </a>
       </div>
-    </template>
-
-    <p v-if="diaryItems.length || columnItems.length" class="home-aside__colophon">
-      Yulabu Journal · 2026
-    </p>
+    </div>
   </aside>
 </template>
 
@@ -247,32 +238,38 @@ onMounted(() => {
 
 <style scoped>
 .home-aside {
-  /* 与 PageFrame 左栏同一套吸顶做法：top 96px 让开固定 Navbar，
-     align-self: start 让 grid 项保持自身高度、在整行里滚动跟随。
-     PageFrame 的 overflow-x: clip 不创建滚动容器，sticky 仍然有效。 */
   position: sticky;
   top: 96px;
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
   width: 100%;
   font-family: var(--font-ui);
+}
+
+.home-aside__panel {
+  padding: 12px 12px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
 /* ---------- 节标题 ---------- */
 .home-aside__head {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  padding: 22px 0 10px;
-}
-
-.home-aside__head.is-spaced {
-  padding-top: 20px;
+  gap: 6px;
+  padding: 2px 2px 10px;
 }
 
 .home-aside__head b {
   font-family: var(--font-kai);
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--color-heading);
@@ -280,10 +277,10 @@ onMounted(() => {
 
 .home-aside__head span {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 12px;
+  font-size: 11px;
   font-style: italic;
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-muted);
 }
 
 .home-aside__head a {
@@ -347,15 +344,15 @@ onMounted(() => {
 .home-aside__frames {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 8px;
+  gap: 14px;
+  padding: 4px 2px 2px;
 }
 
 .home-aside__frame {
   position: relative;
   display: block;
-  width: 100%;
-  padding: 6px 6px 0;
+  width: 82%;
+  padding: 5px 5px 0;
   background: var(--gallery-print);
   box-shadow: var(--gallery-print-shadow);
   color: var(--paper-ink);
@@ -365,13 +362,13 @@ onMounted(() => {
 }
 
 .home-aside__frame--1 {
-  width: 88%;
+  width: 76%;
   margin-left: auto;
 }
 
 .home-aside__frame--2 {
-  width: 96%;
-  margin-left: 8px;
+  width: 84%;
+  margin-left: 6px;
 }
 
 .home-aside__frame:hover,
@@ -388,17 +385,17 @@ onMounted(() => {
 .home-aside__frame img {
   display: block;
   width: 100%;
-  height: 116px;
+  height: 92px;
   object-fit: cover;
 }
 
 .home-aside__cap {
   overflow: hidden;
   margin: 0;
-  padding: 7px 2px 8px;
+  padding: 6px 2px 7px;
   color: var(--paper-ink);
   font-family: var(--font-kai);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -408,8 +405,8 @@ onMounted(() => {
   position: absolute;
   top: -8px;
   z-index: 2;
-  width: 54px;
-  height: 17px;
+  width: 48px;
+  height: 15px;
   opacity: 0.86;
   pointer-events: none;
   transform: rotate(var(--tape-angle, 0deg));
@@ -435,6 +432,7 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  padding: 2px 0;
 }
 
 .home-aside__col {
@@ -450,7 +448,8 @@ onMounted(() => {
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 10px 20px -14px rgba(45, 90, 65, 0.55);
+  border-radius: 3px;
+  box-shadow: 0 10px 20px -14px rgba(var(--color-heading-rgb), 0.55);
   transition: transform 0.25s var(--ease-standard);
 }
 
@@ -472,10 +471,10 @@ onMounted(() => {
 .home-aside__col b {
   display: block;
   overflow: hidden;
-  margin-top: 6px;
+  margin-top: 5px;
   color: var(--color-heading);
   font-family: var(--font-kai);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -485,33 +484,15 @@ onMounted(() => {
 .home-aside__col small {
   display: block;
   margin-top: 1px;
-  color: var(--color-text);
+  color: var(--color-muted);
   font-size: 9px;
-}
-
-.home-aside__colophon {
-  margin: 18px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-divider);
-  color: var(--color-text);
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 10.5px;
-  font-style: italic;
-  letter-spacing: 0.04em;
 }
 
 /* ---------- 窄桌面 / 平板：右栏落到列表下方，近影变横排 ---------- */
 @media (max-width: 1180px) {
   .home-aside {
-    /* 窄屏右栏已落到列表下方，不再吸顶 */
     position: static;
     margin-top: 6px;
-    padding-top: 2px;
-    border-top: 1px solid var(--border-divider);
-  }
-
-  .home-aside__head {
-    padding-top: 16px;
   }
 
   .home-aside__frames {

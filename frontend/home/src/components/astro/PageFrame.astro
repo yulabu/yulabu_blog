@@ -2,89 +2,36 @@
 /**
  * 页面骨架（纯 Astro，**全站唯一**）。
  *
- * 结构：全宽刊头（header 常驻 + WelcomeBanner 状态机）→ 主内容容器。
- *   · framed（默认）：给首页/归档/友链/专栏这些内容页一个统一的阅读宽度，
- *     容器与内边距都由这里给，页面只管自己的内容。
- *   · framed=false：日记/关于/文章/占位页自己带容器，包装元素用 display:contents
- *     完全不产生盒子，与「直接渲染内容」在布局上等价。
+ * 结构：可选轻页头（浮在固定风景图上的白色标题）→ 主内容容器。
+ *   · framed（默认）：统一 1120px 阅读宽度，页面只管自己的内容。
+ *   · framed=false：日记/关于/文章/占位页自带宽度，包装元素 display:contents。
  *
- * 2026-11 改版：个人卡片退场，左栏（PageFrame 的 rail + transition:persist 的
- * personal-card 家族）一并删除 —— 卡片原先存在的唯一理由就是那张卡本身，它一走，
- * 归档/友链/专栏的左栏就空了。首页的标签筛选改到内容顶部的索引带（HomeView 内的
- * TagIndex），不再需要跨岛共享状态。
- *
- * 刊头 header 带 transition:persist：8 个 banner 页共用同一个 DOM（含播放器），
- * 换页不重建；状态由 WelcomeBanner 从本组件根上的 data-banner-* 读取并切换。
- *
- * 2026-11 电台页：bannerState="none" 让常驻刊头收成高度 0（不是 display:none），
- * 软导航时用原来那条 0.8s 曲线收掉；tone="dark" 给 Navbar 一个「深色页面」标记
- *（桌面透明浅色态不变，手机改成深色玻璃）。
- *
- * persist 挂在普通元素上而不是 astro-island 上：遵守项目既有纪律，
- * 直接挂岛会在 swap 时触发 moveBefore 边界问题（实踩）。
+ * 旧版全宽 420px 深色刊头（WelcomeBanner + 波浪 + 内嵌播放器）已退场：
+ * 全站底层由 Layout 的 SceneBackdrop 提供固定风景，内容页不再有刊头。
  */
-import WelcomeBanner from '@/components/home/WelcomeBanner.vue'
+import PageHead from '@/components/astro/PageHead.astro'
 
 interface Props {
-  /** 刊头文案组 key（见 src/utils/bannerTexts.ts），缺省落到首页那组 */
-  variant?: string
-  /** 是否使用骨架自带的阅读宽度容器（内容页用；自带宽度的页面传 false） */
+  /** 是否使用骨架自带的阅读宽度容器（自带宽度的页面传 false） */
   framed?: boolean
-  /** 刊头初始状态；缺省 = 首页 full、其余 half。电台页传 none（收起） */
-  bannerState?: string
-  /** 页面基调：default = 跟随站点；dark = 深色页面（Navbar 手机端用深色玻璃） */
+  /** 页面基调：default = 跟随站点；dark = 深色页面（电台） */
   tone?: 'default' | 'dark'
+  /** 轻页头文案（不传则不渲染页头，由页面自带标题） */
+  eyebrow?: string
+  title?: string
+  subtitle?: string
 }
 
-const { variant = '', framed = true, bannerState, tone = 'default' } = Astro.props
-const isHome = Astro.url.pathname === '/'
-const state = bannerState || (isHome ? 'full' : 'half')
-// 眉标年份的构建/SSR 稳定初值（WelcomeBanner 挂载后会换成访客当前年份）
-const year = new Date().getFullYear()
+const { framed = true, tone = 'default', eyebrow = '', title = '', subtitle = '' } = Astro.props
+const hasHead = Boolean(title)
 ---
 
-{/* data-banner-*：软导航后 WelcomeBanner（常驻岛）从这里读新页的状态/文案组。
-    state 是页面默认态（首页 full、其余 half、电台 none）；首页的会话折叠由 banner
-    自己读 sessionStorage 决定，不写死在这里。
-    data-page-tone：Navbar 软导航后据此切深色页面态。 */}
 <div
   class="page-frame"
-  data-banner-variant={variant}
-  data-banner-state={state}
-  data-banner-home={isHome ? 'true' : 'false'}
   data-page-tone={tone}
+  data-has-head={hasHead ? 'true' : 'false'}
 >
-  {/* 刊头跨页常驻：transition:persist 只在 .astro 里生效；header 是普通元素，
-      包着 WelcomeBanner 岛（含播放器），换页时整块搬运，不重建、不重新取歌单。
-      8 个 banner 页共用这一个 key。 */}
-  <header class="page-frame__banner" transition:persist="site-banner">
-    <!-- 通常 client:visible：刊头在 ≤768px 是 display:none（本文件底部规则），窄屏永不可见
-         → 永不水合、不下发这个岛的 JS。刊头内嵌的播放面板（HeroPlayer）因此也不会在
-         窄屏下发/取歌单；面板自身在 ≤1159px 也让位给右下迷你条。
-         若以后让刊头在窄屏可见，这里要同步改回。
-
-         bannerState="none"（电台页）必须 client:load：直接落在电台页时刊头高度为 0，
-         client:visible 可能永远不触发；而这个岛里的 onRouteSwap 是「离开电台时把刊头
-         重新展开」的唯一实现——不水合的话，软导航去其它页会卡在收起的刊头。
-         电台页的 HeroPlayer 随之挂载，但它与页面自己的播放器共用 store（幂等单飞）。 -->
-    {state === 'none' ? (
-      <WelcomeBanner
-        client:load
-        variant={variant}
-        state={state}
-        home={isHome}
-        year={year}
-      />
-    ) : (
-      <WelcomeBanner
-        client:visible
-        variant={variant}
-        state={state}
-        home={isHome}
-        year={year}
-      />
-    )}
-  </header>
+  {hasHead && <PageHead eyebrow={eyebrow} title={title} subtitle={subtitle} />}
 
   <div class:list={['page-frame__body', !framed && 'page-frame__body--plain']}>
     <slot />
@@ -95,50 +42,46 @@ const year = new Date().getFullYear()
   .page-frame {
     width: 100%;
     min-height: 100vh;
-    background-color: var(--bg-page);
+    background: transparent;
     /* overflow-x: clip 而不是 hidden（2026-10-10 实修）：hidden 会让本容器成为
-       裁剪容器，吞掉所有后代 position: sticky —— 文章页目录的吸顶因此失效
-       （实测滚过 820px 后已离开视口）。clip 的裁剪语义相同（横向越界的刊头波浪
-       照样裁掉），但不创建滚动端口，sticky 恢复。 */
+       裁剪容器，吞掉所有后代 position: sticky —— 文章页目录的吸顶因此失效。
+       clip 的裁剪语义相同（横向越界元素照样裁掉），但不创建滚动端口，sticky 恢复。 */
     overflow-x: clip;
   }
 
-  .page-frame__banner {
-    width: 100%;
-  }
-
-  /* 电台页（刊头 none）：页面自己是 100svh 场景，不再吃骨架的 100vh 最小高度。
-     手机导航是 sticky、占据文档流的 56px；若这里仍 min-height:100vh，body 会多出
-     56px 可滚高度，把底部 dock 推出视口（实踩）。 */
-  .page-frame[data-banner-state='none'] {
+  /* 电台页（tone="dark"）：页面自己是 100svh 场景，不再吃骨架的 100vh 最小高度 */
+  .page-frame[data-page-tone='dark'] {
     min-height: 0;
   }
 
-  /* 内容页的统一阅读宽度：比旧的两列骨架（1320）窄一档。
-     去掉左栏后如果还按 1320 铺，归档/友链/专栏会被拉到 1272 宽，
-     列表与三列卡片都会散掉；1120 让这些页和首页落在同一个版心上。 */
   .page-frame__body {
     position: relative;
     min-width: 0;
-    max-width: 1120px;
+    max-width: 1168px;
     margin: 0 auto;
-    padding: 28px var(--page-padding) 64px;
+    padding: 92px var(--page-padding) 64px;
   }
 
-  /* 自带宽度的页面：包装元素不参与布局（见文件头注释） */
+  .page-frame[data-has-head='true'] .page-frame__body {
+    padding-top: 8px;
+  }
+
   .page-frame__body--plain {
     display: contents;
   }
 
   @media (max-width: 768px) {
-    .page-frame__banner {
-      display: none;
+    .page-frame__body {
+      padding: 76px var(--page-padding) 44px;
+    }
+
+    .page-frame[data-has-head='true'] .page-frame__body {
+      padding-top: 6px;
     }
   }
 
   @media (max-width: 480px) {
     .page-frame__body:not(.page-frame__body--plain) {
-      padding-top: 20px;
       padding-bottom: 40px;
     }
   }

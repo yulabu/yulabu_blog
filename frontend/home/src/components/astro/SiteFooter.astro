@@ -46,13 +46,11 @@ const year = new Date().getFullYear()
   .site-footer {
     position: relative;
     margin-top: 48px;
-    /* 必须自带不透明底色：本项目 body 没有背景色，页面底色由 .site-page-frame /
-       .page-frame 这类容器提供，而页脚在它们之外 —— 只给半透明玻璃底的话会透出
-       浏览器画布（白），暗色模式下就会在底部漏出一条浅色带、且文字对比度不达标。
-       （实测踩到：暗色下 heading 只有 2.9:1） */
-    background-color: var(--bg-page);
-    background-image: linear-gradient(to right bottom, var(--bg-glass-start), var(--bg-glass-mid));
-    backdrop-filter: blur(16px);
+    /* 固定风景底图之上的纸白玻璃条：跟随亮暗令牌翻转，文字保持可读 */
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(1.06);
+    backdrop-filter: blur(18px) saturate(1.06);
+    border-top: 1px solid var(--glass-border);
   }
 
   /* 顶部发丝线用品牌色渐隐，比一条实线更收得住 */

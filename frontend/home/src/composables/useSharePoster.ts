@@ -39,9 +39,9 @@ const PALETTE = {
   badgeBg: 'rgba(28, 38, 32, 0.52)', // 封面日期角标
   white: '#ffffff',
   qrInk: '#1f2a22',
-  mintSoft: 'rgba(99, 149, 86, 0.1)', // 装饰圆
-  coverTint: 'rgba(99, 149, 86, 0.12)', // 首字兜底封面底
-  coverInk: 'rgba(99, 149, 86, 0.45)'
+  mintSoft: 'rgba(32, 114, 62, 0.1)', // 装饰圆
+  coverTint: 'rgba(32, 114, 62, 0.12)', // 首字兜底封面底
+  coverInk: 'rgba(32, 114, 62, 0.45)'
 }
 const KAI = '"LXGW WenKai", "Microsoft YaHei", "PingFang SC", sans-serif'
 const UI = '"Microsoft YaHei", "PingFang SC", sans-serif'
@@ -515,7 +515,7 @@ function drawWaveform(ctx: CanvasRenderingContext2D, x: number, y: number, heigh
   const gap = 5.2
   const centerY = y + height / 2
   ctx.save()
-  ctx.fillStyle = 'rgba(99, 149, 86, .38)'
+  ctx.fillStyle = 'rgba(32, 114, 62, .38)'
   WAVE_BARS.forEach((barH, i) => {
     roundRect(ctx, x + i * (barW + gap), centerY - barH / 2, barW, barH, barW / 2)
     ctx.fill()

@@ -17,7 +17,11 @@ const columns = await apiSoft(getColumns())
 <Layout title="专栏">
   <!-- 与首页/归档/友链同一套骨架（PageFrame 的 framed 阅读宽度，1120），
        CD 收藏架占主内容列 -->
-  <PageFrame variant="columns">
+  <PageFrame
+    eyebrow="My Columns"
+    title="专栏"
+    subtitle="记录一些想法、学习和生活的碎片"
+  >
     <ColumnsView client:load initialColumns={columns ?? []} />
   </PageFrame>
   <!-- CD 转场常驻岛：与 columns/[id].astro 声明同一个 persist key，

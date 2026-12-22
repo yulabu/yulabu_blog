@@ -1,16 +1,7 @@
 <template>
   <main class="archive-main">
     <GlassPanel class="archive-card">
-      <header class="archive-head">
-        <div class="archive-head__copy">
-          <span class="archive-kicker" lang="en">Archive</span>
-          <h1 class="archive-title">文章归档</h1>
-        </div>
-        <span v-if="totalPosts > 0" class="archive-count">
-          <strong>{{ totalPosts }}</strong>
-          <span>篇文章</span>
-        </span>
-      </header>
+      <p v-if="totalPosts > 0" class="archive-total">共 {{ totalPosts }} 篇文章</p>
 
       <Skeleton v-if="loading" variant="row" :count="4" />
 
@@ -206,9 +197,17 @@ onMounted(() => {
   min-width: 0;
 }
 
+.archive-total {
+  margin: 0 0 6px;
+  text-align: right;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  color: var(--color-muted);
+}
+
 .archive-card {
-  padding: 28px 32px 24px;
-  border-radius: 4px;
+  padding: 20px 32px 24px;
+  border-radius: 6px;
   /* 全局 reset 给所有元素设了 sans-serif；这里把整张索引的默认字体
      拉回站点 UI 栈，具体标题/日期/花体再由各自规则覆盖 */
   font-family: var(--font-ui);

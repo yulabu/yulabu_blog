@@ -1,13 +1,5 @@
 <template>
   <main class="cd-page">
-    <header class="cd-page__header">
-      <AppIcon icon="material-symbols:album" class="cd-page__icon" />
-      <h1 class="cd-page__title">专栏</h1>
-      <span class="cd-page__rule" aria-hidden="true"></span>
-      <p class="cd-page__subtitle">记录一些想法、学习和生活的碎片</p>
-      <span class="cd-page__en" aria-hidden="true">My Columns</span>
-    </header>
-
     <Skeleton v-if="loading" variant="card" :count="3" />
 
     <ContentState
@@ -36,7 +28,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { getColumns } from '@/api/column'
 import { createSilentSync } from '@/utils/liveData'
-import AppIcon from '@/components/ui/AppIcon.vue'
 import ContentState from '@/components/ui/ContentState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import CdCase from '@/components/columns/CdCase.vue'

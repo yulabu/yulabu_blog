@@ -5,6 +5,16 @@
  * 无 layer 的，会压过它 —— 因此接入某个类时要同时删掉组件里的那份声明。
  */
 @layer components {
+  /* 一图流玻璃卡：压在固定风景图上的纸白半透明卡（亮暗令牌自动翻转） */
+  .glass {
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    background: var(--glass-bg);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  }
+
   /* 卡片网格：专栏列表与友链改前各写一份逐字相同的规则。
      友链页在 FriendsView 的 scoped 里把列下限收到 260px（面板内容宽 884px，
      280px 只能两列、260px 在 1440 宽下正好三列），其余取值以这里为准 */
@@ -42,14 +52,14 @@
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: rgba(99, 149, 86, 0.15);
+    background: rgba(var(--color-primary-rgb), 0.15);
     color: var(--color-primary);
     cursor: pointer;
     transition: background 0.2s ease;
   }
 
   .icon-round:hover {
-    background: rgba(99, 149, 86, 0.3);
+    background: rgba(var(--color-primary-rgb), 0.3);
   }
 
   /* 卡片正文排版（标题 + 两行截断摘要）：专栏卡 / 友链卡 / 归档行 / 专栏目录行共用。

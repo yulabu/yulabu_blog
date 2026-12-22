@@ -72,7 +72,7 @@ const siteLinks = [
 ---
 
 <main class="about-page">
-  <section class="about-intro" aria-labelledby="about-title">
+  <section class="about-intro glass-section" aria-labelledby="about-title">
     <figure class="about-portrait">
       <span class="about-portrait__tape" aria-hidden="true"></span>
       <img
@@ -121,7 +121,7 @@ const siteLinks = [
     </div>
   </section>
 
-  <nav class="about-index" aria-labelledby="index-title">
+  <nav class="about-index glass-section" aria-labelledby="index-title">
     <header class="about-index__head">
       <h2 id="index-title" class="about-index__title">本站导览</h2>
       <span class="about-index__en" lang="en">The Site</span>
@@ -148,7 +148,7 @@ const siteLinks = [
     </ul>
   </nav>
 
-  <section class="about-outro" aria-label="联系我">
+  <section class="about-outro glass-section" aria-label="联系我">
     <div class="about-outro__body">
       <blockquote class="about-outro__quote">“愿每一段旅程，都有值得记录的风景。”</blockquote>
       <p class="about-outro__text">
@@ -194,8 +194,17 @@ const siteLinks = [
     width: 100%;
     max-width: 980px;
     margin: 0 auto;
-    padding: clamp(28px, 4vw, 44px) var(--page-padding) 112px;
+    padding: 8px var(--page-padding) 112px;
     font-family: var(--font-ui);
+  }
+
+  .glass-section {
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    background: var(--glass-bg);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
   }
 
   /* ---------- 开场：冲印 + 自我介绍 ---------- */
@@ -204,6 +213,7 @@ const siteLinks = [
     grid-template-columns: 220px minmax(0, 1fr);
     gap: clamp(28px, 4vw, 48px);
     align-items: start;
+    padding: 28px 30px;
   }
 
   .about-portrait {
@@ -268,13 +278,7 @@ const siteLinks = [
   }
 
   .about-intro__en {
-    display: inline-block;
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-style: italic;
-    font-weight: 600;
-    font-size: 21px;
-    line-height: 1;
-    color: var(--color-primary-hover);
+    display: none;
   }
 
   .about-intro__title {
@@ -300,7 +304,7 @@ const siteLinks = [
 
   /* ---------- 纸笺：关于我的几件小事 ---------- */
   .about-notes {
-    margin-top: clamp(52px, 7vw, 78px);
+    margin-top: clamp(24px, 4vw, 36px);
   }
 
   .about-notes__sheet {
@@ -388,7 +392,8 @@ const siteLinks = [
 
   /* ---------- 本站导览：一条条门，不做卡片网格 ---------- */
   .about-index {
-    margin-top: clamp(56px, 7vw, 86px);
+    margin-top: clamp(24px, 4vw, 36px);
+    padding: 20px 26px 10px;
   }
 
   .about-index__head {
@@ -513,7 +518,8 @@ const siteLinks = [
     grid-template-columns: minmax(0, 1fr) 300px;
     gap: clamp(28px, 4vw, 52px);
     align-items: center;
-    margin-top: clamp(56px, 7vw, 86px);
+    margin-top: clamp(24px, 4vw, 36px);
+    padding: 28px 30px;
   }
 
   .about-outro__quote {
@@ -631,6 +637,15 @@ const siteLinks = [
     .about-intro {
       grid-template-columns: minmax(0, 1fr);
       gap: 26px;
+      padding: 20px 18px;
+    }
+
+    .about-index {
+      padding: 16px 14px 8px;
+    }
+
+    .about-outro {
+      padding: 20px 16px;
     }
 
     .about-portrait {
@@ -698,7 +713,7 @@ const siteLinks = [
 
   @media (max-width: 480px) {
     .about-page {
-      padding-top: 22px;
+      padding-top: 6px;
       padding-bottom: 132px;
     }
 

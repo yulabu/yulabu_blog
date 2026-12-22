@@ -4,55 +4,48 @@ import '@/styles/global.css'
 // 客户端由 _app.ts 注册）
 import '@/utils/icons'
 import '@/utils/mdEditorSetup'
-// LXGW 文楷：只取 regular + bold（Mono 三档与 Light 一档全站零引用），
-// 并用 ?url 让它成为独立可寻址资产，在 <head> 里非阻塞加载（见下方 fontCssLinks 一段）。
-// 不能写进 main.css 的 @import：那样会与全局样式合并成一个渲染阻塞样式表。
+// LXGW 文楷：只取 regular + bold，非阻塞加载（见下方 fontCssUrls 一段）
 import fontRegularCss from 'lxgw-wenkai-webfont/lxgwwenkai-regular.css?url'
 import fontBoldCss from 'lxgw-wenkai-webfont/lxgwwenkai-bold.css?url'
 import { ClientRouter } from 'astro:transitions'
+import SceneBackdrop from '@/components/astro/SceneBackdrop.astro'
+import PageReveal from '@/components/astro/PageReveal.astro'
+import PageRevealHead from '@/components/astro/PageRevealHead.astro'
 import Navbar from '@/components/common/Navbar.vue'
 import SiteFooter from '@/components/astro/SiteFooter.astro'
 import ToastHost from '@/components/common/ToastHost.vue'
 import MusicPlayer from '@/components/common/MusicPlayer.vue'
+import SiteRail from '@/components/common/SiteRail.vue'
 import PostSplash from '@/components/common/PostSplash.vue'
 
 interface Props {
   title?: string
   description?: string
   ogImage?: string
-  /** 页面没有刊头（404）时给 Navbar：透明态继续用深色字 */
-  noBanner?: boolean
-  /** 沉浸式页面（电台）隐藏页脚：100svh 场景 + 底部 dock 之外不要再出现纸色页脚 */
+  /** 沉浸式页面（电台）隐藏页脚与固定风景底图 */
   noFooter?: boolean
-  /** 深色页面：Navbar 首帧就用深色页面态（软导航后由 PageFrame 的 data-page-tone 接管） */
+  /** 深色页面（电台）：Navbar 深色玻璃 + 不显示站点风景 */
   darkPage?: boolean
+  /** 不渲染全站固定风景底图（电台自带完整舞台背景） */
+  noScene?: boolean
 }
 
 const SITE_NAME = '鱼辣不的博客'
 const SITE_DESCRIPTION = '纳西妲世界第一可爱'
 const SITE_IMAGE = '/og-image.jpg'
-// 站点头像（与首页个人卡片同图，public/ 下的稳定地址）：
-// og:image 是封面横图不适合当头像。og:avatar 是社区约定扩展，只是对外声明
-// 站点头像（我们的抓图逻辑不读它，抓图头像仍走 favicon）
 const SITE_AVATAR = '/avatar.webp'
 
-// 字体样式表：桌面与移动**统一加载**，不按视口区分。
-// 唯一砍掉的是真正用不上的部分：只引 regular + bold 两档 —— Mono 三档与 Light 一档
-// 经全站 grep（font-family / font-weight）确认零引用，582 条 @font-face → 194 条，
-// 字体 CSS 565 KB → 183 KB。
-// 加载方式：media="print" + onload 切成 all（经典 loadCSS 手法）—— 非阻塞、低优先级，
-// 字体本来就不该抢首屏带宽。字体 CSS 只含 @font-face、没有任何布局规则，且每条都是
-// font-display: swap，所以首屏先用系统中文字体出字、文楷到达后替换。
-// <noscript> 兜底给禁用 JS 的访客（那时 onload 不会触发）。
+// 字体样式表：桌面与移动统一加载，只引 regular + bold 两档。
+// media="print" + onload 切成 all：非阻塞、低优先级，字体到达后替换。
 const fontCssUrls = [fontRegularCss, fontBoldCss]
 
 const {
   title,
   description = SITE_DESCRIPTION,
   ogImage = SITE_IMAGE,
-  noBanner = false,
   noFooter = false,
-  darkPage = false
+  darkPage = false,
+  noScene = false
 } = Astro.props
 const site = Astro.site ?? new URL('https://blog.yulabu.cn')
 const pageTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME
@@ -66,7 +59,7 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 图标用 PNG（浏览器对 webp favicon 支持不完整）：原 256x256 .ico 有 243 KB -->
+    <!-- 图标用 PNG（浏览器对 webp favicon 支持不完整） -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -89,8 +82,8 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       {fontCssUrls.map((href) => <link rel="stylesheet" href={href} />)}
     </noscript>
     <script is:inline>
-      // 首帧前恢复客户端专属状态，防闪烁/弹跳（key 与 utils/theme.ts、stores/ui.ts 一致）；
-      // 主题规则与首页封面相同：手动选过以手动为准，否则本地 06:00–18:00 亮色、其余暗色；
+      // 首帧前恢复主题，防闪烁（key 与 utils/theme.ts、stores/ui.ts 一致）；
+      // 手动选过以手动为准，否则本地 06:00–18:00 亮色、其余暗色；
       // ClientRouter 软导航 swap 后 html 属性会被新文档覆盖，需在 astro:after-swap 重挂
       function applyClientState() {
         var root = document.documentElement
@@ -104,73 +97,64 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           var hour = new Date().getHours()
           root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
         }
-        try {
-          // 刊头全屏态：折叠态会话的首帧直接以 2/3 视口渲染（配合
-          // WelcomeBanner 的 html[data-hero-collapsed] CSS），避免水合后 0.8s 折叠动画的弹跳
-          if (sessionStorage.getItem('homeHeroCollapsed') === 'true') {
-            root.dataset.heroCollapsed = 'true'
-          } else {
-            delete root.dataset.heroCollapsed
-          }
-        } catch (e) { /* 无 sessionStorage 时静默降级 */ }
       }
       applyClientState()
       document.addEventListener('astro:after-swap', applyClientState)
     </script>
-    {/* fallback=swap：不支持 View Transitions 的浏览器直接换页。VT 动画由
-        styles/page-transition.css 清零 —— 换页动效交给常驻刊头的 CSS 状态过渡，
-        避免浏览器快照和刊头过渡叠成两段（webview 里 VT 还会直接 abort，实踩） */}
+    <PageRevealHead />
+    {/* fallback=swap：不支持 View Transitions 的浏览器直接换页 */}
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <!-- Navbar 跨页常驻：persist 挂在普通 div 上（不能直接挂 astro-island）。
-         岛内 props 只在首帧可信，软导航后在 astro:after-swap / page-load 从
-         window.location 与新页 DOM 重新同步 path / hasBanner；当前项胶囊因此能在
-         旧/新页面之间滑动，而不是整块重建。 -->
+    <PageReveal />
+    <!-- 全站固定风景底图：跨页常驻；亮暗双图层跟随 html[data-theme] -->
+    {!noScene && (
+      <div transition:persist="site-scene">
+        <SceneBackdrop />
+      </div>
+    )}
+    <!-- Navbar 跨页常驻：persist 挂在普通 div 上（不能直接挂 astro-island） -->
     <div transition:persist="site-nav">
-      <Navbar client:load currentPath={Astro.url.pathname} hasBanner={!noBanner} darkPage={darkPage} />
+      <Navbar client:load currentPath={Astro.url.pathname} darkPage={darkPage} />
     </div>
     <slot />
     {!noFooter && <SiteFooter />}
     <!-- client:only：ToastHost 根节点是 Teleport to body，SSR 水合会在 body 内
-         触发 mismatch 清理、误删相邻岛（实测删过 Navbar），且提示初始无需服务端渲染 -->
+         触发 mismatch 清理、误删相邻岛 -->
     <ToastHost client:only="vue" />
-    <!-- persist 挂在普通包装元素上：整块搬运保留迷你条岛自身状态（浮窗展开/
-         收起、断点监听），并避免 client:only 岛在 swap 中被单独 moveBefore
-         触发的边界问题。音频与播放状态的跨页连续性由 stores/music.ts 的模块
-         单例保证（audio 元素不在 DOM），与 persist 无关。banner 内嵌面板
-         （WelcomeBanner → HeroPlayer）可见时，这个浮窗整体隐藏；没有 banner 的
-         页面（404）与窄于断点的场景仍由它接管 -->
+    <!-- 音乐播放器跨页常驻：音频与播放状态在 stores/music.ts 模块单例 -->
     <div transition:persist="music-player">
       <MusicPlayer client:only="vue" />
     </div>
-    <!-- 文章过渡卡片：点击瞬间弹出、跨页连续显示的常驻遮罩岛（persist 包装同 MusicPlayer） -->
+    <!-- 右侧悬浮快捷栏：音乐 / 主题 / 阅读进度 / 回到顶部（手机上隐藏） -->
+    <div transition:persist="site-rail">
+      <SiteRail client:load currentPath={Astro.url.pathname} />
+    </div>
+    <!-- 文章过渡卡片：点击瞬间弹出、跨页连续显示的常驻遮罩岛 -->
     <div transition:persist="post-splash">
       <PostSplash client:only="vue" />
     </div>
     <script>
       import { useAnimatedCursor } from '@/composables/useAnimatedCursor'
-      import { useDayPeriod } from '@/composables/useDayPeriod'
       import { useAutoTheme } from '@/composables/useAutoTheme'
+      import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
 
       const cursor = useAnimatedCursor()
-      const dayPeriod = useDayPeriod()
       const autoTheme = useAutoTheme()
+
+      initPageRevealLinks()
+      playPageRevealArrival()
 
       function startEffects() {
         // armCursors 而非 initCursors：首次指针交互才真正拉 .ani 并生成光标样式
-        // （首屏零请求零注入，理由见 useAnimatedCursor.ts 的按需初始化注释）
         cursor.armCursors()
-        dayPeriod.start()
         // 未手动选主题时按本地时间跨 06:00/18:00 自动切换（与封面共用同一 composable）
         autoTheme.start()
       }
 
       startEffects()
-      // ClientRouter 软导航：head 与 html 属性会被新文档整段替换（注入的光标 <style>
-      // 被移除、html 上的 data-period 被清掉），after-swap 在浏览器取新快照前触发，
-      // 此时补回不会被拍到；三个 composable 内部均有幂等守卫，重复调用安全
-      // （armCursors 已初始化时退回 ensureInjected，把被 swap 掉的光标样式补回来）
+      // ClientRouter 软导航：head 与 html 属性会被新文档整段替换，after-swap 补回
+      // 三个 composable 内部均有幂等守卫，重复调用安全
       document.addEventListener('astro:after-swap', startEffects)
       document.addEventListener('astro:page-load', startEffects)
     </script>

@@ -73,6 +73,13 @@ function onOpen(index, payload) {
   align-items: center;
   gap: 12px;
   margin-bottom: 18px;
+  padding: 9px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
   font-family: var(--font-ui);
 }
 

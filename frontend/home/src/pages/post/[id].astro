@@ -60,7 +60,7 @@ const siteOrigin = (Astro.site ?? new URL('https://blog.yulabu.cn')).origin
 ---
 
 <Layout title={post.title} description={description} ogImage={ogImage}>
-  <PageFrame variant="post-detail" framed={false}>
+  <PageFrame framed={false}>
     <PostDetailView
       client:load
       postId={post.id}

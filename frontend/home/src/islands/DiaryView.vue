@@ -234,9 +234,9 @@ onBeforeUnmount(() => {
    所以这里自己给页面宽度与留白。 */
 .diary-page {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1168px;
   margin: 0 auto;
-  padding: clamp(12px, 3vw, 32px) var(--page-padding) 64px;
+  padding: 6px var(--page-padding) 64px;
 }
 
 /* 页码居中落在墙下方 */

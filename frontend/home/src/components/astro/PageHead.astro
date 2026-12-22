@@ -1,0 +1,84 @@
+---
+/**
+ * 内容页顶部的轻页头：直接浮在固定风景图上的白色标题。
+ * 取代旧版 420px 深色刊头；所有内容页共用同一条视觉规则。
+ */
+interface Props {
+  eyebrow?: string
+  title: string
+  subtitle?: string
+}
+
+const { eyebrow = '', title, subtitle = '' } = Astro.props
+---
+
+<header class="page-head">
+  {eyebrow && <p class="page-head__eyebrow">{eyebrow}</p>}
+  <h1 class="page-head__title">{title}</h1>
+  {subtitle && <p class="page-head__subtitle">{subtitle}</p>}
+</header>
+
+<style>
+  .page-head {
+    position: relative;
+    z-index: 1;
+    padding: 108px 24px 26px;
+    text-align: center;
+    color: #f4fbf3;
+  }
+
+  .page-head__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    color: rgba(240, 251, 242, 0.84);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 10px rgba(5, 24, 12, 0.4);
+  }
+
+  .page-head__eyebrow::before,
+  .page-head__eyebrow::after {
+    content: '';
+    width: 22px;
+    height: 1px;
+    background: rgba(240, 251, 242, 0.5);
+  }
+
+  .page-head__title {
+    margin: 10px 0 6px;
+    font-family: var(--font-kai);
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    color: #f4fbf3;
+    text-shadow: 0 3px 26px rgba(5, 24, 12, 0.55), 0 1px 3px rgba(5, 24, 12, 0.35);
+  }
+
+  .page-head__subtitle {
+    margin: 0;
+    color: rgba(242, 252, 243, 0.92);
+    font-family: var(--font-kai);
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    text-shadow: 0 2px 14px rgba(5, 24, 12, 0.5);
+  }
+
+  @media (max-width: 768px) {
+    .page-head {
+      padding: 86px 18px 20px;
+    }
+
+    .page-head__title {
+      font-size: 32px;
+    }
+
+    .page-head__subtitle {
+      font-size: 13.5px;
+    }
+  }
+</style>

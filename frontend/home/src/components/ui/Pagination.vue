@@ -69,10 +69,8 @@ function goTo(p) {
   width: 36px;
   height: 36px;
   border-radius: 4px;
-  /* 底色走主题变量：固定白底（rgba(255,255,255,.6)）在暗色模式是「浅底 + 浅字」
-     （--color-text 是亮绿），对比度约 1.2:1，页码基本看不清 */
-  border: 1px solid rgba(var(--color-primary-rgb), 0.28);
-  background: rgba(var(--color-primary-rgb), 0.16);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
   color: var(--color-text);
   font-size: 14px;
   cursor: pointer;
@@ -81,19 +79,21 @@ function goTo(p) {
   align-items: center;
   justify-content: center;
   font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 10px 22px -18px var(--shadow-color);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
 }
 
 .page-btn:hover:not(:disabled) {
-  border-color: rgba(var(--color-primary-rgb), 0.4);
-  background: rgba(var(--color-primary-rgb), 0.26);
+  border-color: rgba(var(--color-primary-rgb), 0.24);
+  background: var(--glass-bg-strong);
   color: var(--color-heading);
 }
 
 .page-btn.active {
   background: var(--color-primary);
   color: white;
-  box-shadow: 0 2px 8px rgba(99, 149, 86, 0.3);
+  box-shadow: 0 2px 8px rgba(var(--color-primary-rgb), 0.3);
 }
 
 /* 暗色下 --color-primary 是亮绿，白字只有 2.5:1，改用深色前景（与页面底色同色） */

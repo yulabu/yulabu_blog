@@ -108,32 +108,6 @@ function onClear() {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.home-layout::before,
-.home-layout::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  pointer-events: none;
-  filter: blur(10px);
-}
-
-.home-layout::before {
-  top: 80px;
-  left: -120px;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(var(--color-primary-rgb), .12), transparent 70%);
-}
-
-.home-layout::after {
-  right: -140px;
-  bottom: 80px;
-  width: 360px;
-  height: 360px;
-  background: radial-gradient(circle, rgba(var(--color-accent-rgb), .1), transparent 70%);
-}
-
 .center {
   min-width: 0;
   position: relative;

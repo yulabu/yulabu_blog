@@ -7,6 +7,8 @@ import fontRegularCss from 'lxgw-wenkai-webfont/lxgwwenkai-regular.css?url'
 import fontBoldCss from 'lxgw-wenkai-webfont/lxgwwenkai-bold.css?url'
 import '@fontsource/lora/600-italic.css'
 import CoverView from '@/islands/CoverView.vue'
+import PageReveal from '@/components/astro/PageReveal.astro'
+import PageRevealHead from '@/components/astro/PageRevealHead.astro'
 import ToastHost from '@/components/common/ToastHost.vue'
 
 const SITE_NAME = '鱼辣不的博客'
@@ -61,6 +63,7 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
         root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
       })()
     </script>
+    <PageRevealHead />
     {fontCssUrls.map((href) => (
       <link rel="stylesheet" href={href} media="print" onload="this.setAttribute('media','all')" />
     ))}
@@ -69,8 +72,14 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
     </noscript>
   </head>
   <body>
+    <PageReveal />
     <CoverView client:load />
     <ToastHost client:only="vue" />
+    <script>
+      import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
+      initPageRevealLinks()
+      playPageRevealArrival()
+    </script>
   </body>
 </html>
 

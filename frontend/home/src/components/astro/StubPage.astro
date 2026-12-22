@@ -25,10 +25,15 @@ const { kicker, title, text } = Astro.props
 
 <style>
   .stub-page {
-    width: 100%;
-    max-width: 900px;
-    margin: 0 auto;
-    padding: 48px var(--page-padding) 96px;
+    width: min(900px, calc(100% - 32px));
+    margin: 108px auto 64px;
+    padding: 42px var(--page-padding) 54px;
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    background: var(--glass-bg);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
   }
 
   .stub-kicker {
@@ -74,5 +79,12 @@ const { kicker, title, text } = Astro.props
 
   .stub-back:hover {
     border-color: var(--color-primary);
+  }
+
+  @media (max-width: 768px) {
+    .stub-page {
+      margin-top: 86px;
+      padding: 30px 18px 40px;
+    }
   }
 </style>

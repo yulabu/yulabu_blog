@@ -1,0 +1,77 @@
+---
+/**
+ * 全站固定风景底图：亮/暗跟随 html[data-theme]，手机与桌面用不同画幅。
+ * 亮色 = 白天小镇（手机 = 雨中撑伞竖图）；暗色 = 夜晚小镇（手机 = 星空竖图）。
+ * 单层背景只请求当前主题对应的一张图；手机竖图与封面同源，从封面进站视觉连续。
+ */
+import townDay from '@/assets/img/scene/town-day.webp'
+import townNight from '@/assets/img/scene/town-night.webp'
+import coverDayMobile from '@/assets/img/cover/cover-day-mobile.webp'
+import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
+
+const sceneVars = [
+  `--scene-light-desktop:url(${townDay.src})`,
+  `--scene-dark-desktop:url(${townNight.src})`,
+  `--scene-light-mobile:url(${coverDayMobile.src})`,
+  `--scene-dark-mobile:url(${coverNightMobile.src})`
+].join(';')
+---
+
+<div class="site-scene" aria-hidden="true" style={sceneVars}></div>
+
+<style>
+  .site-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-color: var(--bg-page);
+    background-image: var(--scene-light-desktop);
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  :global(html[data-theme='dark']) .site-scene {
+    background-image: var(--scene-dark-desktop);
+  }
+
+  .site-scene::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(7, 28, 16, 0.56) 0, rgba(7, 28, 16, 0.34) 128px, rgba(7, 28, 16, 0.14) 250px, rgba(7, 28, 16, 0) 420px),
+      radial-gradient(120% 95% at 50% 38%, rgba(8, 30, 17, 0) 52%, rgba(8, 30, 17, 0.18) 100%);
+  }
+
+  :global(html[data-theme='dark']) .site-scene::before {
+    background:
+      linear-gradient(180deg, rgba(2, 8, 5, 0.5) 0, rgba(2, 8, 5, 0.22) 130px, rgba(2, 8, 5, 0.08) 260px, rgba(2, 8, 5, 0) 420px),
+      radial-gradient(120% 95% at 50% 38%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.28) 100%);
+  }
+
+  @media (max-width: 768px) {
+    .site-scene {
+      background-image: var(--scene-light-mobile);
+      background-position: 50% 42%;
+    }
+
+    :global(html[data-theme='dark']) .site-scene {
+      background-image: var(--scene-dark-mobile);
+    }
+
+    .site-scene::before {
+      background:
+        linear-gradient(180deg, rgba(7, 28, 16, 0.56) 0, rgba(7, 28, 16, 0.34) 118px, rgba(7, 28, 16, 0.14) 240px, rgba(7, 28, 16, 0) 360px),
+        radial-gradient(120% 95% at 50% 38%, rgba(8, 30, 17, 0) 56%, rgba(8, 30, 17, 0.16) 100%);
+    }
+
+    :global(html[data-theme='dark']) .site-scene::before {
+      background:
+        linear-gradient(180deg, rgba(2, 8, 5, 0.52) 0, rgba(2, 8, 5, 0.26) 118px, rgba(2, 8, 5, 0.08) 240px, rgba(2, 8, 5, 0) 360px),
+        radial-gradient(120% 95% at 50% 38%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.22) 100%);
+    }
+  }
+</style>

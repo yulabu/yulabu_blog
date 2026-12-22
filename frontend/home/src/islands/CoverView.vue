@@ -2,7 +2,6 @@
   <div
     ref="rootEl"
     class="cover"
-    :class="{ 'is-leaving': leaving }"
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
   >
@@ -40,14 +39,14 @@
     </div>
 
     <header class="cover-top">
-      <a class="cover-brand" href="/" aria-label="返回首页" @click="onNavClick">Yulabu</a>
+      <a class="cover-brand" href="/" aria-label="返回首页" data-page-reveal-link>Yulabu</a>
       <nav class="cover-nav" aria-label="主导航">
         <a
           v-for="item in navItems"
           :key="item.label"
           class="cover-nav__link"
           :href="item.href"
-          @click="onNavClick"
+          data-page-reveal-link
         >
           {{ item.label }}
         </a>
@@ -64,8 +63,6 @@
     </main>
 
     <CoverMusicBar />
-
-    <div class="cover-veil" aria-hidden="true"></div>
   </div>
 </template>
 
@@ -73,7 +70,7 @@
 /**
  * 首页整屏封面：整屏不滚动；居中标题 + 极简导航 + 底部小音乐条。
  * 亮色主题显示白天图、暗色主题显示夜晚图；主题首次访问按本地时间 06:00–18:00 自动定，
- * 手动点过主题开关后以手动为准。交互只保留视差/柔光、萤火虫、导航淡出。
+ * 手动点过主题开关后以手动为准。交互只保留视差/柔光、萤火虫；导航切页走全站换页幕布。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -114,7 +111,6 @@ const FIREFLIES = [
 
 const rootEl = ref(null)
 const subtitleEl = ref(null)
-const leaving = ref(false)
 const uiStore = useUiStore()
 const autoTheme = useAutoTheme()
 
@@ -178,32 +174,6 @@ function onPointerLeave() {
   el.style.setProperty('--sub-light', '0')
 }
 
-// ============ 导航跳转的淡出过渡 ============
-let leaveTimer = 0
-
-function onNavClick(event) {
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    (typeof event.button === 'number' && event.button !== 0)
-  ) {
-    return
-  }
-  const href = event.currentTarget?.getAttribute?.('href')
-  if (!href || !href.startsWith('/')) return
-  event.preventDefault()
-  if (leaving.value) return
-  leaving.value = true
-  leaveTimer = window.setTimeout(
-    () => {
-      window.location.href = href
-    },
-    prefersReducedMotion() ? 0 : 420
-  )
-}
-
 onMounted(() => {
   // 内联脚本已在首帧前写入主题；这里负责页面开着时跨过 06:00/18:00 的自动切换
   autoTheme.start()
@@ -211,7 +181,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   autoTheme.stop()
-  if (leaveTimer) clearTimeout(leaveTimer)
   if (rafId) cancelAnimationFrame(rafId)
 })
 </script>
@@ -222,7 +191,6 @@ onUnmounted(() => {
   --my: 0;
   --gx: 50%;
   --gy: 42%;
-  --cover-veil: #f6f2e6;
   --sub-rgb: 216, 236, 205;
   --sub-alpha: 0.62;
   --sub-light: 0;
@@ -537,10 +505,6 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-:global(html[data-theme='dark'] .cover) {
-  --cover-veil: #0e1914;
-}
-
 :global(html[data-theme='light'] .cover) {
   --sub-rgb: 255, 247, 230;
   --sub-alpha: 0.74;
@@ -574,21 +538,6 @@ onUnmounted(() => {
 
 :global(html[data-theme='light'] .cover-sub) {
   text-shadow: 0 1px 10px rgba(3, 14, 9, 0.46);
-}
-
-/* ===== 入口淡出遮罩 ===== */
-.cover-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  background: var(--cover-veil);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.42s ease;
-}
-
-.cover.is-leaving .cover-veil {
-  opacity: 1;
 }
 
 .cover :deep(a:focus-visible),
@@ -656,7 +605,6 @@ onUnmounted(() => {
 
   .cover-layer,
   .cover-glow,
-  .cover-veil,
   .cover-theme__icon {
     transition: none;
   }

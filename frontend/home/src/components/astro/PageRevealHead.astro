@@ -1,0 +1,5 @@
+---
+// 页头内联脚本：首帧前判断是否刚从封面 / 内页切来，先盖住新页面防闪
+import { PAGE_REVEAL_HEAD_SCRIPT } from '@/utils/pageReveal'
+---
+<script is:inline set:html={PAGE_REVEAL_HEAD_SCRIPT} />

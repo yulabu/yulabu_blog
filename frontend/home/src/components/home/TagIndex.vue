@@ -167,33 +167,40 @@ onMounted(() => {
 
 <style scoped>
 .tag-index {
-  margin-bottom: 20px;
-  border-top: 1px solid var(--border-divider);
-  border-bottom: 1px solid var(--border-divider);
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
 .tag-index__line {
   display: flex;
-  align-items: stretch;
-  gap: 24px;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
 }
 
 .tag-index__label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-right: 6px;
   color: var(--color-heading);
   font-family: var(--font-kai);
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
 .tag-index__label i {
-  color: var(--color-text);
+  color: var(--color-muted);
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 11px;
+  font-size: 10.5px;
   font-style: italic;
   font-weight: 600;
   letter-spacing: 0;
@@ -203,13 +210,15 @@ onMounted(() => {
   display: flex;
   flex: 1;
   min-width: 0;
+  gap: 1px;
   overflow: hidden;
 }
 
 .tag-index__more {
   display: flex;
   flex-wrap: wrap;
-  padding: 2px 0 8px 102px;
+  margin-top: 4px;
+  padding: 6px 0 2px 88px;
   border-top: 1px solid var(--border-divider);
 }
 
@@ -217,38 +226,42 @@ onMounted(() => {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 44px;
-  padding: 0 10px;
+  gap: 3px;
+  height: 30px;
+  padding: 0 9px;
   border: 0;
+  border-radius: 3px;
   background: none;
   color: var(--color-text);
   font-family: var(--font-kai);
-  font-size: 13.5px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.18s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .tag-index__more .tag-index__tag {
-  height: 38px;
-  font-size: 13px;
+  height: 28px;
+  font-size: 12.5px;
 }
 
 .tag-index__tag b {
   color: var(--color-muted);
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 500;
   transition: color 0.18s ease;
 }
 
 .tag-index__tag:hover {
+  background: rgba(var(--color-primary-rgb), 0.07);
   color: var(--color-heading);
 }
 
 .tag-index__tag.is-active {
-  color: var(--color-heading);
+  background: rgba(var(--color-primary-rgb), 0.11);
+  box-shadow: inset 0 0 0 1px rgba(var(--color-primary-rgb), 0.14);
+  color: var(--color-primary-hover);
   font-weight: 700;
 }
 
@@ -256,28 +269,14 @@ onMounted(() => {
   color: var(--color-primary);
 }
 
-/* 选中线压在索引带的下边线上（bottom: -1px 与发丝线重合） */
-.tag-index__tag.is-active::after {
-  content: '';
-  position: absolute;
-  right: 8px;
-  bottom: -1px;
-  left: 8px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-primary);
-}
-
 .tag-index__tag:focus-visible {
-  border-radius: 3px;
   outline: 2px solid var(--color-primary);
-  outline-offset: -4px;
+  outline-offset: 1px;
 }
 
 .tag-index__toggle {
   display: inline-flex;
   align-items: center;
-  align-self: center;
   flex: 0 0 auto;
   gap: 3px;
   height: 28px;
@@ -318,6 +317,7 @@ onMounted(() => {
   align-items: center;
   flex: 0 0 auto;
   color: var(--color-muted);
+  font-family: var(--font-ui);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -341,10 +341,9 @@ onMounted(() => {
   cursor: pointer;
 }
 
-/* 窄屏：标签横滑一行，「索引」让位给标签本身；展开的余下标签换行铺开 */
 @media (max-width: 768px) {
   .tag-index {
-    margin-bottom: 16px;
+    padding: 7px 10px;
   }
 
   .tag-index__label {
@@ -352,14 +351,13 @@ onMounted(() => {
   }
 
   .tag-index__line {
-    gap: 10px;
+    gap: 8px;
   }
 
   .tag-index__scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    /* 右缘淡出：横滑的标签被裁断时不至于像坏掉，同时暗示还有内容 */
     mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
   }
@@ -368,14 +366,13 @@ onMounted(() => {
     display: none;
   }
 
-  /* 手机上标签本来就要横滑，「N 个标签」是多余的计数；有折叠时它让位给开关 */
   .tag-index__count {
     display: none;
   }
 
   .tag-index__tag {
     flex: 0 0 auto;
-    height: 42px;
+    height: 34px;
     padding: 0 9px;
     font-size: 13px;
   }

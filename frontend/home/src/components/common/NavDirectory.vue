@@ -95,6 +95,10 @@
       </div>
 
       <footer class="nav-directory__foot">
+        <button class="nav-directory__foot-link" type="button" @click="onRandom">
+          <AppIcon icon="material-symbols:shuffle" />
+          <span>随机阅读</span>
+        </button>
         <button class="nav-directory__foot-link" type="button" @click="uiStore.toggleTheme">
           <AppIcon :icon="themeIcon" />
           <span>{{ themeLabel }}</span>
@@ -122,6 +126,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { navigate } from 'astro:transitions/client'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useUiStore } from '@/stores/ui'
+import { useRandomPost } from '@/composables/useRandomPost'
 import { NAV, isHrefActive, isNavGroup, isNavNodeActive } from '@/utils/navigation'
 
 const props = defineProps({
@@ -132,6 +137,7 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 
 const uiStore = useUiStore()
+const { openRandom } = useRandomPost()
 const dialogRef = ref(null)
 const query = ref('')
 
@@ -174,6 +180,11 @@ function onSearch() {
   const q = query.value.trim().slice(0, 32)
   navigate(q ? `/blog?q=${encodeURIComponent(q)}` : '/blog')
   emit('close')
+}
+
+function onRandom() {
+  emit('close')
+  void openRandom()
 }
 
 function close() {
@@ -241,8 +252,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-page);
-  background-image: linear-gradient(to right bottom, var(--bg-glass-start), transparent 44%);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.05);
+  backdrop-filter: blur(24px) saturate(1.05);
 }
 
 .nav-directory[open] .nav-directory__panel {

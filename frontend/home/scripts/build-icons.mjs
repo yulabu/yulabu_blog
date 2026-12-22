@@ -22,6 +22,8 @@ const ICONS = {
     'search', 'menu', 'dark-mode', 'light-mode',
     'grid-view', 'home-outline', 'photo-library-outline', 'sports-esports', 'tv', 'radio',
     'archive-outline',
+    // 快捷栏 / 随机阅读 / 文章页目录
+    'arrow-upward', 'shuffle', 'format-list-bulleted',
     // MusicPlayer
     'keyboard-arrow-down', 'music-note-rounded', 'pause-rounded',
     'play-arrow-rounded', 'volume-up-outline-rounded',

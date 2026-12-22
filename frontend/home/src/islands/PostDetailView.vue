@@ -1,9 +1,7 @@
 <template>
   <div class="detail-container">
-    <main class="main-content">
-      <!-- 左上角返回链：能回上一页就回上一页，否则落到 href="/blog" 回文章列表。
-           花体 / 箭头 / 叶饰与专栏详情页的 Back to Columns 同款，Cormorant 由
-           post/[id].astro 页面级引入 -->
+    <header class="article-head">
+      <!-- 返回链：能回上一页就回上一页，否则落到 href="/blog" 回文章列表 -->
       <nav class="post-topbar">
         <a class="post-back" href="/blog" @click="goBack">
           <span class="post-back__arrow" aria-hidden="true">←</span>
@@ -11,113 +9,109 @@
           <AppIcon class="post-back__leaf" icon="material-symbols:eco" />
         </a>
       </nav>
-
-      <!-- 文章本体是一张「纸面」（无圆角/无边框/无投影）：标题、元信息、正文同处一面，
-           不再各自成卡。玻璃材质只留给真正独立的功能模块（分享条/评论区）。
-           去卡片化改造 2026-10-10，依据见 .zcode/plans/plan-post-detail-redesign.md -->
-      <article class="article-sheet">
-        <header class="post-header">
-          <h1 class="post-title">{{ post.title }}</h1>
-          <div class="meta-row">
-            <CategoryChip v-if="post.category" variant="solid">{{ post.category.name }}</CategoryChip>
-            <span class="meta-item">{{ post.author }}</span>
-            <span class="meta-item">{{ formatDate(post.createdAt) }}</span>
-            <span class="meta-item views">
-              <AppIcon icon="material-symbols:visibility-outline" class="view-icon" />
-              {{ formatViewCount(post.viewCount) }} 次阅读
-            </span>
-            <button type="button" class="share-btn" aria-label="分享文章" @click="shareVisible = true">
-              <AppIcon icon="material-symbols:ios-share" />
-            </button>
-          </div>
-          <hr class="hairline" />
-        </header>
-
-        <div class="post-prose" :class="{ 'hide-lead-title': hideLeadTitle }">
-          <MdPreview
-            :modelValue="post.content"
-            :theme="mdTheme"
-            previewTheme="github"
-            :codeTheme="mdCodeTheme"
-            :showCodeRowNumber="true"
-            no-katex
-            no-mermaid
-            no-echarts
-            :mdHeadingId="(h) => `heading-${h.index}`"
-            @onGetCatalog="handleCatalog"
-          />
-        </div>
-      </article>
-
-      <!-- 上下篇移到文末（读完再决定去哪一篇；改前它们在标题与正文之间各占一张卡）。
-           只有专栏内文章会有，两边都没有时整块不渲染 -->
-      <nav v-if="prevPost || nextPost" class="chapter-row">
-        <a
-          v-if="prevPost"
-          class="chapter-link prev"
-          :href="`/post/${prevPost.id}`"
-          @click="markPostSplash(prevPost)"
-        >
-          <span class="chapter-label">
-            <AppIcon icon="material-symbols:arrow-back" class="chapter-arrow" />上一篇
-          </span>
-          <span class="chapter-title">{{ prevPost.title }}</span>
-        </a>
-        <a
-          v-if="nextPost"
-          class="chapter-link next"
-          :href="`/post/${nextPost.id}`"
-          @click="markPostSplash(nextPost)"
-        >
-          <span class="chapter-label">
-            下一篇<AppIcon icon="material-symbols:arrow-forward" class="chapter-arrow" />
-          </span>
-          <span class="chapter-title">{{ nextPost.title }}</span>
-        </a>
-      </nav>
-
-      <!-- 文末分享条：与 meta-row 小按钮共用同一弹层，显眼入口放在文章读完的位置（本次不改） -->
-      <aside class="share-banner">
-        <span class="share-banner__icon">
-          <AppIcon icon="material-symbols:share" />
+      <h1 class="post-title">{{ post.title }}</h1>
+      <div class="article-meta">
+        <CategoryChip v-if="post.category" variant="solid">{{ post.category.name }}</CategoryChip>
+        <span>{{ post.author }}</span>
+        <span class="meta-dot" aria-hidden="true">·</span>
+        <span>{{ formatDate(post.createdAt) }}</span>
+        <span class="meta-dot" aria-hidden="true">·</span>
+        <span class="views">
+          <AppIcon icon="material-symbols:visibility-outline" class="view-icon" />
+          {{ formatViewCount(post.viewCount) }} 次阅读
         </span>
-        <div class="share-banner__text">
-          <p class="share-banner__title">分享</p>
-          <p class="share-banner__desc">如果这篇文章对你有帮助，欢迎分享给更多人！</p>
-        </div>
-        <button type="button" class="share-banner__btn" @click="shareVisible = true">分享</button>
-      </aside>
-      <GiscusComments v-if="commentsEnabled" />
-      <!-- 分享弹层懒加载（defineAsyncComponent）：组件与海报绘制代码、qrcode 包都只在
-           点击后下载，文章页首屏 JS 零增重 -->
-      <SharePanel
-        v-if="shareVisible"
-        :poster="sharePoster"
-        :share-url="shareUrl"
-        dialog-label="分享文章"
-        poster-alt="文章分享海报"
-        @close="shareVisible = false"
-      />
-    </main>
+        <button type="button" class="share-btn" aria-label="分享文章" @click="shareVisible = true">
+          <AppIcon icon="material-symbols:ios-share" />
+        </button>
+      </div>
+    </header>
 
-    <!-- 目录：素列表 + 短竖线活动标（不用底色/阴影，用户定案 2026-10-10） -->
-    <aside class="toc-sidebar">
-      <p class="toc-label">目录</p>
-      <ul v-if="catalog.length" class="toc-list">
-        <li v-for="item in catalog" :key="item.id" :class="['toc-item', `level-${item.level}`]">
+    <div class="article-layout">
+      <main class="main-content">
+        <article class="article-sheet">
+          <div class="post-prose" :class="{ 'hide-lead-title': hideLeadTitle }">
+            <MdPreview
+              :modelValue="post.content"
+              :theme="mdTheme"
+              previewTheme="github"
+              :codeTheme="mdCodeTheme"
+              :showCodeRowNumber="true"
+              no-katex
+              no-mermaid
+              no-echarts
+              :mdHeadingId="(h) => `heading-${h.index}`"
+              @onGetCatalog="handleCatalog"
+            />
+          </div>
+        </article>
+
+        <nav v-if="prevPost || nextPost" class="chapter-row">
           <a
-            class="toc-link"
-            :class="{ active: activeHeading === item.id }"
-            :href="`#${item.id}`"
-            :title="item.text"
-            @click="scrollToHeading($event, item.id)"
+            v-if="prevPost"
+            class="chapter-link prev"
+            :href="`/post/${prevPost.id}`"
+            @click="markPostSplash(prevPost)"
           >
-            {{ item.text }}
+            <span class="chapter-label">
+              <AppIcon icon="material-symbols:arrow-back" class="chapter-arrow" />上一篇
+            </span>
+            <span class="chapter-title">{{ prevPost.title }}</span>
           </a>
-        </li>
-      </ul>
-      <p v-else class="toc-empty">暂无目录</p>
-    </aside>
+          <a
+            v-if="nextPost"
+            class="chapter-link next"
+            :href="`/post/${nextPost.id}`"
+            @click="markPostSplash(nextPost)"
+          >
+            <span class="chapter-label">
+              下一篇<AppIcon icon="material-symbols:arrow-forward" class="chapter-arrow" />
+            </span>
+            <span class="chapter-title">{{ nextPost.title }}</span>
+          </a>
+        </nav>
+
+        <aside class="share-banner">
+          <span class="share-banner__icon">
+            <AppIcon icon="material-symbols:share" />
+          </span>
+          <div class="share-banner__text">
+            <p class="share-banner__title">分享</p>
+            <p class="share-banner__desc">如果这篇文章对你有帮助，欢迎分享给更多人！</p>
+          </div>
+          <button type="button" class="share-banner__btn" @click="shareVisible = true">分享</button>
+        </aside>
+        <GiscusComments v-if="commentsEnabled" />
+        <SharePanel
+          v-if="shareVisible"
+          :poster="sharePoster"
+          :share-url="shareUrl"
+          dialog-label="分享文章"
+          poster-alt="文章分享海报"
+          @close="shareVisible = false"
+        />
+      </main>
+
+      <aside class="toc-sidebar" aria-label="文章目录">
+        <p class="toc-label">
+          <AppIcon icon="material-symbols:format-list-bulleted" class="toc-icon" />
+          目录
+        </p>
+        <ul v-if="catalog.length" class="toc-list">
+          <li v-for="item in catalog" :key="item.id" :class="['toc-item', `level-${item.level}`]">
+            <a
+              class="toc-link"
+              :class="{ active: activeHeading === item.id }"
+              :href="`#${item.id}`"
+              :title="item.text"
+              @click="scrollToHeading($event, item.id)"
+            >
+              {{ item.text }}
+            </a>
+          </li>
+        </ul>
+        <p v-else class="toc-empty">暂无目录</p>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -334,47 +328,44 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* ========== 骨架：主列 + 素目录栏 ========== */
+/* ========== 骨架：漂浮标题 + 主列玻璃卡 + 右侧目录玻璃卡 ========== */
 .detail-container {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 236px;
-  gap: 32px;
-  max-width: 1200px;
+  width: min(1120px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 28px var(--page-padding) 64px;
-}
-
-.main-content {
+  padding-bottom: 80px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  min-width: 0;
 }
 
-/* ---- 左上角返回链（与专栏详情页的 Back to Columns 同款：箭头 + Cormorant 花体 + 叶饰）---- */
+.article-head {
+  padding: 96px 0 22px;
+  text-align: center;
+  color: #f4fbf3;
+}
+
 .post-topbar {
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
+  margin-bottom: 14px;
 }
 
 .post-back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   text-decoration: none;
-  color: var(--color-primary);
-  transition:
-    color 0.5s var(--ease-standard),
-    transform 0.5s var(--ease-standard);
+  color: rgba(242, 252, 243, 0.88);
+  text-shadow: 0 1px 10px rgba(5, 24, 12, 0.45);
+  transition: color 0.2s ease, transform 0.25s var(--ease-standard);
 }
 
 .post-back:hover {
-  color: var(--color-primary-hover);
+  color: #fff;
   transform: translateX(-3px);
 }
 
 .post-back__arrow {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
 }
 
@@ -382,43 +373,40 @@ onUnmounted(() => {
   font-family: 'Cormorant Garamond', serif;
   font-style: italic;
   font-weight: 600;
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: 0.02em;
 }
 
 .post-back__leaf {
-  font-size: 14px;
-  opacity: 0.75;
-}
-
-/* ========== 纸面：标题 + 元信息 + 正文同处一面 ==========
-   刻意无圆角、无边框、无投影 —— 它是「纸面」，不是浮起来的卡片。
-   卡片感来自「多个浮面 + 间隔」，一面连续的白纸不会读作卡（对比参考站做法） */
-.article-sheet {
-  background: var(--bg-card);
-  padding: 36px 40px 44px;
+  font-size: 13px;
+  opacity: 0.78;
 }
 
 .post-title {
+  margin: 0 auto 12px;
+  max-width: 900px;
+  color: #f4fbf3;
   font-family: var(--font-kai);
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.4;
-  color: var(--color-heading);
-  margin: 0 0 14px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 3px 24px rgba(5, 24, 12, 0.55), 0 1px 3px rgba(5, 24, 12, 0.35);
 }
 
-.meta-row {
-  display: flex;
+.article-meta {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: 13px;
-  color: var(--color-muted);
+  gap: 4px 12px;
+  color: rgba(242, 252, 243, 0.9);
+  font-size: 12px;
+  text-shadow: 0 1px 10px rgba(5, 24, 12, 0.45);
 }
 
-.meta-item {
-  white-space: nowrap;
+.meta-dot {
+  opacity: 0.45;
 }
 
 .views {
@@ -428,36 +416,54 @@ onUnmounted(() => {
 }
 
 .view-icon {
-  font-size: 15px;
+  font-size: 14px;
 }
 
-/* 分享按钮推到 meta-row 右端（FriendsView 信息卡复制按钮同款形态） */
 .share-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  margin-left: auto;
   padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: rgba(var(--color-primary-rgb), 0.14);
-  color: var(--color-primary);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   cursor: pointer;
-  font-size: 17px;
+  font-size: 16px;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   transition: background 0.2s ease;
 }
 
 .share-btn:hover {
-  background: rgba(var(--color-primary-rgb), 0.28);
+  background: rgba(255, 255, 255, 0.26);
 }
 
-.hairline {
-  height: 1px;
-  margin: 18px 0 0;
-  border: 0;
-  background: rgba(var(--color-primary-rgb), 0.18);
+.article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 22px;
+  align-items: start;
+}
+
+.main-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ========== 文章纸面：半透明纸白玻璃卡 ========== */
+.article-sheet {
+  padding: 34px 40px 40px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
 /* ========== 正文排版：统一到站点的文楷 / 色阶 / 中文行高 ==========
@@ -672,23 +678,36 @@ onUnmounted(() => {
   margin: 0 0 18px;
 }
 
-/* ========== 文末上下篇：一行素文本，不再各占一张卡 ========== */
+/* ========== 文末上下篇：两张小玻璃卡 ========== */
 .chapter-row {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 24px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  gap: 12px;
 }
 
 .chapter-link {
+  flex: 1;
+  max-width: 48%;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  max-width: 48%;
+  padding: 12px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: 0 12px 26px -20px var(--shadow-color);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
   text-decoration: none;
+  color: inherit;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chapter-link:hover {
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
 }
 
 .chapter-link.next {
@@ -701,12 +720,12 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-muted);
 }
 
 .chapter-arrow {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .chapter-title {
@@ -721,17 +740,21 @@ onUnmounted(() => {
 }
 
 .chapter-link:hover .chapter-title {
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
 }
 
-/* ========== 文末分享条（本次不改，样式与改前逐字一致） ========== */
+/* ========== 文末分享条 ========== */
 .share-banner {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border-radius: 4px;
-  background: rgba(var(--color-primary-rgb), 0.08);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
 .share-banner__icon {
@@ -772,7 +795,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 3px;
   background: rgba(var(--color-primary-rgb), 0.16);
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -783,23 +806,41 @@ onUnmounted(() => {
   background: rgba(var(--color-primary-rgb), 0.28);
 }
 
-/* ========== 目录：素列表 + 短竖线活动标 ========== */
+/* ========== 右侧目录：玻璃卡 + 当前项高亮 ========== */
 .toc-sidebar {
   position: sticky;
-  top: 96px;
+  top: 84px;
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-height: calc(100vh - 130px);
+  gap: 4px;
   min-width: 0;
+  max-height: calc(100vh - 112px);
+  padding: 14px 10px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
 .toc-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
-  font-size: 12px;
+  padding: 0 6px 8px;
+  font-family: var(--font-kai);
+  font-size: 13.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--color-muted);
+  color: var(--color-heading);
+}
+
+.toc-icon {
+  font-size: 15px;
+  opacity: 0.8;
 }
 
 .toc-list {
@@ -817,36 +858,19 @@ onUnmounted(() => {
 .toc-link {
   position: relative;
   display: block;
-  padding: 6px 0 6px 14px;
-  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
   line-height: 1.5;
-  color: var(--color-text);
+  color: var(--color-muted);
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
-/* 当前项用一根短竖线表示：无底色、无阴影、无圆角块（用户定案 2026-10-10） */
-.toc-link::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 2px;
-  height: 14px;
-  border-radius: 1px;
-  background: var(--color-primary);
-  transform: translateY(-50%) scaleY(0);
-  transition: transform 0.2s var(--ease-standard);
-}
-
-.toc-link.active::before {
-  transform: translateY(-50%) scaleY(1);
-}
-
-/* 层级：一级（h1/h2）加重，三级以下缩进降级 */
 .toc-item.level-1 .toc-link,
 .toc-item.level-2 .toc-link {
   font-weight: 600;
@@ -856,40 +880,36 @@ onUnmounted(() => {
 .toc-item.level-4 .toc-link,
 .toc-item.level-5 .toc-link,
 .toc-item.level-6 .toc-link {
-  padding-left: 26px;
-  font-size: 12.5px;
+  padding-left: 17px;
+  font-size: 11px;
   font-weight: 400;
-  color: var(--color-muted);
 }
 
-.toc-item.level-3 .toc-link::before,
-.toc-item.level-4 .toc-link::before,
-.toc-item.level-5 .toc-link::before,
-.toc-item.level-6 .toc-link::before {
-  left: 12px;
-}
-
-/* hover/active 放在层级规则之后，并带上 .toc-item 前缀 —— 层级规则
-   （如 .toc-item.level-3 .toc-link）权重更高，靠后的同级规则才能改色/加粗 */
 .toc-item .toc-link:hover {
-  color: var(--color-heading);
+  background: rgba(var(--color-primary-rgb), 0.06);
+  color: var(--color-primary-hover);
 }
 
 .toc-item .toc-link.active {
-  color: var(--color-heading);
+  background: rgba(var(--color-primary-rgb), 0.11);
+  color: var(--color-primary-hover);
   font-weight: 600;
 }
 
 .toc-empty {
   margin: 0;
-  font-size: 12px;
+  padding: 0 6px 4px;
+  font-size: 11.5px;
   color: var(--color-muted);
-  opacity: 0.8;
 }
 
 /* ========== 响应式 ========== */
 @media (max-width: 1024px) {
   .detail-container {
+    width: calc(100% - 32px);
+  }
+
+  .article-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -899,17 +919,21 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .article-sheet {
-    padding: 22px 18px 28px;
+  .article-head {
+    padding: 84px 0 16px;
   }
 
   .post-title {
-    font-size: 24px;
+    font-size: 25px;
   }
 
-  .meta-row {
-    gap: 4px 10px;
-    font-size: 12.5px;
+  .article-meta {
+    gap: 4px 9px;
+    font-size: 11.5px;
+  }
+
+  .article-sheet {
+    padding: 22px 18px 28px;
   }
 
   .post-prose :deep(.md-editor-preview) {
@@ -923,7 +947,7 @@ onUnmounted(() => {
 
   .chapter-row {
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
   }
 
   .chapter-link,
@@ -936,6 +960,10 @@ onUnmounted(() => {
 }
 
 @media (max-width: 480px) {
+  .detail-container {
+    width: calc(100% - 28px);
+  }
+
   .share-banner {
     gap: 12px;
     padding: 14px 16px;

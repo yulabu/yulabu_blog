@@ -58,11 +58,12 @@ defineEmits(['close'])
   width: 280px;
   max-width: calc(100vw - 32px);
   padding: 6px;
-  border: none;
-  border-radius: 4px;
-  background: var(--bg-card-strong);
-  box-shadow: 0 24px 60px -32px var(--shadow-color);
-  backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.06);
+  backdrop-filter: blur(24px) saturate(1.06);
 }
 
 .nav-group-panel--right {

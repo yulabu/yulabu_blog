@@ -20,6 +20,8 @@
 @import './components.css';
 /* 换页过渡兜底（清零 VT 动画）；必须无 layer，原因见文件头 */
 @import './page-transition.css';
+/* 封面 ↔ 内页换页幕布（圆形幕布 + 水波光晕） */
+@import './page-reveal.css';
 
 /* 暗色变体跟随既有 html[data-theme] 机制（不引入 .dark class，
    不改 Layout 首帧内联脚本与 stores/ui.ts）。颜色本身走令牌自动翻转，
