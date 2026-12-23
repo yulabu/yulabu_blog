@@ -111,7 +111,7 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           try { sessionStorage.setItem('yulabu:fonts-ready', '1') } catch (e) {}
         }
         document.fonts.ready.then(reveal).catch(reveal)
-        window.setTimeout(reveal, 1800)
+        window.setTimeout(reveal, 1500)
       }
       applyClientState()
       gateFonts()

@@ -64,10 +64,7 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
       })()
       ;(function () {
         var root = document.documentElement
-        try {
-          if (sessionStorage.getItem('yulabu:fonts-ready') === '1') return
-        } catch (e) {}
-        if (!document.fonts || !document.fonts.ready) return
+        if (!document.fonts || !document.fonts.load) return
         root.classList.add('fonts-loading')
         var done = false
         var reveal = function () {
@@ -75,10 +72,13 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
           done = true
           root.classList.remove('fonts-loading')
           root.classList.add('fonts-ready')
-          try { sessionStorage.setItem('yulabu:fonts-ready', '1') } catch (e) {}
         }
-        document.fonts.ready.then(reveal).catch(reveal)
-        window.setTimeout(reveal, 1800)
+        // 封面大标题使用 Lora Italic 600，强制刷新时也必须等它真正就绪再显露（2.4s 兜底）
+        var waits = [
+          document.fonts.load('italic 600 1em Lora').catch(function () {})
+        ]
+        Promise.all(waits).then(reveal).catch(reveal)
+        window.setTimeout(reveal, 2400)
       })()
     </script>
     <PageRevealHead />

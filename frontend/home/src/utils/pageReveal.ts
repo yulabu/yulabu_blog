@@ -7,7 +7,7 @@ const PAGE_REVEAL_KEY = 'yulabu:page-reveal'
 const REVEAL_MAX_AGE = 15000
 const EXIT_DURATION = 300
 const ENTRY_DURATION = 650
-const READY_MAX_WAIT = 700
+const READY_MAX_WAIT = 450
 const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
 
 /**
@@ -218,7 +218,6 @@ async function waitForPageReady(): Promise<void> {
   if (hero) {
     waits.push(hero.decode ? hero.decode().catch(() => {}) : Promise.resolve())
   }
-  if (document.fonts?.ready) waits.push(document.fonts.ready.catch(() => {}))
   if (waits.length) await Promise.race([Promise.all(waits), wait(READY_MAX_WAIT)])
 }
 

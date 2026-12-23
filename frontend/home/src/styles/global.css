@@ -58,12 +58,27 @@
   }
 }
 
-/* ---------- 字体加载防跳变（首访等待文楷就绪或 1.8s 兜底后柔和显露） ---------- */
-html.fonts-loading body {
+/* ---------- 字体加载防跳变（背景永远立刻展示，仅文字在就绪后柔和显露） ---------- */
+html.fonts-loading .cover-center,
+html.fonts-loading .cover-top {
   opacity: 0;
 }
 
-html.fonts-ready body {
+html.fonts-ready .cover-center,
+html.fonts-ready .cover-top {
+  opacity: 1;
+  transition: opacity 0.28s ease;
+}
+
+html.fonts-loading main,
+html.fonts-loading .page-frame__head,
+html.fonts-loading .navbar {
+  opacity: 0;
+}
+
+html.fonts-ready main,
+html.fonts-ready .page-frame__head,
+html.fonts-ready .navbar {
   opacity: 1;
   transition: opacity 0.24s ease;
 }
@@ -106,7 +121,11 @@ img[data-img-state='loaded'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.fonts-ready body,
+  html.fonts-ready .cover-center,
+  html.fonts-ready .cover-top,
+  html.fonts-ready main,
+  html.fonts-ready .page-frame__head,
+  html.fonts-ready .navbar,
   img[data-img-state='loaded'] {
     transition: none;
   }

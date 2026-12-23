@@ -17,10 +17,50 @@ const sceneVars = [
 ].join(';')
 ---
 
-<div class="site-scene" aria-hidden="true" style={sceneVars}>
+<div
+  class="site-scene"
+  aria-hidden="true"
+  style={sceneVars}
+  data-light-desktop={townDay.src}
+  data-dark-desktop={townNight.src}
+  data-light-mobile={coverDayMobile.src}
+  data-dark-mobile={coverNightMobile.src}
+>
   <div class="site-scene__layer site-scene__layer--light"></div>
   <div class="site-scene__layer site-scene__layer--dark"></div>
 </div>
+
+<script>
+  // 只首屏加载当前主题对应的那一张背景图（省一半流量），空闲后再预热另一主题图层
+  (() => {
+    const applyLayer = (isInactive = false) => {
+      const root = document.querySelector('.site-scene') as HTMLElement | null
+      if (!root) return
+      const isDark = document.documentElement.dataset.theme === 'dark'
+      const isMobile = window.matchMedia('(max-width: 768px)').matches
+      const targetDark = isInactive ? !isDark : isDark
+      const selector = targetDark ? '.site-scene__layer--dark' : '.site-scene__layer--light'
+      const layer = root.querySelector(selector) as HTMLElement | null
+      if (!layer || layer.dataset.bgLoaded === '1') return
+      const url = targetDark
+        ? (isMobile ? root.dataset.darkMobile : root.dataset.darkDesktop)
+        : (isMobile ? root.dataset.lightMobile : root.dataset.lightDesktop)
+      if (!url) return
+      layer.style.backgroundImage = `url("${url}")`
+      layer.dataset.bgLoaded = '1'
+    }
+
+    applyLayer(false)
+    document.addEventListener('astro:after-swap', () => applyLayer(false))
+
+    const warmOther = () => applyLayer(true)
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(warmOther, { timeout: 3000 })
+    } else {
+      globalThis.setTimeout(warmOther, 1600)
+    }
+  })()
+</script>
 
 <!-- 昼夜微风切换：仅在 html.theme-transitioning 时作用于背景图，营造热浪/微风光线轻晃感 -->
 <svg class="scene-shimmer-svg" width="0" height="0" aria-hidden="true">
@@ -79,12 +119,10 @@ const sceneVars = [
   }
 
   .site-scene__layer--light {
-    background-image: var(--scene-light-desktop);
     opacity: 1;
   }
 
   .site-scene__layer--dark {
-    background-image: var(--scene-dark-desktop);
     opacity: 0;
   }
 
@@ -119,14 +157,6 @@ const sceneVars = [
   @media (max-width: 768px) {
     .site-scene__layer {
       background-position: 50% 42%;
-    }
-
-    .site-scene__layer--light {
-      background-image: var(--scene-light-mobile);
-    }
-
-    .site-scene__layer--dark {
-      background-image: var(--scene-dark-mobile);
     }
 
     .site-scene::before {
