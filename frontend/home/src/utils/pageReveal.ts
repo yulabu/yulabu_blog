@@ -26,7 +26,14 @@ export const PAGE_REVEAL_HEAD_SCRIPT = `(function () {
   var data;
   try { data = JSON.parse(raw); } catch (e) { return; }
   if (!data || typeof data.x !== 'number' || typeof data.y !== 'number') return;
-  if (data.to !== location.pathname + location.search) return;
+  function normPath(p) {
+    var q = p.indexOf('?');
+    var path = q >= 0 ? p.slice(0, q) : p;
+    var search = q >= 0 ? p.slice(q) : '';
+    if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+    return path + search;
+  }
+  if (normPath(data.to) !== normPath(location.pathname + location.search)) return;
   if (typeof data.t !== 'number' || Date.now() - data.t > ${REVEAL_MAX_AGE}) return;
   var x = Math.max(0, Math.min(window.innerWidth, data.x));
   var y = Math.max(0, Math.min(window.innerHeight, data.y));
@@ -186,7 +193,10 @@ function findHeroImage(): HTMLImageElement | null {
       theme === 'dark' ? '.cover-layer--night img' : '.cover-layer--day img'
     )
   }
-  const scene = document.querySelector<HTMLElement>('.site-scene')
+  const theme = document.documentElement.dataset.theme
+  const scene = document.querySelector<HTMLElement>(
+    theme === 'dark' ? '.site-scene__layer--dark' : '.site-scene__layer--light'
+  ) || document.querySelector<HTMLElement>('.site-scene')
   if (!scene) return null
   const match = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(scene).backgroundImage)
   if (!match?.[1]) return null
