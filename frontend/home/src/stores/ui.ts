@@ -37,8 +37,75 @@ function setTheme(value: Theme) {
   document.documentElement.setAttribute('data-theme', value)
 }
 
-function toggleTheme() {
-  setTheme(theme.value === 'light' ? 'dark' : 'light')
+let themeTransitioning = false
+let shimmerRaf = 0
+
+/**
+ * 仅驱动背景图的 SVG 热浪/微风扭曲滤镜（scale: 0 → 16 → 0），
+ * 静止时保持 scale=0 且不挂 filter，零常驻性能开销。
+ */
+function runSceneShimmer(duration: number, onMidpoint: () => void) {
+  const disp = document.getElementById('scene-shimmer-disp')
+  const turb = document.getElementById('scene-shimmer-turb')
+  const root = document.documentElement
+  if (shimmerRaf) cancelAnimationFrame(shimmerRaf)
+
+  if (!disp || !turb) {
+    onMidpoint()
+    root.classList.remove('theme-transitioning')
+    themeTransitioning = false
+    return
+  }
+
+  let flipped = false
+  const start = performance.now()
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - start) / duration)
+    // 正弦包络：起落轻柔，中段像微风拂过时的极轻热浪折射
+    const wave = Math.sin(t * Math.PI)
+    const scale = (wave * wave * 8).toFixed(2)
+    const freqX = (0.01 + t * 0.005).toFixed(4)
+    const freqY = (0.038 + wave * 0.012).toFixed(4)
+    disp.setAttribute('scale', scale)
+    turb.setAttribute('baseFrequency', `${freqX} ${freqY}`)
+
+    // 在折射最柔的波峰处切换昼夜，背景像从热浪里缓缓晕开变换
+    if (!flipped && t >= 0.44) {
+      flipped = true
+      onMidpoint()
+    }
+
+    if (t < 1) {
+      shimmerRaf = requestAnimationFrame(tick)
+    } else {
+      disp.setAttribute('scale', '0')
+      turb.setAttribute('baseFrequency', '0.011 0.042')
+      root.classList.remove('theme-transitioning')
+      themeTransitioning = false
+      shimmerRaf = 0
+    }
+  }
+  shimmerRaf = requestAnimationFrame(tick)
+}
+
+function toggleTheme(_event?: MouseEvent) {
+  const next: Theme = theme.value === 'light' ? 'dark' : 'light'
+  if (!hasWindow) {
+    setTheme(next)
+    return
+  }
+
+  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (prefersReduced || themeTransitioning) {
+    setTheme(next)
+    return
+  }
+
+  themeTransitioning = true
+  document.documentElement.classList.add('theme-transitioning')
+  runSceneShimmer(820, () => {
+    setTheme(next)
+  })
 }
 
 /** 按时间自动切主题：只同步内存状态与页面属性，不写 localStorage（不算手动选择） */

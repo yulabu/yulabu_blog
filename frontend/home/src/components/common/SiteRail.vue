@@ -16,7 +16,7 @@
       class="rail-btn"
       aria-label="切换主题"
       title="切换昼夜"
-      @click="uiStore.toggleTheme()"
+      @click="uiStore.toggleTheme($event)"
     >
       <AppIcon v-if="isMounted" :icon="themeIcon" />
     </button>

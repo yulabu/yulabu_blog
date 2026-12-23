@@ -8,8 +8,19 @@
  * 本文件必须无 layer（VT 伪元素规则不被 Tailwind 层影响）。
  * ============================================================ */
 
-::view-transition-group(*),
-::view-transition-old(*),
-::view-transition-new(*) {
+html:not(.theme-transitioning)::view-transition-group(*),
+html:not(.theme-transitioning)::view-transition-old(*),
+html:not(.theme-transitioning)::view-transition-new(*) {
   animation: none !important;
+}
+
+/* 昼夜微风切换期间：让页面颜色随折射波纹柔和过渡，不冻结背景快照 */
+html.theme-transitioning body,
+html.theme-transitioning .glass,
+html.theme-transitioning .navbar,
+html.theme-transitioning .site-footer {
+  transition:
+    background-color 0.48s cubic-bezier(0.37, 0, 0.63, 1),
+    border-color 0.42s ease,
+    color 0.38s ease !important;
 }

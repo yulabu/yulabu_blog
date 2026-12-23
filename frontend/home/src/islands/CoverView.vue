@@ -118,8 +118,8 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function toggleTheme() {
-  uiStore.toggleTheme()
+function toggleTheme(event) {
+  uiStore.toggleTheme(event)
 }
 
 // ============ 鼠标轻微视差 + 柔光跟随 ============

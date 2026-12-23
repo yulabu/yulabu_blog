@@ -1,8 +1,8 @@
 ---
 /**
  * 全站固定风景底图：亮/暗跟随 html[data-theme]，手机与桌面用不同画幅。
- * 亮色 = 白天小镇（手机 = 雨中撑伞竖图）；暗色 = 夜晚小镇（手机 = 星空竖图）。
- * 单层背景只请求当前主题对应的一张图；手机竖图与封面同源，从封面进站视觉连续。
+ * 亮/暗分两层独立叠加、只做 opacity 交叉淡入：避免手机端两张竖图宽高比不同
+ * （1260×2256 vs 1891×4096）在 background-image 过渡时产生拉伸变形感。
  */
 import townDay from '@/assets/img/scene/town-day.webp'
 import townNight from '@/assets/img/scene/town-night.webp'
@@ -17,7 +17,34 @@ const sceneVars = [
 ].join(';')
 ---
 
-<div class="site-scene" aria-hidden="true" style={sceneVars}></div>
+<div class="site-scene" aria-hidden="true" style={sceneVars}>
+  <div class="site-scene__layer site-scene__layer--light"></div>
+  <div class="site-scene__layer site-scene__layer--dark"></div>
+</div>
+
+<!-- 昼夜微风切换：仅在 html.theme-transitioning 时作用于背景图，营造热浪/微风光线轻晃感 -->
+<svg class="scene-shimmer-svg" width="0" height="0" aria-hidden="true">
+  <defs>
+    <filter id="scene-shimmer" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+      <feTurbulence
+        id="scene-shimmer-turb"
+        type="fractalNoise"
+        baseFrequency="0.011 0.042"
+        numOctaves="2"
+        seed="3"
+        result="noise"
+      />
+      <feDisplacementMap
+        id="scene-shimmer-disp"
+        in="SourceGraphic"
+        in2="noise"
+        scale="0"
+        xChannelSelector="R"
+        yChannelSelector="G"
+      />
+    </filter>
+  </defs>
+</svg>
 
 <style>
   .site-scene {
@@ -26,24 +53,59 @@ const sceneVars = [
     z-index: -2;
     pointer-events: none;
     background-color: var(--bg-page);
-    background-image: var(--scene-light-desktop);
+    overflow: hidden;
+  }
+
+  :global(html.theme-transitioning) .site-scene {
+    filter: url(#scene-shimmer);
+    will-change: filter;
+  }
+
+  .scene-shimmer-svg {
+    position: fixed;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .site-scene__layer {
+    position: absolute;
+    inset: 0;
     background-position: 50% 50%;
     background-repeat: no-repeat;
     background-size: cover;
+    transition: opacity 0.52s cubic-bezier(0.37, 0, 0.63, 1);
   }
 
-  :global(html[data-theme='dark']) .site-scene {
+  .site-scene__layer--light {
+    background-image: var(--scene-light-desktop);
+    opacity: 1;
+  }
+
+  .site-scene__layer--dark {
     background-image: var(--scene-dark-desktop);
+    opacity: 0;
+  }
+
+  :global(html[data-theme='dark']) .site-scene__layer--light {
+    opacity: 0;
+  }
+
+  :global(html[data-theme='dark']) .site-scene__layer--dark {
+    opacity: 1;
   }
 
   .site-scene::before {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: 1;
     pointer-events: none;
     background:
       linear-gradient(180deg, rgba(7, 28, 16, 0.62) 0, rgba(7, 28, 16, 0.42) 136px, rgba(7, 28, 16, 0.2) 270px, rgba(7, 28, 16, 0) 450px),
       radial-gradient(120% 95% at 50% 38%, rgba(8, 30, 17, 0) 52%, rgba(8, 30, 17, 0.2) 100%);
+    transition: opacity 0.52s ease;
   }
 
   :global(html[data-theme='dark']) .site-scene::before {
@@ -53,12 +115,15 @@ const sceneVars = [
   }
 
   @media (max-width: 768px) {
-    .site-scene {
-      background-image: var(--scene-light-mobile);
+    .site-scene__layer {
       background-position: 50% 42%;
     }
 
-    :global(html[data-theme='dark']) .site-scene {
+    .site-scene__layer--light {
+      background-image: var(--scene-light-mobile);
+    }
+
+    .site-scene__layer--dark {
       background-image: var(--scene-dark-mobile);
     }
 
@@ -72,6 +137,13 @@ const sceneVars = [
       background:
         linear-gradient(180deg, rgba(2, 8, 5, 0.52) 0, rgba(2, 8, 5, 0.26) 118px, rgba(2, 8, 5, 0.08) 240px, rgba(2, 8, 5, 0) 360px),
         radial-gradient(120% 95% at 50% 38%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.22) 100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-scene__layer,
+    .site-scene::before {
+      transition: none;
     }
   }
 </style>
