@@ -9,6 +9,7 @@ import fontRegularCss from 'lxgw-wenkai-webfont/lxgwwenkai-regular.css?url'
 import fontBoldCss from 'lxgw-wenkai-webfont/lxgwwenkai-bold.css?url'
 import { ClientRouter } from 'astro:transitions'
 import SceneBackdrop from '@/components/astro/SceneBackdrop.astro'
+import RouteProgress from '@/components/astro/RouteProgress.astro'
 import PageReveal from '@/components/astro/PageReveal.astro'
 import PageRevealHead from '@/components/astro/PageRevealHead.astro'
 import Navbar from '@/components/common/Navbar.vue'
@@ -107,6 +108,9 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
   </head>
   <body>
     <PageReveal />
+    <div transition:persist="route-progress">
+      <RouteProgress />
+    </div>
     <!-- 全站固定风景底图：跨页常驻；亮暗双图层跟随 html[data-theme] -->
     {!noScene && (
       <div transition:persist="site-scene">

@@ -6,60 +6,167 @@ import Layout from '@/layouts/Layout.astro'
 ---
 
 <Layout title="页面不存在">
-  <main class="not-found">
-    <p class="code">404</p>
-    <p class="text">这里什么都没有……</p>
-    <a class="home" href="/" data-astro-reload>返回首页</a>
+  <main class="fallback-page">
+    <section class="fallback-card" aria-labelledby="fallback-title">
+      <div class="fallback-emblem" aria-hidden="true">
+        <span class="fallback-halo"></span>
+        <span class="fallback-code">404</span>
+      </div>
+      <h1 id="fallback-title" class="fallback-title">这片林子里没有找到这一页</h1>
+      <p class="fallback-desc">它可能已经悄悄搬家，或者链接里少打了一个字。</p>
+      <div class="fallback-actions">
+        <a class="fallback-btn fallback-btn--primary" href="/" data-astro-reload>返回首页</a>
+        <a class="fallback-btn fallback-btn--ghost" href="/blog">去逛博客</a>
+      </div>
+    </section>
   </main>
 </Layout>
 
 <style>
-  .not-found {
+  .fallback-page {
     min-height: 100vh;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 88px 24px 48px;
+    padding: 96px 16px 56px;
+  }
+
+  .fallback-card {
+    width: min(460px, 100%);
+    padding: 40px 28px 34px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-bg-strong);
+    box-shadow: 0 26px 64px -32px rgba(8, 28, 16, 0.42);
+    -webkit-backdrop-filter: blur(22px) saturate(1.06);
+    backdrop-filter: blur(22px) saturate(1.06);
     text-align: center;
   }
 
-  .code {
-    font-family: Georgia, serif;
-    font-size: 96px;
+  .fallback-emblem {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+
+  .fallback-halo {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(var(--color-gold-rgb), 0.24) 0%,
+      rgba(var(--color-primary-rgb), 0.1) 52%,
+      transparent 74%
+    );
+    animation: fallback-breathe 4.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .fallback-code {
+    position: relative;
+    font-family: var(--font-kai);
+    font-size: clamp(64px, 14vw, 84px);
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.94);
     line-height: 1;
-    text-shadow: 0 4px 30px rgba(5, 24, 12, 0.5);
-  }
-
-  .text {
-    font-family: var(--font-kai);
-    font-size: 15px;
     letter-spacing: 0.08em;
-    color: rgba(242, 252, 243, 0.9);
-    text-shadow: 0 2px 14px rgba(5, 24, 12, 0.45);
-  }
-
-  .home {
-    margin-top: 12px;
-    padding: 9px 22px;
-    border: 1px solid var(--glass-border);
-    border-radius: 4px;
-    background: var(--glass-bg);
-    color: var(--color-heading);
-    text-decoration: none;
-    font-family: var(--font-kai);
-    font-size: 14px;
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-
-  .home:hover {
-    background: var(--glass-bg-strong);
     color: var(--color-primary);
+    text-shadow: 0 6px 24px rgba(var(--color-gold-rgb), 0.2);
+  }
+
+  .fallback-title {
+    margin: 0;
+    font-family: var(--font-kai);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--color-heading);
+  }
+
+  .fallback-desc {
+    margin: 10px auto 0;
+    max-width: 30ch;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--color-muted);
+  }
+
+  .fallback-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .fallback-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 22px;
+    border-radius: 999px;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .fallback-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .fallback-btn--primary {
+    background: var(--color-primary);
+    color: #fff;
+    border: 1px solid transparent;
+    box-shadow: 0 8px 20px -10px rgba(var(--color-primary-rgb), 0.6);
+  }
+
+  .fallback-btn--primary:hover {
+    background: var(--color-primary-hover);
+  }
+
+  :global(html[data-theme='dark']) .fallback-btn--primary {
+    color: #102116;
+  }
+
+  .fallback-btn--ghost {
+    background: rgba(var(--color-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--color-primary-rgb), 0.22);
+    color: var(--color-heading);
+  }
+
+  .fallback-btn--ghost:hover {
+    border-color: rgba(var(--color-gold-rgb), 0.58);
+    color: var(--color-primary);
+  }
+
+  @keyframes fallback-breathe {
+    0%,
+    100% {
+      transform: scale(0.92);
+      opacity: 0.72;
+    }
+    50% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fallback-halo {
+      animation: none;
+    }
+
+    .fallback-btn {
+      transition: none;
+    }
   }
 </style>

@@ -1,0 +1,175 @@
+---
+// 按需渲染：SSR 异常兜底页（后端重启 / 超时 / 5xx）
+export const prerender = false
+
+import Layout from '@/layouts/Layout.astro'
+---
+
+<Layout title="暂时打不开">
+  <main class="fallback-page">
+    <section class="fallback-card" aria-labelledby="fallback-500-title">
+      <div class="fallback-emblem" aria-hidden="true">
+        <span class="fallback-halo"></span>
+        <span class="fallback-code">500</span>
+      </div>
+      <h1 id="fallback-500-title" class="fallback-title">林间的信号有点打盹</h1>
+      <p class="fallback-desc">页面暂时没有响应，可能是网络抖了一下，稍后再试一次吧。</p>
+      <div class="fallback-actions">
+        <button type="button" class="fallback-btn fallback-btn--primary" onclick="location.reload()">
+          重新加载
+        </button>
+        <a class="fallback-btn fallback-btn--ghost" href="/" data-astro-reload>返回首页</a>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .fallback-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 96px 16px 56px;
+  }
+
+  .fallback-card {
+    width: min(460px, 100%);
+    padding: 40px 28px 34px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    background: var(--glass-bg-strong);
+    box-shadow: 0 26px 64px -32px rgba(8, 28, 16, 0.42);
+    -webkit-backdrop-filter: blur(22px) saturate(1.06);
+    backdrop-filter: blur(22px) saturate(1.06);
+    text-align: center;
+  }
+
+  .fallback-emblem {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+
+  .fallback-halo {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(var(--color-gold-rgb), 0.28) 0%,
+      rgba(214, 92, 82, 0.1) 52%,
+      transparent 74%
+    );
+    animation: fallback-breathe 4.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .fallback-code {
+    position: relative;
+    font-family: var(--font-kai);
+    font-size: clamp(64px, 14vw, 84px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    color: var(--color-heading);
+    text-shadow: 0 6px 24px rgba(var(--color-gold-rgb), 0.22);
+  }
+
+  .fallback-title {
+    margin: 0;
+    font-family: var(--font-kai);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--color-heading);
+  }
+
+  .fallback-desc {
+    margin: 10px auto 0;
+    max-width: 32ch;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--color-muted);
+  }
+
+  .fallback-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .fallback-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 22px;
+    border-radius: 999px;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .fallback-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .fallback-btn--primary {
+    background: var(--color-primary);
+    color: #fff;
+    border: 1px solid transparent;
+    box-shadow: 0 8px 20px -10px rgba(var(--color-primary-rgb), 0.6);
+  }
+
+  .fallback-btn--primary:hover {
+    background: var(--color-primary-hover);
+  }
+
+  :global(html[data-theme='dark']) .fallback-btn--primary {
+    color: #102116;
+  }
+
+  .fallback-btn--ghost {
+    background: rgba(var(--color-primary-rgb), 0.08);
+    border: 1px solid rgba(var(--color-primary-rgb), 0.22);
+    color: var(--color-heading);
+  }
+
+  .fallback-btn--ghost:hover {
+    border-color: rgba(var(--color-gold-rgb), 0.58);
+    color: var(--color-primary);
+  }
+
+  @keyframes fallback-breathe {
+    0%,
+    100% {
+      transform: scale(0.92);
+      opacity: 0.72;
+    }
+    50% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fallback-halo {
+      animation: none;
+    }
+
+    .fallback-btn {
+      transition: none;
+    }
+  }
+</style>

@@ -1,0 +1,106 @@
+<!-- 弱网软导航顶部进度丝线：快网延迟 120ms 不闪烁，慢网平滑推进、切页完成即淡出 -->
+<div class="route-progress" id="route-progress" aria-hidden="true">
+  <span class="route-progress__bar" id="route-progress-bar"></span>
+</div>
+
+<script>
+  (() => {
+    const key = '__yulabuRouteProgressInit'
+    if ((window as unknown as Record<string, boolean>)[key]) return
+    ;(window as unknown as Record<string, boolean>)[key] = true
+
+    let showTimer = 0
+    let trickleTimer = 0
+    let hideTimer = 0
+    let progress = 0
+
+    const getEls = () => ({
+      wrap: document.getElementById('route-progress'),
+      bar: document.getElementById('route-progress-bar'),
+    })
+
+    const setBar = (pct: number) => {
+      const { bar } = getEls()
+      if (!bar) return
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, pct))})`
+    }
+
+    const start = () => {
+      clearTimeout(showTimer)
+      clearInterval(trickleTimer)
+      clearTimeout(hideTimer)
+      progress = 0.08
+      setBar(progress)
+
+      // 延迟 120ms 才显现：快网切换无闪烁
+      showTimer = window.setTimeout(() => {
+        const { wrap } = getEls()
+        wrap?.classList.add('is-active')
+        trickleTimer = window.setInterval(() => {
+          progress += (0.9 - progress) * 0.14
+          setBar(progress)
+        }, 180)
+      }, 120)
+    }
+
+    const finish = () => {
+      clearTimeout(showTimer)
+      clearInterval(trickleTimer)
+      const { wrap } = getEls()
+      if (!wrap?.classList.contains('is-active')) {
+        setBar(0)
+        return
+      }
+      setBar(1)
+      hideTimer = window.setTimeout(() => {
+        wrap.classList.remove('is-active')
+        hideTimer = window.setTimeout(() => setBar(0), 220)
+      }, 160)
+    }
+
+    document.addEventListener('astro:before-preparation', start)
+    document.addEventListener('astro:after-swap', finish)
+    document.addEventListener('astro:page-load', finish)
+  })()
+</script>
+
+<style>
+  .route-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2500;
+    height: 2.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .route-progress.is-active {
+    opacity: 1;
+  }
+
+  .route-progress__bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      rgba(var(--color-primary-rgb), 0.72),
+      var(--color-primary) 55%,
+      var(--color-gold)
+    );
+    box-shadow: 0 0 10px rgba(var(--color-gold-rgb), 0.48);
+    transition: transform 0.22s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .route-progress,
+    .route-progress__bar {
+      transition: none;
+    }
+  }
+</style>

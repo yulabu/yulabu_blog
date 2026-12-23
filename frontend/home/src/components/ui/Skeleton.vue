@@ -4,16 +4,16 @@
       v-for="n in count"
       :key="n"
       class="ui-skeleton__bar"
-      :style="{ height: `${height}px`, width: count > 1 ? `${100 - (n - 1) * 12}%` : '100%' }"
+      :style="{ height: `${height}px`, width: count > 1 ? `${100 - (n - 1) * 10}%` : '100%' }"
     ></span>
   </div>
 </template>
 
 <script setup>
 /**
- * 骨架屏：加载态用，替代原来 7 处硬编码的「加载中...」文本。
- * 只在客户端兜底取数（后端不可达、烘焙数据缺席）时出现，所以保持极简：
- * 一个呼吸动画 + 令牌取色，prefers-reduced-motion 下退化为静态色块。
+ * 骨架屏：全站统一的弱网占位加载动画。
+ * 采用柔和的绿金纸感斜向扫光（shimmer），圆角对齐全站令牌；
+ * prefers-reduced-motion 下退化为静态色块。
  */
 defineProps({
   /** line 文本行 / card 卡片块 / row 列表行 */
@@ -32,36 +32,58 @@ defineProps({
 }
 
 .ui-skeleton__bar {
+  position: relative;
   display: block;
-  border-radius: 3px;
-  background: rgba(var(--color-primary-rgb), 0.12);
-  animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: rgba(var(--color-primary-rgb), 0.1);
+}
+
+.ui-skeleton__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 253, 245, 0.36) 38%,
+    rgba(var(--color-gold-rgb), 0.2) 56%,
+    transparent 100%
+  );
+  animation: ui-skeleton-shimmer 1.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .ui-skeleton--card .ui-skeleton__bar {
   height: 120px;
-  border-radius: 4px;
+  border-radius: var(--radius-media);
 }
 
 .ui-skeleton--row .ui-skeleton__bar {
   height: 64px;
-  border-radius: 4px;
+  border-radius: var(--radius-media);
 }
 
-@keyframes ui-skeleton-pulse {
-  0%,
+:global(html[data-theme='dark'] .ui-skeleton__bar::after) {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(235, 245, 232, 0.1) 42%,
+    rgba(var(--color-gold-rgb), 0.14) 58%,
+    transparent 100%
+  );
+}
+
+@keyframes ui-skeleton-shimmer {
   100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.95;
+    transform: translateX(100%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-skeleton__bar {
+  .ui-skeleton__bar::after {
     animation: none;
-    opacity: 0.7;
+    display: none;
   }
 }
 </style>
