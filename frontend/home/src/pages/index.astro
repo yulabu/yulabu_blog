@@ -4,7 +4,6 @@
 import '@/styles/global.css'
 import '@/utils/icons'
 import fontRegularCss from 'lxgw-wenkai-webfont/lxgwwenkai-regular.css?url'
-import fontBoldCss from 'lxgw-wenkai-webfont/lxgwwenkai-bold.css?url'
 import '@fontsource/lora/600-italic.css'
 import CoverView from '@/islands/CoverView.vue'
 import PageReveal from '@/components/astro/PageReveal.astro'
@@ -13,13 +12,13 @@ import ToastHost from '@/components/common/ToastHost.vue'
 
 const SITE_NAME = '鱼辣不的博客'
 const SITE_DESCRIPTION = '纳西妲世界第一可爱'
-const SITE_IMAGE = '/og-image-v2.jpg'
+const SITE_IMAGE = '/og-image.jpg'
 const SITE_AVATAR = '/avatar.webp'
 const site = Astro.site ?? new URL('https://blog.yulabu.cn')
 const canonical = new URL(Astro.url.pathname, site)
 const ogImageURL = new URL(SITE_IMAGE, site)
 const ogAvatarURL = new URL(SITE_AVATAR, site)
-const fontCssUrls = [fontRegularCss, fontBoldCss]
+const fontCssUrls = [fontRegularCss]
 ---
 
 <!doctype html>

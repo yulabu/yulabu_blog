@@ -5,13 +5,6 @@ const CURSOR_MAP: Record<string, string> = {
   'a, button, [role="link"], [role="button"]': '/cursor/link.ani',
   'input, textarea, [contenteditable], select': '/cursor/beam.ani',
   '[disabled], .disabled, [data-cursor="no"]': '/cursor/no.ani',
-  'canvas, [data-cursor="cross"]': '/cursor/cross.ani',
-  '[draggable="true"], [data-cursor="move"]': '/cursor/move.ani',
-  '[data-resize="nesw"]': '/cursor/nesw.ani',
-  '[data-resize="ns"]': '/cursor/ns.ani',
-  '[data-resize="nwse"]': '/cursor/nwse.ani',
-  '[data-resize="we"]': '/cursor/we.ani',
-  '.is-working, [data-working]': '/cursor/working.ani',
 }
 
 const LOADING_SELECTOR = '.is-loading, .is-loading *'

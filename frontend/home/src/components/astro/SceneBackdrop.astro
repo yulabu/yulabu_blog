@@ -8,19 +8,11 @@ import townDay from '@/assets/img/scene/town-day.webp'
 import townNight from '@/assets/img/scene/town-night.webp'
 import coverDayMobile from '@/assets/img/cover/cover-day-mobile.webp'
 import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
-
-const sceneVars = [
-  `--scene-light-desktop:url(${townDay.src})`,
-  `--scene-dark-desktop:url(${townNight.src})`,
-  `--scene-light-mobile:url(${coverDayMobile.src})`,
-  `--scene-dark-mobile:url(${coverNightMobile.src})`
-].join(';')
 ---
 
 <div
   class="site-scene"
   aria-hidden="true"
-  style={sceneVars}
   data-light-desktop={townDay.src}
   data-dark-desktop={townNight.src}
   data-light-mobile={coverDayMobile.src}
