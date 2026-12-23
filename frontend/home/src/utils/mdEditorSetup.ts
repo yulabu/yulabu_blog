@@ -6,6 +6,7 @@ import { config } from 'md-editor-v3'
 import hljs from 'highlight.js/lib/common'
 import githubCss from 'highlight.js/styles/github.css?url'
 import atomOneDarkCss from 'highlight.js/styles/atom-one-dark.css?url'
+import katex from 'katex'
 
 config({
   editorExtensions: {
@@ -16,6 +17,10 @@ config({
         github: { light: githubCss, dark: githubCss },
         atomOneDark: { light: atomOneDarkCss, dark: atomOneDarkCss },
       },
+    },
+    // 本地 KaTeX 实例，避免运行时从 unpkg.com 拉取；样式由 PostDetailView.vue 本地引入
+    katex: {
+      instance: katex,
     },
   },
   // 安全不变量：文章正文是管理员可写的 Markdown，原始 HTML 一律不解析。

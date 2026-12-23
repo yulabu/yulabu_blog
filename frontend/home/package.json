@@ -21,6 +21,7 @@
     "ani-cursor": "^2.3.1",
     "astro": "^7.3.2",
     "highlight.js": "^11.12.0",
+    "katex": "^0.19.1",
     "lxgw-wenkai-webfont": "^1.7.0",
     "md-editor-v3": "^6.5.4",
     "qrcode": "^1.5.4",
@@ -31,6 +32,7 @@
     "@astrojs/check": "^0.9.10",
     "@iconify-json/material-symbols": "^1.2.91",
     "@iconify-json/mdi": "^1.2.3",
+    "@types/katex": "^0.16.8",
     "@types/node": "^24.13.2",
     "typescript": "~6.0.0"
   },

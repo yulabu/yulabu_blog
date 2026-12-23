@@ -35,7 +35,6 @@
               previewTheme="github"
               :codeTheme="mdCodeTheme"
               :showCodeRowNumber="true"
-              no-katex
               no-mermaid
               no-echarts
               :mdHeadingId="(h) => `heading-${h.index}`"
@@ -193,6 +192,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { applyHljsCss } from '@/utils/mdEditorSetup'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+import 'katex/dist/katex.min.css'
 import { formatDate } from '@/utils/date'
 import { formatViewCount } from '@/utils/format'
 import { getPost, getPrevPost, getNextPost, recordPostView } from '@/api/post'
@@ -798,6 +798,20 @@ onUnmounted(() => {
 
 .post-prose :deep(.md-editor-preview figure) {
   margin: 0 0 18px;
+}
+
+/* 数学公式：长块级公式支持横向滚动，避免撑破手机端卡片；行内公式跟随正文色 */
+.post-prose :deep(.md-editor-preview .katex-display) {
+  margin: 1.1em 0;
+  padding: 0.45em 0.25em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.post-prose :deep(.md-editor-preview .katex) {
+  font-size: 1.04em;
+  color: inherit;
 }
 
 /* ========== 版权与许可协议卡片 ========== */
