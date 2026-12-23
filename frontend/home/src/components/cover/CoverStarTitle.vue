@@ -2,7 +2,12 @@
   <!-- 星屑聚字标题：进入时星屑聚成 Yulabu，落定后轻轻闪烁；
        鼠标经过标题区域时粒子以光标为原点散开，移开后回到字上。
        手机端不跑粒子，改用静态标题 + DayDream 风格扫光。 -->
-  <h1 ref="titleEl" class="cover-title" :class="{ 'is-particle-hidden': starsReady }" :aria-label="TITLE">Yulabu</h1>
+  <h1
+    ref="titleEl"
+    class="cover-title"
+    :class="{ 'is-particle-hidden': starsReady, 'is-fallback': fallbackVisible }"
+    :aria-label="TITLE"
+  >Yulabu</h1>
   <canvas ref="canvasEl" class="cover-stars" :class="{ 'is-ready': starsReady }" aria-hidden="true"></canvas>
 </template>
 
@@ -13,6 +18,7 @@ const TITLE = 'Yulabu'
 const canvasEl = ref(null)
 const titleEl = ref(null)
 const starsReady = ref(false)
+const fallbackVisible = ref(false)
 
 // 粒子数量：更密更细，字形轮廓才清晰（“朦胧”交给柔光层，不是把粒子糊开）
 const TARGET_POINTS_DESKTOP = 1000
@@ -214,7 +220,11 @@ function initParticles() {
     return
   }
   const points = sampleTitlePoints()
-  if (!points.length) return
+  if (!points.length) {
+    fallbackVisible.value = true
+    return
+  }
+  fallbackVisible.value = false
   createParticles(points)
   // 首帧已经画得出来后才隐藏静态文字，避免出现空窗
   if (!starsReady.value) starsReady.value = true
@@ -349,7 +359,10 @@ onMounted(async () => {
   const title = titleEl.value
   if (!canvas || !title) return
   ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) {
+    fallbackVisible.value = true
+    return
+  }
 
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (reduceMotion) return
@@ -364,7 +377,6 @@ onMounted(async () => {
       const cs = getComputedStyle(title)
       await document.fonts.load(`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`)
     }
-    if (document.fonts && document.fonts.ready) await document.fonts.ready
   } catch {
     /* 字体加载失败时退回系统字体采样 */
   }
@@ -418,6 +430,12 @@ onUnmounted(() => {
 
 .cover-title.is-particle-hidden {
   opacity: 0;
+}
+
+@media (min-width: 769px) {
+  .cover-title:not(.is-fallback) {
+    opacity: 0;
+  }
 }
 
 .cover-stars {

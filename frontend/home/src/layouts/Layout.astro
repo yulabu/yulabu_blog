@@ -97,9 +97,6 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       }
       function gateFonts() {
         var root = document.documentElement
-        try {
-          if (sessionStorage.getItem('yulabu:fonts-ready') === '1') return
-        } catch (e) {}
         if (!document.fonts || !document.fonts.ready) return
         root.classList.add('fonts-loading')
         var done = false
@@ -108,10 +105,17 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           done = true
           root.classList.remove('fonts-loading')
           root.classList.add('fonts-ready')
-          try { sessionStorage.setItem('yulabu:fonts-ready', '1') } catch (e) {}
         }
-        document.fonts.ready.then(reveal).catch(reveal)
-        window.setTimeout(reveal, 1500)
+        // 不再用 sessionStorage 跳过：强刷不清空 sessionStorage，会导致直接用备用字体闪现；
+        // 有缓存时 document.fonts.ready 几毫秒即可完成（2.2s 兜底防弱网卡住）
+        var waits = [document.fonts.ready]
+        if (document.fonts.load) {
+          waits.push(
+            document.fonts.load('400 1em "LXGW WenKai"', '鱼辣不的博客首页专栏记忆画廊归档友链关于电台').catch(function () {})
+          )
+        }
+        Promise.all(waits).then(reveal).catch(reveal)
+        window.setTimeout(reveal, 2200)
       }
       applyClientState()
       gateFonts()

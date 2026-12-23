@@ -72,9 +72,11 @@ const fontCssUrls = [fontRegularCss]
           root.classList.remove('fonts-loading')
           root.classList.add('fonts-ready')
         }
-        // 封面大标题使用 Lora Italic 600，强制刷新时也必须等它真正就绪再显露（2.4s 兜底）
+        // 封面大标题使用 Lora Italic 600，导航/副标题使用 LXGW WenKai，
+        // 等两套字体就绪后再显露文字（2.4s 兜底），避免半途变字体
         var waits = [
-          document.fonts.load('italic 600 1em Lora').catch(function () {})
+          document.fonts.load('italic 600 1em Lora').catch(function () {}),
+          document.fonts.load('400 1em "LXGW WenKai"', 'Yulabu首页博客专栏记忆画廊归档友链关于电台进入').catch(function () {})
         ]
         Promise.all(waits).then(reveal).catch(reveal)
         window.setTimeout(reveal, 2400)
