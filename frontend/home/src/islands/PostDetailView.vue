@@ -44,6 +44,72 @@
           </div>
         </article>
 
+        <!-- 版权与许可协议卡片：参考清爽 CC 布局，复用本站纸白玻璃与 canonical origin -->
+        <section class="post-copyright" aria-label="版权与许可协议" data-reveal>
+          <div class="post-copyright__content">
+            <h2 class="post-copyright__title">{{ post.title }}</h2>
+            <div class="post-copyright__link-row">
+              <a
+                class="post-copyright__link"
+                :href="shareUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ shareUrl }}
+              </a>
+              <button
+                type="button"
+                class="post-copyright__copy"
+                aria-label="复制文章链接"
+                title="复制文章链接"
+                @click="copyPermalink"
+              >
+                <AppIcon icon="material-symbols:content-copy" />
+              </button>
+            </div>
+            <div class="post-copyright__meta">
+              <div class="post-copyright__item">
+                <span class="post-copyright__label">作者</span>
+                <a class="post-copyright__value post-copyright__value--link" href="/">{{ post.author }}</a>
+              </div>
+              <div class="post-copyright__item">
+                <span class="post-copyright__label">发布时间</span>
+                <span class="post-copyright__value">{{ formatDate(post.createdAt) }}</span>
+              </div>
+              <div class="post-copyright__item">
+                <span class="post-copyright__label">许可协议</span>
+                <a
+                  class="post-copyright__value post-copyright__value--link"
+                  href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  CC BY-NC-SA 4.0
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <svg
+            class="post-copyright__watermark"
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="60" cy="60" r="52" stroke="currentColor" stroke-width="8" />
+            <text
+              x="60"
+              y="74"
+              text-anchor="middle"
+              fill="currentColor"
+              font-family="Georgia, serif"
+              font-size="42"
+              font-weight="700"
+              letter-spacing="-2"
+            >CC</text>
+          </svg>
+        </section>
+
         <nav v-if="prevPost || nextPost" class="chapter-row" data-reveal>
           <a
             v-if="prevPost"
@@ -128,6 +194,7 @@ import { formatViewCount } from '@/utils/format'
 import { getPost, getPrevPost, getNextPost, recordPostView } from '@/api/post'
 import { useToast } from '@/stores/toast'
 import { useUiStore } from '@/stores/ui'
+import { copyText } from '@/composables/useClipboard'
 import { markPostSplash } from '@/utils/postSplash'
 import CategoryChip from '@/components/ui/CategoryChip.vue'
 import GiscusComments from '@/components/post/GiscusComments.vue'
@@ -181,6 +248,12 @@ const post = ref(props.initialPost || {
 
 // 分享内容由文章域自己拼：SharePanel 只认 poster + shareUrl，不知道文章字段
 const shareUrl = computed(() => new URL(`/post/${props.postId}`, props.siteOrigin).href)
+
+async function copyPermalink() {
+  const ok = await copyText(shareUrl.value)
+  if (ok) toast('文章链接已复制')
+  else toast('复制失败，请手动复制', 'error')
+}
 const sharePoster = computed(() => ({
   layout: 'article',
   title: post.value.title,
@@ -504,8 +577,8 @@ onUnmounted(() => {
   min-width: 0;
   max-width: 720px;
   margin: 0 auto;
-  font-size: 17px;
-  line-height: 1.92;
+  font-size: 16.5px;
+  line-height: 1.85;
   color: var(--color-text);
   word-break: break-word;
   overflow-wrap: break-word;
@@ -531,17 +604,17 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-preview p) {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 
-/* 各级标题只靠字号/字重/留白分级，不加装饰 */
+/* 各级标题：清晰字阶，h2 用发丝底线作为章节锚点，h3 回归纯净粗体避免层级倒挂 */
 .post-prose :deep(.md-editor-preview h1),
 .post-prose :deep(.md-editor-preview h2),
 .post-prose :deep(.md-editor-preview h3),
 .post-prose :deep(.md-editor-preview h4) {
   font-family: var(--font-kai);
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.42;
   color: var(--color-heading);
   border-bottom: 0;
   padding-bottom: 0;
@@ -549,17 +622,20 @@ onUnmounted(() => {
   scroll-margin-top: 96px;
 }
 
-.post-prose :deep(.md-editor-preview h1) { font-size: 26px; margin: 38px 0 14px; }
-.post-prose :deep(.md-editor-preview h2) { font-size: 23px; margin: 44px 0 16px; }
+.post-prose :deep(.md-editor-preview h1) { font-size: 28px; margin: 40px 0 16px; }
+.post-prose :deep(.md-editor-preview h2) {
+  font-size: 25px;
+  margin: 42px 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.18);
+}
 .post-prose :deep(.md-editor-preview h3) {
-  font-size: 19px;
-  margin: 34px 0 12px;
-  padding-left: 11px;
-  border-left: 3px solid rgba(var(--color-primary-rgb), 0.55);
+  font-size: 20px;
+  margin: 30px 0 12px;
 }
 .post-prose :deep(.md-editor-preview h4) {
-  font-size: 17px;
-  margin: 26px 0 10px;
+  font-size: 17.5px;
+  margin: 24px 0 10px;
   color: var(--color-primary-hover);
 }
 .post-prose :deep(.md-editor-preview > h1:first-child),
@@ -583,9 +659,21 @@ onUnmounted(() => {
   border-bottom-color: var(--color-primary-hover);
 }
 
+/* 文楷粗体与常规体笔画差异柔和，叠加一层极轻的暖金底衬帮读者一眼抓住重点 */
 .post-prose :deep(.md-editor-preview strong) {
   font-weight: 700;
   color: var(--color-heading);
+  padding: 0 1px;
+  border-radius: 2px;
+  background: linear-gradient(transparent 62%, rgba(var(--color-gold-rgb), 0.28) 62%);
+}
+
+.post-prose :deep(.md-editor-preview h1 strong),
+.post-prose :deep(.md-editor-preview h2 strong),
+.post-prose :deep(.md-editor-preview h3 strong),
+.post-prose :deep(.md-editor-preview h4 strong) {
+  padding: 0;
+  background: none;
 }
 
 .post-prose :deep(.md-editor-preview ul),
@@ -595,7 +683,8 @@ onUnmounted(() => {
 }
 
 .post-prose :deep(.md-editor-preview li) {
-  margin: 4px 0;
+  margin: 6px 0;
+  line-height: 1.82;
 }
 
 .post-prose :deep(.md-editor-preview li::marker) {
@@ -625,10 +714,11 @@ onUnmounted(() => {
 /* 行内代码：:not(pre) > code 把块级代码排除在外 —— 否则这里的 padding
    会盖掉库给「显示行号」留的 49px 左内边距（块级代码在下面单独覆盖） */
 .post-prose :deep(.md-editor-preview :not(pre) > code) {
-  font-size: 0.9em;
-  padding: 2px 6px;
+  font-size: 0.88em;
+  padding: 1.5px 6px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
   border-radius: var(--radius-control);
-  background: rgba(var(--color-primary-rgb), 0.11);
+  background: rgba(var(--color-primary-rgb), 0.09);
   color: var(--color-heading);
 }
 
@@ -694,6 +784,125 @@ onUnmounted(() => {
 
 .post-prose :deep(.md-editor-preview figure) {
   margin: 0 0 18px;
+}
+
+/* ========== 版权与许可协议卡片 ========== */
+.post-copyright {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 26px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+}
+
+.post-copyright__content {
+  position: relative;
+  z-index: 1;
+}
+
+.post-copyright__title {
+  margin: 0;
+  font-family: var(--font-kai);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-heading);
+}
+
+.post-copyright__link-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.post-copyright__link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--color-muted);
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.post-copyright__link:hover {
+  color: var(--color-primary);
+}
+
+.post-copyright__copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: rgba(var(--color-primary-rgb), 0.1);
+  color: var(--color-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.post-copyright__copy:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.post-copyright__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-divider);
+}
+
+.post-copyright__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.post-copyright__label {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.post-copyright__value {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-heading);
+  text-decoration: none;
+}
+
+.post-copyright__value--link:hover {
+  color: var(--color-primary);
+}
+
+.post-copyright__watermark {
+  position: absolute;
+  top: 50%;
+  right: -34px;
+  z-index: 0;
+  width: 176px;
+  height: 176px;
+  color: var(--color-primary);
+  opacity: 0.08;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* ========== 文末上下篇：两张小玻璃卡 ========== */

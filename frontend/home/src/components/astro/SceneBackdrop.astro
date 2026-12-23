@@ -102,9 +102,10 @@ const sceneVars = [
     inset: 0;
     z-index: 1;
     pointer-events: none;
+    /* 白天只保留顶部导航栏附近柔和压暗，下方留给林间阳光自然透出 */
     background:
-      linear-gradient(180deg, rgba(7, 28, 16, 0.62) 0, rgba(7, 28, 16, 0.42) 136px, rgba(7, 28, 16, 0.2) 270px, rgba(7, 28, 16, 0) 450px),
-      radial-gradient(120% 95% at 50% 38%, rgba(8, 30, 17, 0) 52%, rgba(8, 30, 17, 0.2) 100%);
+      linear-gradient(180deg, rgba(7, 28, 16, 0.44) 0, rgba(7, 28, 16, 0.2) 110px, rgba(7, 28, 16, 0) 210px),
+      radial-gradient(130% 100% at 50% 42%, rgba(8, 30, 17, 0) 64%, rgba(8, 30, 17, 0.1) 100%);
     transition: opacity 0.52s ease;
   }
 
