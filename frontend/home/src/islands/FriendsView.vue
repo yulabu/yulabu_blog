@@ -219,8 +219,8 @@ const SITE = {
   url: 'https://yulabu.cn/',
   avatar: personalImgMeta.src,
   avatarUrl: 'https://yulabu.cn/avatar.webp',
-  preview: '/og-image.jpg',
-  previewUrl: 'https://yulabu.cn/og-image.jpg',
+  preview: '/og-image-v2.jpg',
+  previewUrl: 'https://yulabu.cn/og-image-v2.jpg',
   description: '纳西妲世界第一可爱'
 }
 

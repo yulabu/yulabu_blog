@@ -2,6 +2,8 @@
   <div class="pagination">
     <button
       class="page-btn arrow"
+      type="button"
+      aria-label="上一页"
       :disabled="page <= 1"
       @click="goTo(page - 1)"
     >
@@ -12,6 +14,9 @@
       v-for="p in pages"
       :key="p"
       class="page-btn"
+      type="button"
+      :aria-label="`第 ${p} 页`"
+      :aria-current="p === page ? 'page' : undefined"
       :class="{ active: p === page }"
       @click="goTo(p)"
     >
@@ -20,6 +25,8 @@
 
     <button
       class="page-btn arrow"
+      type="button"
+      aria-label="下一页"
       :disabled="page >= totalPages"
       @click="goTo(page + 1)"
     >

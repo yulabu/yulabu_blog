@@ -75,7 +75,7 @@
               <span class="sep">/</span><span>{{ post.viewCount }} 次阅读</span>
             </template>
           </div>
-          <h3 class="post-title">{{ post.title }}</h3>
+          <h2 class="post-title">{{ post.title }}</h2>
           <p v-if="post.summary" class="post-excerpt">{{ post.summary }}</p>
         </div>
       </a>
@@ -442,7 +442,7 @@ watch(() => props.categoryId, () => {
 }
 
 .post-meta .sep {
-  opacity: 0.4;
+  opacity: 0.65;
 }
 
 .post-title {
@@ -470,7 +470,7 @@ watch(() => props.categoryId, () => {
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.72;
-  opacity: 0.9;
+  opacity: 0.94;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
