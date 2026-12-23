@@ -77,15 +77,11 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
     <meta property="og:locale" content="zh_CN" />
     <meta name="twitter:card" content="summary_large_image" />
     {fontCssUrls.map((href) => (
-      <link rel="stylesheet" href={href} media="print" onload="this.setAttribute('media','all')" />
+      <link rel="stylesheet" href={href} />
     ))}
-    <noscript>
-      {fontCssUrls.map((href) => <link rel="stylesheet" href={href} />)}
-    </noscript>
     <script is:inline>
       // 首帧前恢复主题，防闪烁（key 与 utils/theme.ts、stores/ui.ts 一致）；
-      // 手动选过以手动为准，否则本地 06:00–18:00 亮色、其余暗色；
-      // ClientRouter 软导航 swap 后 html 属性会被新文档覆盖，需在 astro:after-swap 重挂
+      // 首次访问等待文楷字体就绪后再显露文字（1.8s 兜底），避免半途变字体
       function applyClientState() {
         var root = document.documentElement
         var saved = null
@@ -99,7 +95,26 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
         }
       }
+      function gateFonts() {
+        var root = document.documentElement
+        try {
+          if (sessionStorage.getItem('yulabu:fonts-ready') === '1') return
+        } catch (e) {}
+        if (!document.fonts || !document.fonts.ready) return
+        root.classList.add('fonts-loading')
+        var done = false
+        var reveal = function () {
+          if (done) return
+          done = true
+          root.classList.remove('fonts-loading')
+          root.classList.add('fonts-ready')
+          try { sessionStorage.setItem('yulabu:fonts-ready', '1') } catch (e) {}
+        }
+        document.fonts.ready.then(reveal).catch(reveal)
+        window.setTimeout(reveal, 1800)
+      }
       applyClientState()
+      gateFonts()
       document.addEventListener('astro:after-swap', applyClientState)
     </script>
     <PageRevealHead />
@@ -144,6 +159,7 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       import { initInnerPageTransition } from '@/utils/innerPageTransition'
       import { initScrollReveal } from '@/utils/scrollReveal'
       import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
+      import { initImgReveal } from '@/utils/imgReveal'
 
       const cursor = useAnimatedCursor()
       const autoTheme = useAutoTheme()
@@ -152,6 +168,7 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       playPageRevealArrival()
       initInnerPageTransition()
       initScrollReveal()
+      initImgReveal()
 
       function startEffects() {
         // armCursors 而非 initCursors：首次指针交互才真正拉 .ani 并生成光标样式

@@ -62,14 +62,29 @@ const fontCssUrls = [fontRegularCss, fontBoldCss]
         var hour = new Date().getHours()
         root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
       })()
+      ;(function () {
+        var root = document.documentElement
+        try {
+          if (sessionStorage.getItem('yulabu:fonts-ready') === '1') return
+        } catch (e) {}
+        if (!document.fonts || !document.fonts.ready) return
+        root.classList.add('fonts-loading')
+        var done = false
+        var reveal = function () {
+          if (done) return
+          done = true
+          root.classList.remove('fonts-loading')
+          root.classList.add('fonts-ready')
+          try { sessionStorage.setItem('yulabu:fonts-ready', '1') } catch (e) {}
+        }
+        document.fonts.ready.then(reveal).catch(reveal)
+        window.setTimeout(reveal, 1800)
+      })()
     </script>
     <PageRevealHead />
     {fontCssUrls.map((href) => (
-      <link rel="stylesheet" href={href} media="print" onload="this.setAttribute('media','all')" />
+      <link rel="stylesheet" href={href} />
     ))}
-    <noscript>
-      {fontCssUrls.map((href) => <link rel="stylesheet" href={href} />)}
-    </noscript>
   </head>
   <body>
     <PageReveal />
