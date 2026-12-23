@@ -104,16 +104,28 @@
                 >
                   <span class="post-day">{{ dayOf(post.createdAt) }}</span>
                   <span class="tl-node" aria-hidden="true"></span>
-                  <span class="post-body">
-                    <span class="post-title">{{ post.title }}</span>
-                    <span v-if="post.summary" class="post-summary">{{ post.summary }}</span>
-                    <span class="post-meta">
-                      <CategoryChip v-if="post.category" size="sm">
-                        {{ post.category.name }}
-                      </CategoryChip>
-                      <span class="post-views" :aria-label="`阅读 ${post.viewCount}`">
-                        <AppIcon icon="material-symbols:visibility-outline" class="post-views__icon" />
-                        {{ formatViewCount(post.viewCount) }}
+                  <span class="post-main">
+                    <span class="post-thumb" :class="{ 'is-empty': !post.cover }" aria-hidden="true">
+                      <img
+                        v-if="post.cover"
+                        :src="post.coverThumb || post.cover"
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <AppIcon v-else icon="material-symbols:article-outline" class="post-thumb__icon" />
+                    </span>
+                    <span class="post-body">
+                      <span class="post-title">{{ post.title }}</span>
+                      <span v-if="post.summary" class="post-summary">{{ post.summary }}</span>
+                      <span class="post-meta">
+                        <CategoryChip v-if="post.category" size="sm">
+                          {{ post.category.name }}
+                        </CategoryChip>
+                        <span class="post-views" :aria-label="`阅读 ${post.viewCount}`">
+                          <AppIcon icon="material-symbols:visibility-outline" class="post-views__icon" />
+                          {{ formatViewCount(post.viewCount) }}
+                        </span>
                       </span>
                     </span>
                   </span>
@@ -584,12 +596,51 @@ onMounted(() => {
   font-weight: 400;
 }
 
+.post-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.post-thumb {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 60px;
+  border-radius: var(--radius-media);
+  overflow: hidden;
+  border: 1px solid var(--border-divider);
+  background: rgba(var(--color-primary-rgb), 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.28s var(--ease-standard);
+}
+
+.post-row:hover .post-thumb img,
+.post-row:focus-visible .post-thumb img {
+  transform: scale(1.05);
+}
+
+.post-thumb__icon {
+  font-size: 22px;
+  color: rgba(var(--color-primary-rgb), 0.45);
+}
+
 .post-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 11px 0 13px;
 }
 
 .post-title {
@@ -702,6 +753,18 @@ onMounted(() => {
     grid-template-columns: var(--tl-date) var(--tl-node) minmax(0, 1fr);
   }
 
+  .post-main {
+    gap: 10px;
+    padding: 9px 0;
+  }
+
+  .post-thumb {
+    flex: 0 0 68px;
+    width: 68px;
+    height: 46px;
+    border-radius: var(--radius-control);
+  }
+
   .post-arrow {
     display: none;
   }
@@ -746,12 +809,15 @@ onMounted(() => {
   .year-chevron,
   .filter-pill,
   .post-row,
+  .post-thumb img,
   .post-title,
   .post-arrow,
   .tl-node::after {
     transition: none;
   }
 
+  .post-row:hover .post-thumb img,
+  .post-row:focus-visible .post-thumb img,
   .post-row:hover .post-arrow,
   .post-row:focus-visible .post-arrow {
     transform: none;
