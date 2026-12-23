@@ -250,9 +250,7 @@ function onRandom() {
  */
 function syncPageContext() {
   path.value = window.location.pathname
-  darkPage.value =
-    path.value === '/radio' ||
-    document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
+  darkPage.value = document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
   handleScroll()
 }
 

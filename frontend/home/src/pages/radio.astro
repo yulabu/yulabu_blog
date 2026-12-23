@@ -15,10 +15,9 @@ const catalog = await apiSoft(getMusicCatalog())
 const siteOrigin = (Astro.site ?? new URL('https://blog.yulabu.cn')).origin
 ---
 
-<Layout title="音乐电台" noFooter darkPage noScene>
-  <!-- 沉浸式电台：刊头收到 none（0 高度 + 透明度 0，软导航时沿 0.8s 曲线收起），
-       导航栏保留；页面固定 100svh，页脚隐藏。 -->
-  <PageFrame tone="dark" framed={false}>
+<Layout title="音乐电台" noFooter noScene>
+  <!-- 沉浸式电台：跟随全站昼夜主题，刊头收起，导航栏与全站一致 -->
+  <PageFrame framed={false}>
     <RadioView client:load initialStations={catalog?.playlists ?? []} siteOrigin={siteOrigin} />
   </PageFrame>
   <!-- 幕布是预渲染 HTML 的一部分；无 JS 时没有收幕逻辑，必须直接隐藏，不能挡死页面 -->

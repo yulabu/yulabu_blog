@@ -6,7 +6,7 @@
     左上波形 + 左侧播放器卡 + 右侧歌词列（≥1360）/ 卡片下方歌词条（<1360）
     → 底部「节目单」dock。页面固定 100svh；窄屏舞台可滚动，dock 固定底部。
   -->
-  <section class="radio-page" aria-label="音乐电台">
+  <main class="radio-page" aria-label="音乐电台">
     <div class="radio-bg-stack" aria-hidden="true">
       <div class="radio-bg" :class="{ 'is-on': front === 'a' }" :style="bgStyle(coverA)"></div>
       <div class="radio-bg" :class="{ 'is-on': front === 'b' }" :style="bgStyle(coverB)"></div>
@@ -59,7 +59,7 @@
       :station-name="curtainName"
       :status="curtainStatus"
     />
-  </section>
+  </main>
 </template>
 
 <script setup>
@@ -346,28 +346,68 @@ onUnmounted(clearCurtainTimers)
 
 <style scoped>
 .radio-page {
-  /* 电台页是固定深色场景（与刊头同一类「照片上的玻璃」），不随站点明暗翻转；
-     导航栏在深色页面态下单独适配。 */
-  --radio-ink: #eef6ea;
-  --radio-soft: #d3e0d6;
-  --radio-muted: #a4b8a9;
-  --radio-faint: #7d9286;
-  --radio-accent: #a9dd97;
-  --radio-accent-deep: #62b45a;
-  --radio-line: rgba(233, 242, 229, .13);
-  --radio-card-bg: rgba(8, 20, 15, .56);
+  /* 跟随全站昼夜主题：默认温润纸白午后电台，暗色为深林墨绿 + 暖金夜播 */
+  --radio-bg: #f1f4ec;
+  --radio-ink: #213326;
+  --radio-soft: #3d5243;
+  --radio-muted: #5d7063;
+  --radio-faint: #7e8f83;
+  --radio-accent: var(--color-primary);
+  --radio-accent-soft: rgba(var(--color-primary-rgb), 0.12);
+  --radio-accent-border: rgba(var(--color-gold-rgb), 0.56);
+  --radio-accent-deep: rgb(var(--color-gold-rgb));
+  --radio-line: rgba(38, 66, 48, 0.13);
+  --radio-track: rgba(38, 66, 48, 0.16);
+  --radio-card-bg: rgba(255, 253, 246, 0.8);
+  --radio-card-border: rgba(255, 255, 255, 0.78);
+  --radio-card-shadow: 0 28px 72px -34px rgba(18, 46, 28, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  --radio-dock-bg: rgba(255, 253, 246, 0.84);
+  --radio-dock-border: rgba(38, 66, 48, 0.12);
+  --radio-dock-shadow: 0 16px 40px -24px rgba(18, 46, 28, 0.28);
+  --radio-hover-bg: rgba(var(--color-primary-rgb), 0.08);
+  --radio-play-bg: var(--color-primary);
+  --radio-play-ink: #fffdf8;
+  --radio-thumb-bg: var(--color-primary);
+  --radio-lyric-dim: rgba(33, 51, 38, 0.5);
+  --radio-wave: rgba(var(--color-primary-rgb), 0.44);
 
   position: relative;
   isolation: isolate;
   width: 100%;
   height: 100svh;
   overflow: hidden;
-  background: #05100b;
+  background: var(--radio-bg);
   color: var(--radio-ink);
   font-family: var(--font-kai);
 }
 
-/* ===== 背景：当前台封面铺满 + 46px 模糊 + 白色薄雾（参考图二的遮罩） ===== */
+:global(html[data-theme='dark'] .radio-page) {
+  --radio-bg: #131f18;
+  --radio-ink: #eef5ea;
+  --radio-soft: #cfded1;
+  --radio-muted: #9eb2a3;
+  --radio-faint: #768b7d;
+  --radio-accent: rgb(var(--color-gold-rgb));
+  --radio-accent-soft: rgba(var(--color-gold-rgb), 0.14);
+  --radio-accent-border: rgba(var(--color-gold-rgb), 0.5);
+  --radio-accent-deep: var(--color-primary);
+  --radio-line: rgba(233, 242, 229, 0.13);
+  --radio-track: rgba(233, 242, 229, 0.17);
+  --radio-card-bg: rgba(22, 34, 27, 0.72);
+  --radio-card-border: rgba(233, 242, 229, 0.14);
+  --radio-card-shadow: 0 32px 80px -30px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --radio-dock-bg: rgba(20, 32, 25, 0.8);
+  --radio-dock-border: rgba(233, 242, 229, 0.12);
+  --radio-dock-shadow: 0 18px 46px -22px rgba(0, 0, 0, 0.55);
+  --radio-hover-bg: rgba(233, 242, 229, 0.07);
+  --radio-play-bg: rgb(var(--color-gold-rgb));
+  --radio-play-ink: #15231a;
+  --radio-thumb-bg: #f6f3e8;
+  --radio-lyric-dim: rgba(238, 245, 234, 0.56);
+  --radio-wave: rgba(238, 245, 234, 0.5);
+}
+
+/* ===== 背景：当前封面模糊铺满 + 昼夜薄雾遮罩 ===== */
 .radio-bg-stack {
   position: absolute;
   inset: 0;
@@ -380,10 +420,14 @@ onUnmounted(clearCurtainTimers)
   inset: -64px;
   background-position: center;
   background-size: cover;
-  filter: blur(46px) saturate(.86) brightness(.68);
+  filter: blur(48px) saturate(0.95) brightness(1.06);
   transform: scale(1.16);
   opacity: 0;
-  transition: opacity .75s ease;
+  transition: opacity 0.75s ease, filter 0.5s ease;
+}
+
+:global(html[data-theme='dark'] .radio-bg) {
+  filter: blur(46px) saturate(0.84) brightness(0.64);
 }
 
 .radio-bg.is-on { opacity: 1; }
@@ -394,27 +438,36 @@ onUnmounted(clearCurtainTimers)
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(248, 252, 244, .1) 0%, rgba(248, 252, 244, .03) 26%, rgba(4, 14, 10, .6) 72%, rgba(4, 14, 10, .9) 100%),
-    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .09) 0, transparent 60%),
-    linear-gradient(180deg, rgba(4, 14, 10, .48) 0%, rgba(4, 14, 10, .6) 42%, rgba(4, 14, 10, .86) 100%);
+    radial-gradient(circle at 30% 24%, rgba(255, 252, 242, 0.52) 0, transparent 58%),
+    linear-gradient(180deg, rgba(246, 249, 242, 0.52) 0%, rgba(242, 246, 237, 0.68) 46%, rgba(236, 242, 232, 0.84) 100%);
 }
 
-/* 顶部压暗：桌面导航的透明浅色字需要它；手机上导航本身是深色玻璃，可隐藏 */
+:global(html[data-theme='dark'] .radio-scrim) {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(222, 190, 118, 0.08) 0, transparent 60%),
+    linear-gradient(180deg, rgba(12, 24, 17, 0.44) 0%, rgba(12, 22, 16, 0.62) 48%, rgba(10, 18, 13, 0.86) 100%);
+}
+
+/* 顶部柔和过渡：保证透明导航栏文字可读 */
 .radio-top-scrim {
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
   z-index: 3;
-  height: 120px;
-  background: linear-gradient(180deg, rgba(4, 13, 9, .82) 0%, rgba(4, 13, 9, .5) 48%, transparent 100%);
+  height: 112px;
+  background: linear-gradient(180deg, rgba(16, 36, 24, 0.52) 0%, rgba(16, 36, 24, 0.22) 52%, transparent 100%);
   pointer-events: none;
+}
+
+:global(html[data-theme='dark'] .radio-top-scrim) {
+  background: linear-gradient(180deg, rgba(4, 13, 9, 0.72) 0%, rgba(4, 13, 9, 0.34) 50%, transparent 100%);
 }
 
 /* ===== 舞台：主列（波形 → 页标 → 播放器卡）+ 歌词列 ===== */
 .radio-stage {
   position: absolute;
-  inset: 64px 0 132px;
+  inset: 64px 0 126px;
   z-index: 4;
   display: flex;
   flex-direction: row;
@@ -439,18 +492,18 @@ onUnmounted(clearCurtainTimers)
   align-items: center;
   gap: 10px;
   width: 100%;
-  color: rgba(238, 246, 234, .8);
-  font-size: 11px;
-  letter-spacing: .22em;
+  color: var(--radio-soft);
+  font-size: 11.5px;
+  letter-spacing: 0.2em;
 }
 
 .radio-stage__head em {
   color: var(--radio-accent);
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 13px;
+  font-size: 13.5px;
   font-style: italic;
   font-weight: 600;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
 }
 
 .radio-dot {
@@ -458,7 +511,7 @@ onUnmounted(clearCurtainTimers)
   height: 7px;
   border-radius: 50%;
   background: var(--radio-accent);
-  box-shadow: 0 0 0 4px rgba(169, 221, 151, .12);
+  box-shadow: 0 0 0 4px var(--radio-accent-soft);
   animation: radio-pulse 2.4s ease-in-out infinite;
 }
 

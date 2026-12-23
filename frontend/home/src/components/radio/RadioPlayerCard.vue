@@ -27,7 +27,7 @@
       <div class="radio-card__top">
         <p class="radio-card__kicker">
           <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          PLAYING FROM
+          正在播放
           <b>{{ stationName }}</b>
         </p>
         <div class="radio-card__top-right">
@@ -115,7 +115,7 @@
             @input="onVolume"
           >
         </div>
-        <span class="radio-card__mark">YULABU RADIO</span>
+        <span class="radio-card__mark">Yulabu Radio</span>
       </div>
     </div>
 
@@ -276,17 +276,12 @@ function onVolume(event) {
   min-height: 380px;
   padding: 24px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .16);
+  border: 1px solid var(--radio-card-border, rgba(255, 255, 255, .16));
   border-radius: var(--radius-card);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .015) 46%, rgba(255, 255, 255, .05)),
-    var(--radio-card-bg, rgba(8, 20, 15, .56));
-  box-shadow:
-    0 40px 90px rgba(0, 0, 0, .5),
-    inset 0 1px 0 rgba(255, 255, 255, .13),
-    inset 0 0 90px rgba(255, 255, 255, .02);
-  backdrop-filter: blur(26px) saturate(1.12);
-  -webkit-backdrop-filter: blur(26px) saturate(1.12);
+  background: var(--radio-card-bg, rgba(8, 20, 15, .56));
+  box-shadow: var(--radio-card-shadow, 0 40px 90px rgba(0, 0, 0, .5));
+  backdrop-filter: blur(26px) saturate(1.1);
+  -webkit-backdrop-filter: blur(26px) saturate(1.1);
   animation: radio-card-in .8s cubic-bezier(.2, .8, .2, 1) both;
 }
 
@@ -303,10 +298,10 @@ function onVolume(event) {
   height: 260px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 4px;
+  border: 1px solid var(--radio-line, rgba(255, 255, 255, .14));
+  border-radius: var(--radius-media);
   background: transparent;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, .4);
+  box-shadow: 0 18px 36px -14px rgba(10, 28, 18, .35);
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
@@ -332,8 +327,8 @@ function onVolume(event) {
   padding: 5px 9px;
   border: 1px solid rgba(255, 255, 255, .2);
   border-radius: 999px;
-  background: rgba(5, 16, 11, .55);
-  color: var(--radio-ink, #eef6ea);
+  background: rgba(12, 26, 18, .62);
+  color: #f4faf0;
   font-family: var(--font-kai);
   font-size: 11px;
   line-height: 1;
@@ -421,7 +416,7 @@ function onVolume(event) {
 }
 
 .radio-card__share:hover:not(:disabled) {
-  background: rgba(233, 242, 229, .08);
+  background: var(--radio-hover-bg, rgba(233, 242, 229, .08));
   color: var(--radio-ink, #eef6ea);
 }
 
@@ -474,7 +469,7 @@ function onVolume(event) {
   max-width: 12em;
   margin: 20px 0 0;
   overflow-wrap: anywhere;
-  color: #f4faf0;
+  color: var(--radio-ink, #f4faf0);
   font-family: var(--font-kai);
   font-size: clamp(28px, 2.8vw, 38px);
   font-weight: 700;
@@ -534,7 +529,7 @@ function onVolume(event) {
     90deg,
     var(--radio-accent-deep, #62b45a) 0%,
     var(--radio-accent, #a9dd97) var(--progress, 0%),
-    rgba(233, 242, 229, .17) var(--progress, 0%)
+    var(--radio-track, rgba(233, 242, 229, .17)) var(--progress, 0%)
   );
 }
 
@@ -545,14 +540,14 @@ function onVolume(event) {
   margin-top: -4px;
   border: 0;
   border-radius: 50%;
-  background: #f4faf0;
-  box-shadow: 0 0 0 4px rgba(169, 221, 151, .13);
+  background: var(--radio-thumb-bg, #f4faf0);
+  box-shadow: 0 0 0 4px var(--radio-accent-soft, rgba(169, 221, 151, .13));
 }
 
 .radio-card__seek::-moz-range-track {
   height: 3px;
   border-radius: 999px;
-  background: rgba(233, 242, 229, .17);
+  background: var(--radio-track, rgba(233, 242, 229, .17));
 }
 
 .radio-card__seek::-moz-range-progress {
@@ -566,8 +561,8 @@ function onVolume(event) {
   height: 11px;
   border: 0;
   border-radius: 50%;
-  background: #f4faf0;
-  box-shadow: 0 0 0 4px rgba(169, 221, 151, .13);
+  background: var(--radio-thumb-bg, #f4faf0);
+  box-shadow: 0 0 0 4px var(--radio-accent-soft, rgba(169, 221, 151, .13));
 }
 
 .radio-card__times {
@@ -605,9 +600,9 @@ function onVolume(event) {
 }
 
 .radio-card__skip:hover:not(:disabled) {
-  border-color: rgba(233, 242, 229, .3);
-  background: rgba(233, 242, 229, .05);
-  color: #fff;
+  border-color: var(--radio-accent-border, rgba(233, 242, 229, .3));
+  background: var(--radio-hover-bg, rgba(233, 242, 229, .05));
+  color: var(--radio-ink, #fff);
 }
 
 .radio-card__skip:disabled {
@@ -625,9 +620,9 @@ function onVolume(event) {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #eef6ea;
-  color: #0b2417;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .36), inset 0 -2px 0 rgba(11, 36, 23, .12);
+  background: var(--radio-play-bg, #eef6ea);
+  color: var(--radio-play-ink, #0b2417);
+  box-shadow: 0 12px 28px -10px rgba(10, 32, 18, .4);
   cursor: pointer;
   transition: transform .2s, box-shadow .2s;
 }
@@ -690,7 +685,7 @@ function onVolume(event) {
   background: linear-gradient(
     90deg,
     var(--radio-accent, #a9dd97) var(--volume, 0%),
-    rgba(233, 242, 229, .17) var(--volume, 0%)
+    var(--radio-track, rgba(233, 242, 229, .17)) var(--volume, 0%)
   );
 }
 
@@ -701,13 +696,13 @@ function onVolume(event) {
   margin-top: -2.5px;
   border: 0;
   border-radius: 50%;
-  background: #f4faf0;
+  background: var(--radio-thumb-bg, #f4faf0);
 }
 
 .radio-card__volume input::-moz-range-track {
   height: 2px;
   border-radius: 999px;
-  background: rgba(233, 242, 229, .17);
+  background: var(--radio-track, rgba(233, 242, 229, .17));
 }
 
 .radio-card__volume input::-moz-range-progress {
@@ -721,7 +716,7 @@ function onVolume(event) {
   height: 7px;
   border: 0;
   border-radius: 50%;
-  background: #f4faf0;
+  background: var(--radio-thumb-bg, #f4faf0);
 }
 
 .radio-card__mark {

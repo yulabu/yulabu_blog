@@ -138,7 +138,7 @@ onMounted(() => nextTick(() => scrollToCurrent('auto')))
   margin: 0;
   padding: 9px 0;
   overflow-wrap: anywhere;
-  color: rgba(238, 246, 234, .44);
+  color: var(--radio-lyric-dim, rgba(238, 246, 234, .52));
   font-family: var(--font-kai);
   font-size: 14px;
   line-height: 1.55;
@@ -147,9 +147,9 @@ onMounted(() => nextTick(() => scrollToCurrent('auto')))
 }
 
 .lyrics-viewport__line.is-current {
-  color: var(--radio-ink, #eef6ea);
+  color: var(--radio-accent, var(--radio-ink, #eef6ea));
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .lyrics-viewport__placeholder {

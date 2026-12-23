@@ -61,20 +61,17 @@
       <CoverStarTitle />
       <p ref="subtitleEl" class="cover-sub">记录生活，分享图片，睡觉摸鱼。</p>
     </main>
-
-    <CoverMusicBar />
   </div>
 </template>
 
 <script setup>
 /**
- * 首页整屏封面：整屏不滚动；居中标题 + 极简导航 + 底部小音乐条。
+ * 首页整屏封面：整屏不滚动；居中标题 + 极简导航。
  * 亮色主题显示白天图、暗色主题显示夜晚图；主题首次访问按本地时间 06:00–18:00 自动定，
  * 手动点过主题开关后以手动为准。交互只保留视差/柔光、萤火虫；导航切页走全站换页幕布。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import CoverMusicBar from '@/components/cover/CoverMusicBar.vue'
 import CoverStarTitle from '@/components/cover/CoverStarTitle.vue'
 import { useUiStore } from '@/stores/ui'
 import { useAutoTheme } from '@/composables/useAutoTheme'

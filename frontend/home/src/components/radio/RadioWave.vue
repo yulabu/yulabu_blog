@@ -67,7 +67,7 @@ function barStyle(height, index) {
   width: 2px;
   height: var(--h, 4px);
   border-radius: 1px;
-  background: rgba(248, 252, 245, 0.9);
+  background: var(--radio-wave, rgba(248, 252, 245, 0.72));
   transform-origin: center;
   animation: wave-bar var(--t, 1.6s) ease-in-out var(--d, 0s) infinite alternate;
 }

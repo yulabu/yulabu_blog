@@ -108,17 +108,22 @@ onMounted(() => {
 <style scoped>
 .station-dock {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 6;
   display: flex;
   align-items: center;
-  gap: 30px;
-  height: 132px;
-  padding: 0 44px;
-  border-top: 1px solid rgba(233, 242, 229, .1);
-  background: linear-gradient(180deg, rgba(4, 14, 10, .02), rgba(4, 14, 10, .66) 34%, rgba(4, 14, 10, .9));
+  gap: 24px;
+  width: min(1160px, calc(100% - 48px));
+  height: 92px;
+  padding: 0 22px;
+  border: 1px solid var(--radio-dock-border, rgba(233, 242, 229, .12));
+  border-radius: var(--radius-card);
+  background: var(--radio-dock-bg, rgba(8, 20, 15, .64));
+  box-shadow: var(--radio-dock-shadow, 0 18px 44px -22px rgba(0, 0, 0, .5));
+  backdrop-filter: blur(22px) saturate(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(1.08);
 }
 
 .dock-label { flex: 0 0 160px; }
@@ -178,26 +183,26 @@ onMounted(() => {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 8px;
   min-width: 0;
   padding: 4px 0;
   overflow-x: auto;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent);
 }
 
 .dock-scroll::-webkit-scrollbar { display: none; }
 
 .station-chip {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
+  max-width: 240px;
   align-items: center;
   gap: 10px;
   height: 56px;
   padding: 0 14px 0 7px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-media);
   background: transparent;
   color: var(--radio-soft, #d3e0d6);
   font-family: var(--font-kai);
@@ -207,16 +212,16 @@ onMounted(() => {
 }
 
 .station-chip:hover:not(:disabled) {
-  background: rgba(233, 242, 229, .05);
-  color: #fff;
+  background: var(--radio-hover-bg, rgba(233, 242, 229, .05));
+  color: var(--radio-ink, #fff);
 }
 
 .station-chip:disabled { cursor: default; }
 
 .station-chip.is-active {
-  border-color: rgba(169, 221, 151, .38);
-  background: rgba(169, 221, 151, .1);
-  color: #f4faf0;
+  border-color: var(--radio-accent-border, rgba(169, 221, 151, .38));
+  background: var(--radio-accent-soft, rgba(169, 221, 151, .1));
+  color: var(--radio-ink, #f4faf0);
 }
 
 .station-chip__cover {
@@ -224,9 +229,9 @@ onMounted(() => {
   flex: 0 0 auto;
   width: 42px;
   height: 42px;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   object-fit: cover;
-  box-shadow: 0 3px 9px rgba(0, 0, 0, .35);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, .2);
 }
 
 .station-chip__cover--empty {
@@ -312,11 +317,20 @@ onMounted(() => {
 /* ===== 手机：固定在底部，标题收成一行，台横滑 ===== */
 @media (max-width: 768px) {
   .station-dock {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
     height: 112px;
     padding: 8px 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
   }
 
   .dock-label {
