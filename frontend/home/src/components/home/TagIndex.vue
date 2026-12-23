@@ -60,6 +60,13 @@
         </span>
       </button>
       <span v-else-if="!error" class="tag-index__count">{{ tags.length }} 个标签</span>
+
+      <LayoutSwitch
+        :model-value="layoutMode"
+        label="文章视图切换"
+        class="tag-index__switch"
+        @update:model-value="emit('update:layoutMode', $event)"
+      />
     </div>
 
     <div v-if="!error && expanded && hiddenTags.length" class="tag-index__more">
@@ -81,6 +88,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import LayoutSwitch from '@/components/ui/LayoutSwitch.vue'
 import { getTags } from '@/api/tag'
 import { createSilentSync } from '@/utils/liveData'
 
@@ -90,10 +98,12 @@ const props = defineProps({
   initialTags: { type: Array },
   // 当前筛选的标签 id（null = 全部）。状态由 HomeView 持有：
   // 索引带与文章列表现在同属一个岛，不再需要 stores/tagFilter 的跨岛单例
-  activeTagId: { type: Number, default: null }
+  activeTagId: { type: Number, default: null },
+  // 列表 / 网格视图，由 HomeView 持有并持久化
+  layoutMode: { type: String, default: 'list' }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'update:layoutMode'])
 
 // 折叠态只放前 8 个。2 到 6 字的标签在 1072px 的内容宽里约 90px 一个，
 // 8 个 + 「索引」+ 右端开关刚好一行；再长的英文标签允许落到第二行，不裁字
@@ -320,6 +330,10 @@ onMounted(() => {
   font-family: var(--font-ui);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.tag-index__switch {
+  margin-left: 4px;
 }
 
 .tag-index__error {

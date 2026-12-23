@@ -102,17 +102,18 @@ const sceneVars = [
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    /* 白天只保留顶部导航栏附近柔和压暗，下方留给林间阳光自然透出 */
+    /* 白天挂一层极薄纸白柔雾，轻微柔化背景花草细节；顶部轻压暗托住导航白字 */
     background:
-      linear-gradient(180deg, rgba(7, 28, 16, 0.44) 0, rgba(7, 28, 16, 0.2) 110px, rgba(7, 28, 16, 0) 210px),
-      radial-gradient(130% 100% at 50% 42%, rgba(8, 30, 17, 0) 64%, rgba(8, 30, 17, 0.1) 100%);
+      linear-gradient(180deg, rgba(7, 28, 16, 0.36) 0, rgba(7, 28, 16, 0.14) 96px, rgba(7, 28, 16, 0) 190px),
+      linear-gradient(180deg, rgba(248, 250, 244, 0.08) 0%, rgba(248, 250, 244, 0.14) 45%, rgba(248, 250, 244, 0.2) 100%);
     transition: opacity 0.52s ease;
   }
 
   :global(html[data-theme='dark']) .site-scene::before {
+    /* 夜间加一层轻薄林影暗雾，让暗色玻璃卡更清晰同时保留月色星空 */
     background:
-      linear-gradient(180deg, rgba(2, 8, 5, 0.5) 0, rgba(2, 8, 5, 0.22) 130px, rgba(2, 8, 5, 0.08) 260px, rgba(2, 8, 5, 0) 420px),
-      radial-gradient(120% 95% at 50% 38%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.28) 100%);
+      linear-gradient(180deg, rgba(2, 8, 5, 0.42) 0, rgba(2, 8, 5, 0.18) 120px, rgba(2, 8, 5, 0) 240px),
+      linear-gradient(180deg, rgba(6, 14, 10, 0.14) 0%, rgba(6, 14, 10, 0.22) 50%, rgba(6, 14, 10, 0.28) 100%);
   }
 
   @media (max-width: 768px) {
@@ -136,8 +137,8 @@ const sceneVars = [
 
     :global(html[data-theme='dark']) .site-scene::before {
       background:
-        linear-gradient(180deg, rgba(2, 8, 5, 0.52) 0, rgba(2, 8, 5, 0.26) 118px, rgba(2, 8, 5, 0.08) 240px, rgba(2, 8, 5, 0) 360px),
-        radial-gradient(120% 95% at 50% 38%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.22) 100%);
+        linear-gradient(180deg, rgba(2, 8, 5, 0.44) 0, rgba(2, 8, 5, 0.2) 110px, rgba(2, 8, 5, 0) 220px),
+        linear-gradient(180deg, rgba(6, 14, 10, 0.14) 0%, rgba(6, 14, 10, 0.22) 50%, rgba(6, 14, 10, 0.28) 100%);
     }
   }
 

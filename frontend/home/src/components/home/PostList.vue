@@ -40,7 +40,7 @@
       </ContentState>
     </div>
 
-    <div v-else class="posts-stack">
+    <div v-else :key="layoutMode" class="posts-stack" :class="{ 'is-grid': layoutMode === 'grid' }">
       <a
         v-for="(post, index) in posts"
         :key="post.id"
@@ -111,6 +111,10 @@ const props = defineProps({
   categoryId: {
     type: Number,
     default: null
+  },
+  layoutMode: {
+    type: String,
+    default: 'list'
   },
   // 构建期烘焙的首屏数据（blog.astro 注入），页面必定传入（取数失败传空对象）
   initialData: {
@@ -310,10 +314,57 @@ watch(() => props.categoryId, () => {
   margin-bottom: 12px;
 }
 
-/* ---------- 文章卡：一条一张独立玻璃卡 ---------- */
+/* ---------- 文章卡：列表态（默认）与 2 列网格态 ---------- */
 .posts-stack {
   display: flex;
   flex-direction: column;
+  animation: posts-switch-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes posts-switch-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.posts-stack.is-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.posts-stack.is-grid .post-card {
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 0;
+  padding: 10px;
+}
+
+.posts-stack.is-grid .post-thumb {
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.posts-stack.is-grid .post-body {
+  padding: 0 2px 4px;
+}
+
+.posts-stack.is-grid .post-title {
+  font-size: 18px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+@media (max-width: 640px) {
+  .posts-stack.is-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
 }
 
 .post-card {
@@ -455,6 +506,10 @@ watch(() => props.categoryId, () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .posts-stack {
+    animation: none;
+  }
+
   .post-card,
   .post-thumb img,
   .post-title {

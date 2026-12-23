@@ -1,18 +1,21 @@
 <template>
-  <div class="home">
+  <div ref="homeEl" class="home">
     <!-- 标签索引带：横跨内容区顶部（列表 + 右栏之上），生命周期与文章列表同属一个岛，
-         选中态直接由本组件的 ref 驱动，不再需要跨岛共享状态 -->
+         选中态与列表/网格视图均由本组件的 ref 驱动 -->
     <TagIndex
       class="home-tags"
       :initial-tags="initialTags"
       :active-tag-id="activeTagId"
+      :layout-mode="layoutMode"
       @select="onTagSelect"
+      @update:layout-mode="setLayoutMode"
     />
 
     <div class="home-layout" :class="{ 'is-single': !hasAside }">
       <main class="center">
         <PostList
           :category-id="activeTagId"
+          :layout-mode="layoutMode"
           :initial-data="initialPosts"
           @clear="onClear"
         />
@@ -30,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import TagIndex from '@/components/home/TagIndex.vue'
 import PostList from '@/components/home/PostList.vue'
 import HomeAside from '@/components/home/HomeAside.vue'
@@ -53,19 +56,55 @@ const hasAside = computed(
 // Astro 层（pages/blog.astro + components/astro/PageFrame.astro）；
 // 个人卡片与左栏 2026-11 退场，标签筛选从栏内小卡变成内容顶部的索引带。
 
+const LAYOUT_KEY = 'yulabu_blog_layout'
+const homeEl = ref(null)
+
 // 标签筛选状态（null = 全部）。索引带与 PostList 同岛，一个 ref 就够
 const activeTagId = ref(null)
+// 水合稳态初值：SSR 与客户端首帧一致为 list，挂载后再读 localStorage 偏好
+const layoutMode = ref('list')
+
+function setLayoutMode(mode) {
+  layoutMode.value = mode
+  try {
+    localStorage.setItem(LAYOUT_KEY, mode)
+  } catch {
+    /* 忽略无痕模式等存储异常 */
+  }
+}
+
+function scrollToTopOfList() {
+  const el = homeEl.value
+  if (!el || typeof window === 'undefined') return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+}
 
 function onTagSelect(id) {
   activeTagId.value = id
+  scrollToTopOfList()
 }
 
 function onClear() {
   activeTagId.value = null
+  scrollToTopOfList()
 }
+
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem(LAYOUT_KEY)
+    if (saved === 'list' || saved === 'grid') layoutMode.value = saved
+  } catch {
+    /* 忽略存储异常 */
+  }
+})
 </script>
 
 <style scoped>
+.home {
+  scroll-margin-top: 84px;
+}
+
 /* 主内容栅格：文章列表 + 右栏（近影 / 专栏）。
    去掉左栏后内容框收到 1120（PageFrame 给），列表 1fr + 右栏 220：
    1440 视口下列表约 832（改前 712），右栏不变。 */

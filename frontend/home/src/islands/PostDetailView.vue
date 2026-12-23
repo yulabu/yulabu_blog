@@ -161,8 +161,12 @@
           <AppIcon icon="material-symbols:format-list-bulleted" class="toc-icon" />
           目录
         </p>
-        <ul v-if="catalog.length" class="toc-list">
-          <li v-for="item in catalog" :key="item.id" :class="['toc-item', `level-${item.level}`]">
+        <ul v-if="normalizedCatalog.length" class="toc-list">
+          <li
+            v-for="item in normalizedCatalog"
+            :key="item.id"
+            :class="['toc-item', `depth-${item.depth}`]"
+          >
             <a
               class="toc-link"
               :class="{ active: activeHeading === item.id }"
@@ -268,6 +272,16 @@ const sharePoster = computed(() => ({
 }))
 const catalog = ref([])
 const activeHeading = ref('')
+
+// 相对层级归一化：不管文章从 h1、h2 还是 h3 开始写，目录缩进与字重始终层次分明
+const normalizedCatalog = computed(() => {
+  if (!catalog.value.length) return []
+  const minLevel = Math.min(...catalog.value.map((item) => item.level))
+  return catalog.value.map((item) => ({
+    ...item,
+    depth: Math.min(3, Math.max(0, item.level - minLevel))
+  }))
+})
 // 页面传进来的空值约定是 {} 而不是 null（Astro 对 JS SFC 的 props 推断不接受 null），
 // 所以按「有没有 id」判空：空对象一律折成 null，模板里 v-if="prevPost" 的语义不变
 const prevPost = ref(props.initialPrev?.id ? props.initialPrev : null)
@@ -1071,25 +1085,40 @@ onUnmounted(() => {
 }
 
 .toc-list {
+  position: relative;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px 0 2px 12px;
   min-height: 0;
   overflow-y: auto;
 }
 
+/* 贯穿整张目录的一根连续细轨道，不再按行分段截断 */
+.toc-list::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 3px;
+  width: 1.5px;
+  border-radius: 999px;
+  background: var(--border-divider);
+  pointer-events: none;
+}
+
 .toc-item {
+  position: relative;
   margin: 0;
 }
 
 .toc-link {
   position: relative;
   display: block;
-  padding: 6px 8px;
-  border-radius: 3px;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
   font-family: var(--font-ui);
-  font-size: 11.5px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.48;
   color: var(--color-muted);
   text-decoration: none;
   white-space: nowrap;
@@ -1098,18 +1127,40 @@ onUnmounted(() => {
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-.toc-item.level-1 .toc-link,
-.toc-item.level-2 .toc-link {
-  font-weight: 600;
+/* 主章节：靠字号、字重与段距自然成组，不画碎线 */
+.toc-item.depth-0 .toc-link {
+  margin-top: 10px;
+  font-family: var(--font-kai);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
-.toc-item.level-3 .toc-link,
-.toc-item.level-4 .toc-link,
-.toc-item.level-5 .toc-link,
-.toc-item.level-6 .toc-link {
-  padding-left: 17px;
+.toc-item.depth-0:first-child .toc-link {
+  margin-top: 0;
+}
+
+/* 子层级只用纯净缩进 + 字色阶表达嵌套 */
+.toc-item.depth-1 .toc-link {
+  padding-left: 18px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.toc-item.depth-2 .toc-link {
+  padding-left: 30px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.toc-item.depth-3 .toc-link {
+  padding-left: 42px;
   font-size: 11px;
   font-weight: 400;
+  color: var(--color-muted);
+  opacity: 0.9;
 }
 
 .toc-item .toc-link:hover {
@@ -1117,10 +1168,22 @@ onUnmounted(() => {
   color: var(--color-primary-hover);
 }
 
+/* 当前活动项：柔和底色 + 贴合左侧连续轨道的暖金小短条 */
 .toc-item .toc-link.active {
-  background: rgba(var(--color-primary-rgb), 0.11);
+  background: rgba(var(--color-primary-rgb), 0.1);
   color: var(--color-primary-hover);
   font-weight: 600;
+}
+
+.toc-item .toc-link.active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--color-gold);
 }
 
 .toc-empty {

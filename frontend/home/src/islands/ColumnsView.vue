@@ -39,35 +39,18 @@
               <span>{{ sortLabel }}</span>
             </button>
 
-            <div class="layout-switch" role="group" aria-label="布局切换">
-              <button
-                type="button"
-                class="layout-switch__btn"
-                :class="{ 'is-active': layoutMode === 'list' }"
-                :aria-pressed="layoutMode === 'list'"
-                aria-label="横向列表"
-                title="横向列表"
-                @click="setLayoutMode('list')"
-              >
-                <AppIcon icon="material-symbols:format-list-bulleted" />
-              </button>
-              <button
-                type="button"
-                class="layout-switch__btn"
-                :class="{ 'is-active': layoutMode === 'grid' }"
-                :aria-pressed="layoutMode === 'grid'"
-                aria-label="卡片网格"
-                title="卡片网格"
-                @click="setLayoutMode('grid')"
-              >
-                <AppIcon icon="material-symbols:grid-view" />
-              </button>
-            </div>
+            <LayoutSwitch
+              :model-value="layoutMode"
+              label="专栏布局切换"
+              list-label="横向列表"
+              grid-label="卡片网格"
+              @update:model-value="setLayoutMode"
+            />
           </div>
         </div>
 
-        <!-- 横向专辑 / 卡片网格 -->
-        <div class="albums" :class="`albums--${layoutMode}`">
+        <!-- 横向专辑 / 卡片网格（key 触发柔和切换动效） -->
+        <div :key="layoutMode" class="albums" :class="`albums--${layoutMode}`">
           <a
             v-for="col in displayedColumns"
             :key="col.id"
@@ -137,6 +120,7 @@ import { markColumnSplash } from '@/utils/columnSplash'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ContentState from '@/components/ui/ContentState.vue'
 import GlassPanel from '@/components/ui/GlassPanel.vue'
+import LayoutSwitch from '@/components/ui/LayoutSwitch.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import CdCase from '@/components/columns/CdCase.vue'
 
@@ -326,37 +310,16 @@ onMounted(() => {
   color: var(--color-primary);
 }
 
-.layout-switch {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border-divider);
-  border-radius: 999px;
-  background: var(--bg-card);
+/* 视图切换柔和淡入微浮 */
+.albums {
+  animation: albums-switch-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.layout-switch__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-muted);
-  font-size: 16px;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.layout-switch__btn:hover:not(.is-active) {
-  color: var(--color-heading);
-}
-
-.layout-switch__btn.is-active {
-  background: var(--color-primary);
-  color: #fff;
+@keyframes albums-switch-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 /* ---------- 公共专辑卡片 ---------- */
@@ -603,10 +566,13 @@ onMounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .albums {
+    animation: none;
+  }
+
   .album-card,
   .album-card__aura,
-  .album-card__arrow,
-  .layout-switch__btn {
+  .album-card__arrow {
     transition: none;
   }
 }
