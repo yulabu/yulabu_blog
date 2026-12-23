@@ -25,36 +25,64 @@
           </span>
         </button>
       </div>
-      <div class="home-aside__frames">
+      <TransitionGroup name="aside-frame" tag="div" class="home-aside__frames">
         <a
           v-for="(item, index) in diaryItems"
-          :key="item.diary.id"
+          :key="`${shuffleTick}-${item.diary.id}`"
           class="home-aside__frame"
           :class="`home-aside__frame--${index}`"
-          :style="{ '--tilt': `${item.tilt}deg` }"
-          href="/diary"
+          :style="{ '--tilt': `${item.tilt}deg`, '--frame-delay': `${index * 45}ms` }"
+          :href="`/diary?id=${item.diary.id}`"
           :aria-label="`在记忆画廊查看：${item.title}`"
         >
-          <span
-            v-if="item.tape"
-            class="home-aside__tape"
-            :class="[
-              `home-aside__tape--${item.quarter}`,
-              item.tape.side === 'left' ? 'is-left' : 'is-right'
-            ]"
-            :style="{ '--tape-angle': `${item.tape.angle}deg` }"
-            aria-hidden="true"
-          ></span>
-          <img
-            v-if="item.cover"
-            :src="item.cover"
-            :alt="item.title"
-            loading="lazy"
-            decoding="async"
-          />
-          <p class="home-aside__cap">{{ item.caption }}</p>
+          <template v-if="item.tape">
+            <template v-if="item.tape.side === 'both'">
+              <span
+                class="home-aside__tape is-left is-corner"
+                :class="`home-aside__tape--${item.quarter}`"
+                :style="{ '--tape-angle': `${-16 + item.tape.angle * 0.4}deg` }"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="home-aside__tape is-right is-corner"
+                :class="`home-aside__tape--${item.quarter}`"
+                :style="{ '--tape-angle': `${16 + item.tape.angle * 0.4}deg` }"
+                aria-hidden="true"
+              ></span>
+            </template>
+            <span
+              v-else
+              class="home-aside__tape"
+              :class="[
+                `home-aside__tape--${item.quarter}`,
+                item.tape.side === 'left'
+                  ? 'is-left'
+                  : item.tape.side === 'center'
+                    ? 'is-center'
+                    : 'is-right'
+              ]"
+              :style="{ '--tape-angle': `${item.tape.angle}deg` }"
+              aria-hidden="true"
+            ></span>
+          </template>
+          <div v-if="item.cover" class="home-aside__photo">
+            <img
+              :src="item.cover"
+              :alt="item.title"
+              :width="item.diary.coverWidth || undefined"
+              :height="item.diary.coverHeight || undefined"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="home-aside__meta">
+            <p class="home-aside__cap">{{ item.caption }}</p>
+            <time v-if="item.dateLabel" class="home-aside__date">{{ item.dateLabel }}</time>
+          </div>
         </a>
-      </div>
+      </TransitionGroup>
+
+      <a class="home-aside__more" href="/diary">去记忆画廊看全部 →</a>
     </div>
 
     <div v-if="columnItems.length" class="home-aside__panel" data-reveal>
@@ -94,6 +122,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { getPublicDiaries } from '@/api/diary'
 import { getColumns } from '@/api/column'
 import { createSilentSync, fingerprint } from '@/utils/liveData'
+import { formatDateMD } from '@/utils/date'
 import {
   diaryCardTilt,
   diaryCover,
@@ -112,6 +141,7 @@ const props = defineProps({
 const diaries = ref((props.initialDiaries || []).slice(0, 3))
 const columns = ref((props.initialColumns || []).slice(0, 2))
 const refreshing = ref(false)
+const shuffleTick = ref(0)
 
 // 首屏固定最新三则；点过刷新后切到 random，静默对账不得再把结果盖回最新
 let diaryMode = 'latest'
@@ -132,6 +162,7 @@ const diaryItems = computed(() =>
     cover: diaryCover(diary),
     title: diaryTitle(diary),
     caption: captionOf(diary),
+    dateLabel: diary.created_at ? formatDateMD(diary.created_at) : '',
     tilt: diaryCardTilt(diary.id),
     tape: diaryTape(diary.id),
     quarter: diaryQuarter(diary.created_at)
@@ -222,6 +253,7 @@ async function refreshDiaries() {
     // 池子就绪后再切 random：取数失败时仍允许静默对账修正最新三则
     diaryMode = 'random'
     diaries.value = picked
+    shuffleTick.value += 1
   } catch {
     // 取数失败保留当前三张，下次点击再试
   } finally {
@@ -325,11 +357,16 @@ onMounted(() => {
   outline-offset: 2px;
 }
 
+.home-aside__refresh:hover:not(:disabled) .home-aside__refresh-icon:not(.is-spinning) {
+  transform: rotate(90deg);
+}
+
 .home-aside__refresh-icon {
   display: inline-flex;
   font-size: 17px;
   line-height: 1;
   transform-origin: center;
+  transition: transform 0.28s var(--ease-standard);
 }
 
 .home-aside__refresh-icon.is-spinning {
@@ -340,18 +377,18 @@ onMounted(() => {
   to { transform: rotate(360deg); }
 }
 
-/* ---------- 近影：相纸 + 胶带 + 批注 ---------- */
+/* ---------- 近影：相纸 + 胶带 + 批注 + 日期 ---------- */
 .home-aside__frames {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 4px 2px 2px;
+  gap: 16px;
+  padding: 10px 2px 4px;
 }
 
 .home-aside__frame {
   position: relative;
   display: block;
-  width: 82%;
+  width: 84%;
   padding: 5px 5px 0;
   background: var(--gallery-print);
   box-shadow: var(--gallery-print-shadow);
@@ -362,13 +399,13 @@ onMounted(() => {
 }
 
 .home-aside__frame--1 {
-  width: 76%;
+  width: 78%;
   margin-left: auto;
 }
 
 .home-aside__frame--2 {
-  width: 84%;
-  margin-left: 6px;
+  width: 86%;
+  margin-left: 4px;
 }
 
 .home-aside__frame:hover,
@@ -382,17 +419,36 @@ onMounted(() => {
   outline-offset: 3px;
 }
 
-.home-aside__frame img {
+/* 自然比例完整展示，仅对极细长竖图设温和上限防拉太长 */
+.home-aside__photo {
+  width: 100%;
+  max-height: 220px;
+  overflow: hidden;
+  background: rgba(var(--color-primary-rgb), 0.05);
+}
+
+.home-aside__photo img {
   display: block;
   width: 100%;
-  height: 92px;
+  height: auto;
+  max-height: 220px;
   object-fit: cover;
+  object-position: center;
+}
+
+.home-aside__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 2px 7px;
 }
 
 .home-aside__cap {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   margin: 0;
-  padding: 6px 2px 7px;
   color: var(--paper-ink);
   font-family: var(--font-kai);
   font-size: 11px;
@@ -401,12 +457,55 @@ onMounted(() => {
   white-space: nowrap;
 }
 
+.home-aside__date {
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  color: var(--paper-muted, #6f7c6e);
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-aside__more {
+  display: block;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-divider);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-primary-hover);
+  text-decoration: none;
+  transition: color 0.18s ease, opacity 0.18s ease;
+}
+
+.home-aside__more:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+/* 换一批错峰淡入动画 */
+.aside-frame-enter-active {
+  transition: opacity 0.28s ease, transform 0.34s var(--ease-standard);
+  transition-delay: var(--frame-delay, 0ms);
+}
+
+.aside-frame-leave-active {
+  display: none;
+}
+
+.aside-frame-enter-from {
+  opacity: 0;
+  transform: translateY(8px) rotate(var(--tilt, 0deg));
+}
+
 .home-aside__tape {
   position: absolute;
   top: -8px;
   z-index: 2;
   width: 48px;
-  height: 15px;
+  height: 14px;
   opacity: 0.86;
   pointer-events: none;
   transform: rotate(var(--tape-angle, 0deg));
@@ -415,11 +514,32 @@ onMounted(() => {
 }
 
 .home-aside__tape.is-left {
-  left: 13%;
+  left: 12%;
 }
 
 .home-aside__tape.is-right {
   right: 11%;
+}
+
+.home-aside__tape.is-center {
+  left: 50%;
+  width: 40px;
+  transform: translateX(-50%) rotate(var(--tape-angle, 0deg));
+}
+
+.home-aside__tape.is-corner {
+  width: 32px;
+  height: 11px;
+}
+
+.home-aside__tape.is-corner.is-left {
+  left: -5px;
+  top: -4px;
+}
+
+.home-aside__tape.is-corner.is-right {
+  right: -5px;
+  top: -4px;
 }
 
 .home-aside__tape--0 { background: var(--gallery-tape-1); }
@@ -497,8 +617,10 @@ onMounted(() => {
 
   .home-aside__frames {
     flex-direction: row;
+    align-items: flex-start;
     gap: 14px;
-    overflow: hidden;
+    padding: 12px 4px 8px;
+    overflow: visible;
   }
 
   .home-aside__frame,
@@ -508,8 +630,8 @@ onMounted(() => {
     margin: 0;
   }
 
-  .home-aside__frame img {
-    height: 120px;
+  .home-aside__photo img {
+    max-height: 160px;
   }
 
   .home-aside__cols {
@@ -526,6 +648,7 @@ onMounted(() => {
 @media (max-width: 768px) {
   .home-aside__frames {
     overflow-x: auto;
+    padding: 12px 4px 10px;
     scrollbar-width: none;
   }
 
@@ -540,8 +663,8 @@ onMounted(() => {
     width: 148px;
   }
 
-  .home-aside__frame img {
-    height: 92px;
+  .home-aside__photo img {
+    max-height: 130px;
   }
 
   .home-aside__col {

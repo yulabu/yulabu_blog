@@ -218,11 +218,30 @@ watch(page, () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 })
 
+function openLinkedDiaryFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const rawId = params.get('id')
+  if (!rawId) return
+  const targetId = Number(rawId)
+  if (!targetId) return
+  const idx = diaries.value.findIndex((d) => Number(d.id) === targetId)
+  if (idx >= 0) {
+    openNotebook({ index: idx, rect: null, el: null })
+  }
+  params.delete('id')
+  const rest = params.toString()
+  window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
+}
+
 onMounted(() => {
   isMounted.value = true
   // 有烘焙数据（第 1 页）时不再进入加载态，只静默对账；否则正常首屏拉取
-  if (diaries.value.length) silentSync()
-  else fetchDiaries()
+  if (diaries.value.length) {
+    openLinkedDiaryFromUrl()
+    silentSync()
+  } else {
+    fetchDiaries().then(openLinkedDiaryFromUrl)
+  }
 })
 
 onBeforeUnmount(() => {
