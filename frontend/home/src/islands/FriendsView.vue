@@ -132,13 +132,11 @@
             >
               <div class="card-preview">
                 <img
-                  :src="SITE.avatar"
-                  alt=""
-                  aria-hidden="true"
-                  class="preview-img preview-img--aura"
+                  :src="SITE.preview"
+                  :alt="`${SITE.name} 站点背景图`"
+                  class="preview-img"
                   loading="lazy"
                 />
-                <span class="preview-aura-veil" aria-hidden="true"></span>
                 <span class="card-preview__scrim" aria-hidden="true"></span>
               </div>
 
@@ -225,6 +223,8 @@ const SITE = {
   url: 'https://yulabu.cn/',
   avatar: personalImgMeta.src,
   avatarUrl: 'https://yulabu.cn/avatar.webp',
+  preview: '/og-image.jpg',
+  previewUrl: 'https://yulabu.cn/og-image.jpg',
   description: '纳西妲世界第一可爱'
 }
 
@@ -232,6 +232,7 @@ const SITE_FIELDS = [
   { label: '名称', value: SITE.name, mono: false },
   { label: '网址', value: SITE.url, mono: true },
   { label: '头像', value: SITE.avatarUrl, mono: true },
+  { label: '背景', value: SITE.previewUrl, mono: true },
   { label: '简介', value: SITE.description, mono: false }
 ]
 
@@ -239,6 +240,7 @@ const SITE_YAML = [
   `- name: ${SITE.name}`,
   `  link: ${SITE.url}`,
   `  avatar: ${SITE.avatarUrl}`,
+  `  cover: ${SITE.previewUrl}`,
   `  descr: ${SITE.description}`
 ].join('\n')
 

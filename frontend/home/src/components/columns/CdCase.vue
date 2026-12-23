@@ -71,6 +71,10 @@ function onPick() {
   if (props.hero) return
   markColumnSplash(props.column, discRef.value)
 }
+
+defineExpose({
+  getDiscEl: () => discRef.value
+})
 </script>
 
 <style scoped>
