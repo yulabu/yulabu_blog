@@ -72,29 +72,27 @@
               <span class="card-preview__scrim" aria-hidden="true"></span>
             </div>
 
-            <div class="card-avatar-wrap">
-              <img
-                v-if="link.avatar && !failedAvatars.has(link.avatar)"
-                :src="link.avatar"
-                alt=""
-                class="card-avatar"
-                loading="lazy"
-                @error="markFailed(link.avatar)"
-              />
-              <span v-else class="card-avatar card-avatar--fallback">
-                <CoverFallback :text="link.name.charAt(0)" />
-              </span>
-            </div>
-
-            <div class="card-info">
-              <div class="card-name-row">
-                <h3 class="card-title">{{ link.name }}</h3>
-                <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+            <div class="card-bottom">
+              <div class="card-avatar-wrap">
+                <img
+                  v-if="link.avatar && !failedAvatars.has(link.avatar)"
+                  :src="link.avatar"
+                  alt=""
+                  class="card-avatar"
+                  loading="lazy"
+                  @error="markFailed(link.avatar)"
+                />
+                <span v-else class="card-avatar card-avatar--fallback">
+                  <CoverFallback :text="link.name.charAt(0)" />
+                </span>
               </div>
-              <p class="card-text">{{ link.description || '这个站点还没有简介' }}</p>
-              <div class="card-domain">
-                <span class="card-domain__dot" aria-hidden="true"></span>
-                <span>{{ cleanHost(link.url) }}</span>
+
+              <div class="card-info">
+                <div class="card-name-row">
+                  <h3 class="card-title">{{ link.name }}</h3>
+                  <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+                </div>
+                <p class="card-text" :title="link.description || ''">{{ link.description || '这个站点还没有简介' }}</p>
               </div>
             </div>
           </a>
@@ -140,19 +138,17 @@
                 <span class="card-preview__scrim" aria-hidden="true"></span>
               </div>
 
-              <div class="card-avatar-wrap">
-                <img :src="SITE.avatar" :alt="SITE.name" class="card-avatar" loading="lazy" />
-              </div>
-
-              <div class="card-info">
-                <div class="card-name-row">
-                  <h3 class="card-title">{{ SITE.name }}</h3>
-                  <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+              <div class="card-bottom">
+                <div class="card-avatar-wrap">
+                  <img :src="SITE.avatar" :alt="SITE.name" class="card-avatar" loading="lazy" />
                 </div>
-                <p class="card-text">{{ SITE.description }}</p>
-                <div class="card-domain">
-                  <span class="card-domain__dot" aria-hidden="true"></span>
-                  <span>{{ cleanHost(SITE.url) }}</span>
+
+                <div class="card-info">
+                  <div class="card-name-row">
+                    <h3 class="card-title">{{ SITE.name }}</h3>
+                    <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+                  </div>
+                  <p class="card-text">{{ SITE.description }}</p>
                 </div>
               </div>
             </a>
@@ -410,11 +406,11 @@ onMounted(() => {
   font-size: 15px;
 }
 
-/* ---------- 好友名片网格 ---------- */
+/* ---------- 好友名片网格：桌面 4 列紧凑陈列 ---------- */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .friend-card {
@@ -488,17 +484,28 @@ onMounted(() => {
   height: 100%;
 }
 
+/* 底栏：左圆头像 + 右单行标题简介（参考紧凑四列卡片比例） */
+.card-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
 /* 圆形头像：固定浅纸白衬底，确保透明底深色 favicon 在暗色模式也清晰 */
 .card-avatar-wrap {
-  position: relative;
-  z-index: 1;
-  width: 54px;
-  height: 54px;
-  margin: -27px 0 0 16px;
-  padding: 2.5px;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  padding: 2px;
   border-radius: 50%;
   background: #f6f7f2;
-  box-shadow: 0 4px 12px rgba(8, 24, 14, 0.18);
+  box-shadow: 0 2px 8px rgba(8, 24, 14, 0.14);
+  transition: transform 0.28s var(--ease-standard);
+}
+
+.friend-card:hover .card-avatar-wrap {
+  transform: scale(1.06) rotate(6deg);
 }
 
 .card-avatar {
@@ -517,41 +524,47 @@ onMounted(() => {
 }
 
 .card-avatar--fallback :deep(.ui-cover-fallback) {
-  font-size: 20px;
+  font-size: 16px;
 }
 
 .card-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 10px 16px 14px;
+  gap: 3px;
   font-family: var(--font-ui);
 }
 
 .card-name-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .card-title {
   margin: 0;
   font-family: var(--font-kai);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
   color: var(--color-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.friend-card:hover .card-title {
+  color: var(--color-primary);
 }
 
 .card-external {
   flex-shrink: 0;
   margin-left: auto;
-  font-size: 16px;
+  font-size: 14px;
   color: var(--color-muted);
-  opacity: 0.72;
+  opacity: 0.65;
   transition: color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
@@ -562,33 +575,13 @@ onMounted(() => {
 }
 
 .card-text {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--color-text);
-  opacity: 0.85;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.card-domain {
-  margin-top: auto;
-  padding-top: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--color-muted);
-  letter-spacing: 0.01em;
-}
-
-.card-domain__dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(var(--color-gold-rgb), 0.75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- 交换友链区 ---------- */
@@ -818,6 +811,12 @@ onMounted(() => {
 }
 
 /* ---------- 响应式 ---------- */
+@media (max-width: 1024px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 820px) {
   .friend-exchange__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -827,6 +826,13 @@ onMounted(() => {
     max-width: 340px;
     width: 100%;
     margin: 0 auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 }
 
@@ -847,10 +853,15 @@ onMounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .friend-card,
+  .card-avatar-wrap,
   .preview-img,
   .friends-visit-btn,
   .friend-copy-all {
     transition: none;
+  }
+
+  .friend-card:hover .card-avatar-wrap {
+    transform: none;
   }
 }
 </style>
