@@ -1,7 +1,6 @@
 <template>
   <main ref="mainEl" class="friends-main">
     <GlassPanel class="friends-panel">
-
       <Skeleton v-if="loading" variant="card" :count="3" />
 
       <ContentState
@@ -18,102 +17,183 @@
         暂无友链
       </ContentState>
 
-      <div v-else class="card-grid">
-        <GlassPanel
-          as="a"
-          v-for="link in links"
-          :key="link.id"
-          class="friend-card"
-          :href="link.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          data-reveal
-        >
-          <div class="card-preview">
-            <img
-              v-if="coverSrc(link) && !failedAvatars.has(coverSrc(link))"
-              :src="coverSrc(link)"
-              :alt="link.name"
-              class="preview-img"
-              loading="lazy"
-              @error="failedAvatars.add(coverSrc(link))"
-            />
-            <CoverFallback v-else :text="link.name.charAt(0)" />
+      <template v-else>
+        <!-- 顶部轻盈统计与串门入口 -->
+        <div class="friends-toolbar">
+          <div class="friends-toolbar__stat">
+            <AppIcon icon="material-symbols:eco" class="friends-toolbar__leaf" />
+            <span>已收录 <strong>{{ links.length }}</strong> 位朋友</span>
           </div>
 
-          <!-- 无头像时用站名首字占住同一个圆位，保证卡片轮廓稳定 -->
-          <img
-            v-if="link.avatar && !failedAvatars.has(link.avatar)"
-            :src="link.avatar"
-            alt=""
-            class="card-avatar"
-            loading="lazy"
-            @error="failedAvatars.add(link.avatar)"
-          />
-          <span v-else class="card-avatar card-avatar--fallback">
-            <CoverFallback :text="link.name.charAt(0)" />
-          </span>
-
-          <div class="card-body card-info">
-            <div class="card-name-row">
-              <h3 class="card-title">{{ link.name }}</h3>
-              <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
-            </div>
-            <p class="card-text">{{ link.description || '这个站点还没有简介' }}</p>
-          </div>
-        </GlassPanel>
-      </div>
-
-      <!-- 「添加我到你的友链」信息卡：站长自己的站点信息，是静态内容（同 PersonalCard
-           的个人介绍做法），不进后端、不参与取数与降级 -->
-      <footer class="friend-me" data-reveal>
-        <div class="friend-me__head">
-          <AppIcon icon="material-symbols:lightbulb-outline" class="friend-me__bulb" />
-          <div>
-            <h2 class="friend-me__title">添加我到你的友链</h2>
-            <p class="friend-me__hint">欢迎与我交换友链</p>
-          </div>
+          <button
+            type="button"
+            class="friends-visit-btn"
+            :disabled="links.length === 0"
+            @click="visitRandomFriend"
+          >
+            <AppIcon icon="material-symbols:shuffle" />
+            <span>随机串门</span>
+          </button>
         </div>
 
-        <div class="friend-me__card">
-          <div class="friend-me__intro">
-            <img :src="SITE.avatar" :alt="SITE.name" class="friend-me__avatar" loading="lazy" />
-            <div class="friend-me__who">
-              <span class="friend-me__name">{{ SITE.name }}</span>
-              <span class="friend-me__tagline">{{ SITE.description }}</span>
+        <!-- 好友名片网格 -->
+        <div class="card-grid">
+          <a
+            v-for="link in links"
+            :key="link.id"
+            class="friend-card"
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-reveal
+          >
+            <div class="card-preview">
+              <img
+                v-if="hasOwnCover(link)"
+                :src="link.preview_image"
+                :alt="link.name"
+                class="preview-img"
+                loading="lazy"
+                @error="markFailed(link.preview_image)"
+              />
+              <!-- 无独立背景图时，把头像虚化为柔和色晕底，避免裁切人脸或出现双脸鬼影 -->
+              <template v-else-if="link.avatar && !failedAvatars.has(link.avatar)">
+                <img
+                  :src="link.avatar"
+                  alt=""
+                  aria-hidden="true"
+                  class="preview-img preview-img--aura"
+                  loading="lazy"
+                  @error="markFailed(link.avatar)"
+                />
+                <span class="preview-aura-veil" aria-hidden="true"></span>
+              </template>
+              <CoverFallback v-else :text="link.name.charAt(0)" variant="tinted" class="preview-fallback" />
+              <span class="card-preview__scrim" aria-hidden="true"></span>
+            </div>
+
+            <div class="card-avatar-wrap">
+              <img
+                v-if="link.avatar && !failedAvatars.has(link.avatar)"
+                :src="link.avatar"
+                alt=""
+                class="card-avatar"
+                loading="lazy"
+                @error="markFailed(link.avatar)"
+              />
+              <span v-else class="card-avatar card-avatar--fallback">
+                <CoverFallback :text="link.name.charAt(0)" />
+              </span>
+            </div>
+
+            <div class="card-info">
+              <div class="card-name-row">
+                <h3 class="card-title">{{ link.name }}</h3>
+                <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+              </div>
+              <p class="card-text">{{ link.description || '这个站点还没有简介' }}</p>
+              <div class="card-domain">
+                <span class="card-domain__dot" aria-hidden="true"></span>
+                <span>{{ cleanHost(link.url) }}</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </template>
+
+      <!-- 交换友链区：左预览卡 + 右字段复制 -->
+      <section class="friend-exchange" aria-labelledby="friend-exchange-title" data-reveal>
+        <div class="friend-exchange__head">
+          <div class="friend-exchange__title-group">
+            <span class="friend-exchange__icon-wrap">
+              <AppIcon icon="material-symbols:lightbulb-outline" />
+            </span>
+            <div>
+              <h2 id="friend-exchange-title" class="friend-exchange__title">交换友链</h2>
+              <p class="friend-exchange__hint">如果你想把我的小窝挂到你的友链墙上</p>
             </div>
           </div>
 
-          <div v-for="field in SITE_FIELDS" :key="field.label" class="friend-me__row">
-            <span class="friend-me__label">{{ field.label }}</span>
-            <span class="friend-me__value" :title="field.value">{{ field.value }}</span>
-            <button
-              type="button"
-              class="friend-me__copy"
-              :aria-label="`复制${field.label}`"
-              @click="copyField(field)"
+          <button type="button" class="friend-copy-all" @click="copyAllFields">
+            <AppIcon icon="material-symbols:content-copy" />
+            <span>复制全部 (YAML)</span>
+          </button>
+        </div>
+
+        <div class="friend-exchange__grid">
+          <!-- 左侧：我的名片实时预览 -->
+          <div class="friend-preview-col">
+            <span class="friend-preview-badge">名片预览</span>
+            <a
+              class="friend-card friend-card--self"
+              :href="SITE.url"
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              <AppIcon icon="material-symbols:content-copy" class="friend-me__copy-icon" />
-            </button>
+              <div class="card-preview">
+                <img
+                  :src="SITE.avatar"
+                  alt=""
+                  aria-hidden="true"
+                  class="preview-img preview-img--aura"
+                  loading="lazy"
+                />
+                <span class="preview-aura-veil" aria-hidden="true"></span>
+                <span class="card-preview__scrim" aria-hidden="true"></span>
+              </div>
+
+              <div class="card-avatar-wrap">
+                <img :src="SITE.avatar" :alt="SITE.name" class="card-avatar" loading="lazy" />
+              </div>
+
+              <div class="card-info">
+                <div class="card-name-row">
+                  <h3 class="card-title">{{ SITE.name }}</h3>
+                  <AppIcon icon="material-symbols:arrow-outward-rounded" class="card-external" />
+                </div>
+                <p class="card-text">{{ SITE.description }}</p>
+                <div class="card-domain">
+                  <span class="card-domain__dot" aria-hidden="true"></span>
+                  <span>{{ cleanHost(SITE.url) }}</span>
+                </div>
+              </div>
+            </a>
+          </div>
+
+          <!-- 右侧：逐行可复制信息 -->
+          <div class="friend-fields">
+            <div v-for="field in SITE_FIELDS" :key="field.label" class="friend-field">
+              <span class="friend-field__label">{{ field.label }}</span>
+              <span class="friend-field__value" :class="{ 'is-mono': field.mono }" :title="field.value">
+                {{ field.value }}
+              </span>
+              <button
+                type="button"
+                class="friend-field__copy"
+                :aria-label="`复制${field.label}`"
+                @click="copyField(field)"
+              >
+                <AppIcon icon="material-symbols:content-copy" />
+              </button>
+            </div>
           </div>
         </div>
-      </footer>
+      </section>
 
-      <!-- 「如何申请友链」：站长联系方式是静态内容（邮箱与 SiteFooter 同源），
-           我的链接即信息卡展示的主域，不进后端、不参与取数与降级 -->
-      <footer class="friend-apply" data-reveal>
+      <!-- 如何申请友链：纸笺提示条 -->
+      <section class="friend-apply" aria-label="如何申请友链" data-reveal>
         <span class="friend-apply__icon">
           <AppIcon icon="mdi:account-heart" />
         </span>
         <p class="friend-apply__text">
           <strong>如何申请友链？</strong>
-          欢迎你来交换友链！请先在你的博客中添加我的链接（<a
+          欢迎来串门交换友链！先在你的博客挂上我的链接（<a
             href="https://yulabu.cn/"
             target="_blank"
             rel="noopener noreferrer"
-          >Yulabu</a>），再通过<a href="mailto:hello@yulabu.cn">邮件</a>或在任意文章的评论区告诉我你的博客地址哦～我会尽快处理～
+          >Yulabu</a>），再通过<a href="mailto:hello@yulabu.cn">邮件</a>或在任意文章评论区留下你的博客地址就行，看到后会尽快加上～
         </p>
-      </footer>
+      </section>
     </GlassPanel>
   </main>
 </template>
@@ -139,9 +219,7 @@ const props = defineProps({
 
 const { toast } = useToast()
 
-// 站长自己的友链信息（静态站点信息，不进后端；头像与文案同 PersonalCard）。
-// avatarUrl 是给对方外链的公开地址：public/ 下的稳定路径（avatar.webp 与
-// 个人卡片头像同图），不引用 /_astro 哈希产物——那会随构建变化，不能给人外链
+// 站长自己的友链信息（静态站点信息，不进后端）
 const SITE = {
   name: 'Yulabu',
   url: 'https://yulabu.cn/',
@@ -150,18 +228,38 @@ const SITE = {
   description: '纳西妲世界第一可爱'
 }
 
-// 信息卡的四行字段（名称/头像/网址/简介），每行可独立复制
 const SITE_FIELDS = [
-  { label: '名称', value: SITE.name },
-  { label: '头像', value: SITE.avatarUrl },
-  { label: '网址', value: SITE.url },
-  { label: '简介', value: SITE.description }
+  { label: '名称', value: SITE.name, mono: false },
+  { label: '网址', value: SITE.url, mono: true },
+  { label: '头像', value: SITE.avatarUrl, mono: true },
+  { label: '简介', value: SITE.description, mono: false }
 ]
+
+const SITE_YAML = [
+  `- name: ${SITE.name}`,
+  `  link: ${SITE.url}`,
+  `  avatar: ${SITE.avatarUrl}`,
+  `  descr: ${SITE.description}`
+].join('\n')
+
+function cleanHost(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '')
+  } catch {
+    return (rawUrl || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+  }
+}
 
 async function copyField(field) {
   const ok = await copyText(field.value)
   if (ok) toast(`${field.label}已复制`)
   else toast('复制失败，请手动输入', 'error')
+}
+
+async function copyAllFields() {
+  const ok = await copyText(SITE_YAML)
+  if (ok) toast('已复制友链 YAML 配置')
+  else toast('复制失败，请手动复制', 'error')
 }
 
 // 有烘焙数据就直接渲染 → 预渲染 HTML 里就有内容，首屏不闪「加载中」
@@ -172,6 +270,25 @@ const error = ref('')
 const failedAvatars = ref(new Set())
 const mainEl = ref(null)
 
+function markFailed(url) {
+  if (!url || failedAvatars.value.has(url)) return
+  const next = new Set(failedAvatars.value)
+  next.add(url)
+  failedAvatars.value = next
+}
+
+function hasOwnCover(link) {
+  return Boolean(link.preview_image && !failedAvatars.value.has(link.preview_image))
+}
+
+function visitRandomFriend() {
+  if (!links.value.length) return
+  const picked = links.value[Math.floor(Math.random() * links.value.length)]
+  if (picked?.url) {
+    window.open(picked.url, '_blank', 'noopener,noreferrer')
+  }
+}
+
 // 水合前就已失败的外链图不会再补发 error 事件，挂载后补扫一遍
 function sweepBrokenImages() {
   const imgs = mainEl.value?.querySelectorAll('.preview-img, .card-avatar')
@@ -179,14 +296,9 @@ function sweepBrokenImages() {
   for (const img of imgs) {
     const src = img.getAttribute('src')
     if (src && img.complete && img.naturalWidth === 0) {
-      failedAvatars.value.add(src)
+      markFailed(src)
     }
   }
-}
-
-// 大封面取图：背景图优先，无背景图时用头像顶上（头像同时在左下角圆形展示）
-function coverSrc(link) {
-  return link.preview_image || link.avatar || null
 }
 
 // 友链的排序/字段都可能被后台改动，指纹带上会变的字段
@@ -230,127 +342,188 @@ onMounted(() => {
 }
 
 .friends-panel {
-  padding: 24px 26px;
+  padding: 22px 26px 26px;
   border-radius: var(--radius-card);
 }
 
-/* ---- 头部：图标 + 标题/副标题 + 右侧人数徽标 ---- */
-.friends-header {
+/* ---------- 顶部轻盈统计与串门栏 ---------- */
+.friends-toolbar {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-bottom: 18px;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--border-divider);
 }
 
-.friends-header__icon {
-  display: flex;
+.friends-toolbar__stat {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(var(--color-primary-rgb), 0.12);
-  color: var(--color-primary);
-  font-size: 22px;
-}
-
-.friends-title {
-  margin: 0;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--color-heading);
-  line-height: 1.3;
-}
-
-.friends-subtitle {
-  margin: 3px 0 0;
+  gap: 7px;
+  font-family: var(--font-ui);
+  font-size: 13px;
   color: var(--color-muted);
-  font-size: 13px;
 }
 
-.friends-count {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: rgba(var(--color-primary-rgb), 0.1);
+.friends-toolbar__leaf {
+  font-size: 16px;
   color: var(--color-primary);
-  font-size: 13px;
-  font-weight: 600;
 }
 
-/* ---- 好友卡片：封面 + 圆头像 + 名称/简介（复用共享 .card-grid / .card-body） ----
-   列下限从共享的 280px 收到 260px：面板内容宽约 884px，280px 只能两列，
-   260px 在 1440 宽下正好三列（与参考图一致），窄屏自动回落两列/一列 */
-.friends-panel .card-grid {
-  margin-top: 20px;
+.friends-toolbar__stat strong {
+  color: var(--color-heading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.friends-visit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.22);
+  border-radius: 999px;
+  background: rgba(var(--color-primary-rgb), 0.08);
+  color: var(--color-primary);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.friends-visit-btn:hover:not(:disabled) {
+  border-color: rgba(var(--color-gold-rgb), 0.55);
+  background: rgba(var(--color-primary-rgb), 0.14);
+  transform: translateY(-1px);
+}
+
+.friends-visit-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.friends-visit-btn :deep(svg) {
+  font-size: 15px;
+}
+
+/* ---------- 好友名片网格 ---------- */
+.card-grid {
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
 }
 
 .friend-card {
-  border-radius: var(--radius-media);
-  overflow: hidden;
-  text-decoration: none;
-  transition: transform 0.25s, box-shadow 0.25s;
   display: flex;
   flex-direction: column;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-media);
+  background: var(--bg-card-strong);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 6px 20px -14px rgba(10, 32, 18, 0.22);
+  transition: transform 0.24s var(--ease-standard), box-shadow 0.24s ease, border-color 0.24s ease;
 }
 
 .friend-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px var(--shadow-color);
+  transform: translateY(-3px);
+  border-color: rgba(var(--color-gold-rgb), 0.58);
+  box-shadow: 0 14px 28px -18px rgba(10, 32, 18, 0.36);
 }
 
 .card-preview {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: rgba(var(--color-primary-rgb), 0.08);
 }
 
 .preview-img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s;
+  transition: transform 0.35s var(--ease-standard);
 }
 
-.friend-card:hover .preview-img {
-  transform: scale(1.05);
+.friend-card:hover .preview-img:not(.preview-img--aura) {
+  transform: scale(1.045);
+}
+
+/* 无独立封面时：放大虚化色晕底，营造氛围且不出现第二张清晰人脸 */
+.preview-img--aura {
+  transform: scale(1.45);
+  filter: blur(18px) saturate(1.25);
+  opacity: 0.92;
+}
+
+.friend-card:hover .preview-img--aura {
+  transform: scale(1.52);
+}
+
+.preview-aura-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 22% 76%, rgba(var(--color-gold-rgb), 0.16), transparent 56%),
+    linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.12), rgba(255, 252, 244, 0.08));
+  pointer-events: none;
+}
+
+.card-preview__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 58%, rgba(8, 22, 14, 0.18));
+  pointer-events: none;
+}
+
+.preview-fallback {
+  width: 100%;
+  height: 100%;
+}
+
+/* 圆形头像：固定浅纸白衬底，确保透明底深色 favicon 在暗色模式也清晰 */
+.card-avatar-wrap {
+  position: relative;
+  z-index: 1;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 16px;
+  padding: 2.5px;
+  border-radius: 50%;
+  background: #f6f7f2;
+  box-shadow: 0 4px 12px rgba(8, 24, 14, 0.18);
 }
 
 .card-avatar {
-  width: 52px;
-  height: 52px;
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  border: 3px solid var(--bg-card-strong);
-  margin-top: -26px;
-  margin-left: 16px;
-  position: relative;
-  z-index: 1;
-  background: var(--bg-card-strong);
   object-fit: cover;
+  background: #f6f7f2;
 }
 
 .card-avatar--fallback {
   display: flex;
   overflow: hidden;
+  background: rgba(var(--color-primary-rgb), 0.12);
 }
 
-/* 首字兜底字号随头像缩小（CoverFallback 默认 56px 是给大封面区的） */
 .card-avatar--fallback :deep(.ui-cover-fallback) {
   font-size: 20px;
 }
 
-/* 与专栏卡的区别：正文区更紧（卡高更矮）——这是必要的业务差异，其余排版走 .card-body */
 .card-info {
-  padding: 12px 16px 16px;
-  /* 卡片正文沿用雅黑栈（改名前后一致：原 .card-name/.card-desc 各自声明过） */
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 14px;
+  font-family: var(--font-ui);
 }
 
 .card-name-row {
@@ -359,195 +532,271 @@ onMounted(() => {
   gap: 8px;
 }
 
-.card-external {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: 18px;
-  color: var(--color-muted);
-  transition: color 0.2s ease, transform 0.2s ease;
-}
-
-.friend-card:hover .card-external {
-  color: var(--color-primary);
-  transform: translate(2px, -2px);
-}
-
-/* ---- 底部：添加我到你的友链（站长信息卡） ---- */
-.friend-me {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px dashed var(--border-divider);
-}
-
-.friend-me__head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 14px;
-}
-
-/* 标题左侧的竖条（参考图样式） */
-.friend-me__head::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--color-primary);
-}
-
-.friend-me__bulb {
-  font-size: 20px;
-  color: var(--color-primary);
-}
-
-.friend-me__title {
+.card-title {
   margin: 0;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 15px;
+  font-family: var(--font-kai);
+  font-size: 17px;
   font-weight: 700;
-  color: var(--color-primary);
-}
-
-.friend-me__hint {
-  margin: 2px 0 0;
-  color: var(--color-text);
-  font-size: 12px;
-}
-
-.friend-me__card {
-  margin-top: 14px;
-  padding: 16px;
-  border: 1px solid rgba(var(--color-primary-rgb), 0.12);
-  border-radius: 4px;
-  background: rgba(var(--color-primary-rgb), 0.06);
-}
-
-.friend-me__intro {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.friend-me__avatar {
-  flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-  border-radius: 4px;
-  border: 2px solid var(--bg-card-strong);
-  object-fit: cover;
-  background: rgba(var(--color-primary-rgb), 0.08);
-  box-shadow: 0 2px 8px var(--shadow-color);
-}
-
-.friend-me__who {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.friend-me__name {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
+  line-height: 1.3;
   color: var(--color-heading);
-}
-
-.friend-me__tagline {
-  font-size: 13px;
-  color: var(--color-muted);
-}
-
-/* 字段行：label + 值胶囊 + 复制按钮 */
-.friend-me__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-  padding: 10px 12px 10px 16px;
-  border-radius: 4px;
-  background: rgba(var(--color-primary-rgb), 0.05);
-}
-
-.friend-me__label {
-  flex-shrink: 0;
-  width: 40px;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-
-.friend-me__value {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 12px;
-  border-radius: 3px;
-  background: rgba(var(--color-primary-rgb), 0.14);
-  color: var(--color-primary);
-  font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.friend-me__copy {
+.card-external {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--color-muted);
+  opacity: 0.72;
+  transition: color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+.friend-card:hover .card-external {
+  color: var(--color-primary);
+  opacity: 1;
+  transform: translate(2px, -2px);
+}
+
+.card-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text);
+  opacity: 0.85;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-domain {
+  margin-top: auto;
+  padding-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--color-muted);
+  letter-spacing: 0.01em;
+}
+
+.card-domain__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(var(--color-gold-rgb), 0.75);
+}
+
+/* ---------- 交换友链区 ---------- */
+.friend-exchange {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--border-divider);
+}
+
+.friend-exchange__head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 3px;
-  background: rgba(var(--color-primary-rgb), 0.14);
-  color: var(--color-primary);
-  cursor: pointer;
-  transition: background 0.2s ease;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.friend-me__copy:hover {
-  background: rgba(var(--color-primary-rgb), 0.28);
-}
-
-.friend-me__copy-icon {
-  font-size: 16px;
-}
-
-/* ---- 底部：如何申请友链（简洁一条） ---- */
-.friend-apply {
+.friend-exchange__title-group {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding: 14px 18px;
-  border: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  border-radius: 4px;
-  background: rgba(var(--color-primary-rgb), 0.06);
 }
 
-.friend-apply__icon {
-  display: flex;
+.friend-exchange__icon-wrap {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(var(--color-primary-rgb), 0.14);
-  color: var(--color-primary);
+  background: rgba(var(--color-gold-rgb), 0.14);
+  color: var(--color-gold);
   font-size: 18px;
+}
+
+.friend-exchange__title {
+  margin: 0;
+  font-family: var(--font-kai);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.friend-exchange__hint {
+  margin: 2px 0 0;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+
+.friend-copy-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.24);
+  border-radius: var(--radius-control);
+  background: rgba(var(--color-primary-rgb), 0.09);
+  color: var(--color-primary);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.friend-copy-all:hover {
+  border-color: var(--color-primary);
+  background: rgba(var(--color-primary-rgb), 0.16);
+  transform: translateY(-1px);
+}
+
+.friend-copy-all :deep(svg) {
+  font-size: 14px;
+}
+
+.friend-exchange__grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.friend-preview-col {
+  position: relative;
+}
+
+.friend-preview-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.88);
+  color: #2c4a35;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.friend-card--self {
+  height: 100%;
+}
+
+.friend-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.friend-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.friend-field:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.3);
+  background: var(--bg-card-strong);
+}
+
+.friend-field__label {
+  flex-shrink: 0;
+  width: 36px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  color: var(--color-muted);
+}
+
+.friend-field__value {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.friend-field__value.is-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.friend-field__copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: rgba(var(--color-primary-rgb), 0.09);
+  color: var(--color-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.friend-field__copy:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* ---------- 如何申请友链：纸笺提示条 ---------- */
+.friend-apply {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 13px 16px;
+  border: 1px solid rgba(var(--color-gold-rgb), 0.28);
+  border-radius: var(--radius-media);
+  background: rgba(var(--color-gold-rgb), 0.08);
+}
+
+.friend-apply__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(var(--color-gold-rgb), 0.16);
+  color: var(--color-gold);
+  font-size: 16px;
 }
 
 .friend-apply__text {
   margin: 0;
-  color: var(--color-text);
+  font-family: var(--font-ui);
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.65;
+  color: var(--color-text);
 }
 
 .friend-apply__text strong {
@@ -559,42 +808,47 @@ onMounted(() => {
   color: var(--color-primary);
   font-weight: 600;
   text-decoration: none;
+  border-bottom: 1px dashed rgba(var(--color-primary-rgb), 0.45);
 }
 
 .friend-apply__text a:hover {
-  text-decoration: underline;
+  border-bottom-style: solid;
 }
 
-/* 响应式降级：
- * ≤1024px  左栏已由 PageFrame 隐藏，卡片占满
- * ≤480px   面板与申请条内边距收紧
- */
-@media (max-width: 480px) {
+/* ---------- 响应式 ---------- */
+@media (max-width: 820px) {
+  .friend-exchange__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .friend-preview-col {
+    max-width: 340px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 520px) {
   .friends-panel {
-    padding: 20px 16px;
+    padding: 18px 14px 20px;
   }
 
-  .friend-me__card {
-    padding: 12px;
-  }
-
-  .friend-me__avatar {
-    width: 56px;
-    height: 56px;
-    border-radius: 4px;
-  }
-
-  .friend-me__row {
-    gap: 8px;
-    padding: 8px 8px 8px 12px;
-  }
-
-  .friend-me__label {
-    width: 34px;
+  .friend-exchange__head {
+    align-items: flex-start;
   }
 
   .friend-apply {
-    padding: 12px 14px;
+    align-items: flex-start;
+    padding: 12px 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .friend-card,
+  .preview-img,
+  .friends-visit-btn,
+  .friend-copy-all {
+    transition: none;
   }
 }
 </style>

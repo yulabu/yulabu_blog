@@ -13,7 +13,6 @@
       <main class="center">
         <PostList
           :category-id="activeTagId"
-          :search-query="searchQuery"
           :initial-data="initialPosts"
           @clear="onClear"
         />
@@ -31,8 +30,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { navigate } from 'astro:transitions/client'
+import { computed, ref } from 'vue'
 import TagIndex from '@/components/home/TagIndex.vue'
 import PostList from '@/components/home/PostList.vue'
 import HomeAside from '@/components/home/HomeAside.vue'
@@ -55,28 +53,8 @@ const hasAside = computed(
 // Astro 层（pages/blog.astro + components/astro/PageFrame.astro）；
 // 个人卡片与左栏 2026-11 退场，标签筛选从栏内小卡变成内容顶部的索引带。
 
-// 水合稳态初值：SSR（静态预渲染）与客户端首帧一致为无搜索态，
-// 真实搜索词在 onMounted 从 URL 同步（PostList 头部随后切换到搜索结果态）
-const searchQuery = ref('')
-
 // 标签筛选状态（null = 全部）。索引带与 PostList 同岛，一个 ref 就够
 const activeTagId = ref(null)
-
-function syncSearchFromUrl() {
-  searchQuery.value = new URLSearchParams(window.location.search).get('q') || ''
-}
-
-onMounted(() => {
-  syncSearchFromUrl()
-  // 同页软导航（Navbar/目录搜索、清空搜索）会改 URL query，保持同步
-  document.addEventListener('astro:after-swap', syncSearchFromUrl)
-  document.addEventListener('astro:page-load', syncSearchFromUrl)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('astro:after-swap', syncSearchFromUrl)
-  document.removeEventListener('astro:page-load', syncSearchFromUrl)
-})
 
 function onTagSelect(id) {
   activeTagId.value = id
@@ -84,9 +62,6 @@ function onTagSelect(id) {
 
 function onClear() {
   activeTagId.value = null
-  if (searchQuery.value) {
-    navigate('/blog')
-  }
 }
 </script>
 

@@ -112,10 +112,6 @@ const props = defineProps({
     type: Number,
     default: null
   },
-  searchQuery: {
-    type: String,
-    default: ''
-  },
   // 构建期烘焙的首屏数据（blog.astro 注入），页面必定传入（取数失败传空对象）
   initialData: {
     type: Object
@@ -134,22 +130,19 @@ const totalPages = ref(baked.totalPages ?? 1)
 const panelEl = ref(null)
 let fetchToken = 0
 
-const hasFilter = computed(() => props.categoryId !== null || props.searchQuery !== '')
+const hasFilter = computed(() => props.categoryId !== null)
 
 const headerKicker = computed(() => {
-  if (props.searchQuery) return 'SEARCH / RESULT'
   if (props.categoryId) return 'CATEGORY / NOTES'
   return 'YULABU / JOURNAL'
 })
 
 const sectionTitle = computed(() => {
-  if (props.searchQuery) return `搜索结果：${props.searchQuery}`
   if (props.categoryId) return '分类文章'
   return '最新文章'
 })
 
 const emptyText = computed(() => {
-  if (props.searchQuery) return '没有找到相关文章'
   if (props.categoryId) return '该分类暂无文章'
   return '暂无文章'
 })
@@ -172,7 +165,7 @@ async function fetchPosts() {
   if (!posts.value.length) loading.value = true
   error.value = ''
   try {
-    const data = await getPosts(target, PAGE_SIZE, props.categoryId, props.searchQuery || undefined)
+    const data = await getPosts(target, PAGE_SIZE, props.categoryId)
     if (token !== fetchToken) return
     const lastPage = Math.max(1, data.totalPages || 1)
     if (target > lastPage) {
@@ -217,10 +210,10 @@ onMounted(() => {
 
 watch(page, fetchPosts)
 
-watch(() => [props.categoryId, props.searchQuery], () => {
+watch(() => props.categoryId, () => {
   if (page.value !== 1) page.value = 1
   else fetchPosts()
-}, { deep: true })
+})
 </script>
 <style scoped>
 .post-list {

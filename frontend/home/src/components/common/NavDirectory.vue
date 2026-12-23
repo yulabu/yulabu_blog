@@ -27,16 +27,15 @@
         </button>
       </header>
 
-      <div class="nav-directory__search">
+      <button
+        type="button"
+        class="nav-directory__search"
+        aria-label="打开搜索弹窗"
+        @click="onOpenSearch"
+      >
         <AppIcon icon="material-symbols:search" class="nav-directory__search-icon" />
-        <input
-          v-model="query"
-          type="search"
-          placeholder="搜索文章…"
-          aria-label="搜索文章"
-          @keyup.enter="onSearch"
-        />
-      </div>
+        <span class="nav-directory__search-placeholder">搜索文章…</span>
+      </button>
 
       <div class="nav-directory__body">
         <a
@@ -123,7 +122,6 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { navigate } from 'astro:transitions/client'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useUiStore } from '@/stores/ui'
 import { useRandomPost } from '@/composables/useRandomPost'
@@ -134,12 +132,11 @@ const props = defineProps({
   pathname: { type: String, default: '/' }
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'open-search'])
 
 const uiStore = useUiStore()
 const { openRandom } = useRandomPost()
 const dialogRef = ref(null)
-const query = ref('')
 
 // 顶部入口是独立叶子（博客 → /blog）；其余三个是分组
 const home = NAV.find((node) => !isNavGroup(node))
@@ -176,10 +173,9 @@ function restoreBodyScroll() {
   locked = false
 }
 
-function onSearch() {
-  const q = query.value.trim().slice(0, 32)
-  navigate(q ? `/blog?q=${encodeURIComponent(q)}` : '/blog')
-  emit('close')
+function onOpenSearch() {
+  close()
+  emit('open-search')
 }
 
 function onRandom() {
@@ -211,7 +207,6 @@ watch(
       if (dialog.open) return
       dialog.showModal()
       lockBodyScroll()
-      query.value = ''
       return
     }
     if (dialog.open) dialog.close()
@@ -321,14 +316,22 @@ onBeforeUnmount(() => {
   margin: 0 18px 8px;
   padding: 0 12px;
   border: 1px solid var(--border-light);
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   background: var(--bg-card);
-  transition: border-color 0.18s ease, background 0.18s ease;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
 }
 
-.nav-directory__search:focus-within {
+.nav-directory__search:hover,
+.nav-directory__search:focus-visible {
   border-color: rgba(var(--color-primary-rgb), 0.45);
   background: var(--bg-card-strong);
+  color: var(--color-heading);
+  outline: none;
 }
 
 .nav-directory__search-icon {
@@ -337,19 +340,9 @@ onBeforeUnmount(() => {
   color: var(--color-muted);
 }
 
-.nav-directory__search input {
-  width: 100%;
+.nav-directory__search-placeholder {
+  flex: 1;
   min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: 13px;
-}
-
-.nav-directory__search input::placeholder {
-  color: var(--color-muted);
 }
 
 /* ---------- 主体 ---------- */

@@ -103,54 +103,22 @@
     </div>
   </nav>
 
-  <!-- 搜索弹层：整屏虚化 + 小输入框；关闭时不渲染、不抢焦点 -->
-  <div
-    v-if="searchOpen"
-    class="search-overlay"
-    role="dialog"
-    aria-modal="true"
-    aria-label="搜索文章"
-    @click.self="closeSearch"
-    @keyup.esc="closeSearch"
-  >
-    <div class="search-panel">
-      <div class="search-panel__head">
-        <span class="search-panel__title">搜索</span>
-        <button
-          class="search-panel__close"
-          type="button"
-          aria-label="关闭搜索"
-          @click="closeSearch"
-        >
-          <AppIcon icon="material-symbols:close" />
-        </button>
-      </div>
-      <form class="search-panel__form" @submit.prevent="onSearch">
-        <AppIcon icon="material-symbols:search" class="search-panel__icon" />
-        <input
-          ref="searchInputRef"
-          v-model="searchInput"
-          type="text"
-          class="search-panel__input"
-          placeholder="输入关键词搜索文章…"
-          aria-label="搜索文章"
-          maxlength="32"
-          autocomplete="off"
-        />
-      </form>
-      <p class="search-panel__hint">回车搜索 · Esc 关闭</p>
-    </div>
-  </div>
+  <SearchModal :open="searchOpen" @close="closeSearch" />
 
-  <NavDirectory :open="directoryOpen" :pathname="path" @close="closeDirectory" />
+  <NavDirectory
+    :open="directoryOpen"
+    :pathname="path"
+    @close="closeDirectory"
+    @open-search="openSearch"
+  />
 </template>
 
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { navigate } from 'astro:transitions/client'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import NavDirectory from '@/components/common/NavDirectory.vue'
 import NavGroupPanel from '@/components/common/NavGroupPanel.vue'
+import SearchModal from '@/components/common/SearchModal.vue'
 import { useUiStore } from '@/stores/ui'
 import { useRandomPost } from '@/composables/useRandomPost'
 import { NAV, isNavGroup, isNavNodeActive } from '@/utils/navigation'
@@ -178,9 +146,7 @@ const path = ref(props.currentPath)
 const darkPage = ref(props.darkPage)
 
 // 水合稳态初值：SSR 与客户端首帧渲染必须一致，客户端专属状态在 onMounted 更新
-const searchInput = ref('')
 const searchOpen = ref(false)
-const searchInputRef = ref(null)
 
 // 分组下拉 / 全屏目录
 const openGroupKey = ref(null)
@@ -259,13 +225,18 @@ function openSearch() {
   closeGroup()
   directoryOpen.value = false
   searchOpen.value = true
-  nextTick(() => {
-    searchInputRef.value?.focus()
-  })
 }
 
 function closeSearch() {
   searchOpen.value = false
+}
+
+function onGlobalKeydown(event) {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    if (searchOpen.value) closeSearch()
+    else openSearch()
+  }
 }
 
 function onRandom() {
@@ -275,15 +246,13 @@ function onRandom() {
 }
 
 /**
- * 软导航后同步页面上下文：新 URL、是否深色页面、搜索词。
+ * 软导航后同步页面上下文：新 URL、是否深色页面。
  */
 function syncPageContext() {
   path.value = window.location.pathname
   darkPage.value =
     path.value === '/radio' ||
     document.querySelector('.page-frame')?.dataset.pageTone === 'dark'
-  const q = new URLSearchParams(window.location.search).get('q')
-  searchInput.value = q || ''
   handleScroll()
 }
 
@@ -298,6 +267,7 @@ onMounted(() => {
   hoverable.value = window.matchMedia('(hover: hover)').matches
   syncPageContext()
   window.addEventListener('scroll', handleScroll, { passive: true })
+  window.addEventListener('keydown', onGlobalKeydown)
   document.addEventListener('astro:after-swap', syncPageContext)
   document.addEventListener('astro:page-load', syncPageContext)
 })
@@ -305,15 +275,10 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(groupTimer)
   window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('keydown', onGlobalKeydown)
   document.removeEventListener('astro:after-swap', syncPageContext)
   document.removeEventListener('astro:page-load', syncPageContext)
 })
-
-function onSearch() {
-  const q = searchInput.value.trim().slice(0, 32)
-  searchOpen.value = false
-  navigate(q ? `/blog?q=${encodeURIComponent(q)}` : '/blog')
-}
 
 const vClickOutside = {
   mounted(el, binding) {
@@ -607,117 +572,6 @@ const vClickOutside = {
   background: rgba(217, 247, 214, 0.24);
 }
 
-/* ---------- 搜索弹层 ---------- */
-.search-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 22vh 16px 16px;
-  background: rgba(6, 20, 12, 0.55);
-  -webkit-backdrop-filter: blur(16px) saturate(0.9);
-  backdrop-filter: blur(16px) saturate(0.9);
-  animation: search-overlay-in 0.2s ease;
-}
-
-@keyframes search-overlay-in {
-  from { opacity: 0; }
-}
-
-.search-panel {
-  width: min(560px, calc(100vw - 32px));
-  padding: 16px 20px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-card);
-  background: var(--glass-bg-strong);
-  color: var(--color-text);
-  box-shadow: 0 30px 80px -32px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.05);
-  backdrop-filter: blur(24px) saturate(1.05);
-}
-
-.search-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.search-panel__title {
-  font-family: var(--font-kai);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--color-heading);
-}
-
-.search-panel__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(var(--color-primary-rgb), 0.1);
-  color: var(--color-muted);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.search-panel__close:hover {
-  background: rgba(var(--color-primary-rgb), 0.2);
-  color: var(--color-heading);
-}
-
-.search-panel__form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 12px;
-  border: 1.5px solid rgba(var(--color-primary-rgb), 0.42);
-  border-radius: 4px;
-  background: var(--bg-card-strong);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.search-panel__form:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.12);
-}
-
-.search-panel__icon {
-  flex: 0 0 auto;
-  font-size: 17px;
-  color: var(--color-muted);
-}
-
-.search-panel__input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: 14px;
-}
-
-.search-panel__input::placeholder {
-  color: var(--color-muted);
-}
-
-.search-panel__hint {
-  margin: 8px 2px 0;
-  color: var(--color-muted);
-  font-family: var(--font-ui);
-  font-size: 11px;
-}
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 768px) {
   .navbar {
@@ -751,17 +605,12 @@ const vClickOutside = {
   .nav-menu-btn {
     display: inline-flex;
   }
-
-  .search-overlay {
-    padding-top: 18vh;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nav-group__chev,
   .nav-link::after,
-  .nav-icon-btn,
-  .search-overlay {
+  .nav-icon-btn {
     transition: none;
     animation: none;
   }
