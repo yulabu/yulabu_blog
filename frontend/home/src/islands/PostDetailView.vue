@@ -156,27 +156,93 @@
       </main>
 
       <aside class="toc-sidebar" data-stage-role="aside" aria-label="文章目录">
-        <p class="toc-label">
-          <AppIcon icon="material-symbols:format-list-bulleted" class="toc-icon" />
-          目录
-        </p>
-        <ul v-if="normalizedCatalog.length" class="toc-list">
-          <li
-            v-for="item in normalizedCatalog"
-            :key="item.id"
-            :class="['toc-item', `depth-${item.depth}`]"
-          >
-            <a
-              class="toc-link"
-              :class="{ active: activeHeading === item.id }"
-              :href="`#${item.id}`"
-              :title="item.text"
-              @click="scrollToHeading($event, item.id)"
+        <div class="toc-head">
+          <p class="toc-label">
+            <AppIcon icon="material-symbols:format-list-bulleted" class="toc-icon" />
+            目录
+          </p>
+          <div v-if="normalizedCatalog.length" class="toc-tools">
+            <span v-if="tocProgressText" class="toc-count">{{ tocProgressText }}</span>
+            <button
+              v-if="isTocCollapsible"
+              type="button"
+              class="toc-toggle-all"
+              @click="toggleExpandAll"
             >
-              {{ item.text }}
-            </a>
-          </li>
-        </ul>
+              {{ expandAll ? '收起' : '展开' }}
+            </button>
+          </div>
+        </div>
+        <div
+          v-if="normalizedCatalog.length"
+          ref="tocScrollEl"
+          class="toc-scroll"
+          :class="{ 'has-fade-top': tocFadeTop, 'has-fade-bottom': tocFadeBottom }"
+          @scroll.passive="onTocScroll"
+          @wheel.passive="pauseTocAutoFollow"
+          @touchstart.passive="pauseTocAutoFollow"
+          @pointerdown.passive="pauseTocAutoFollow"
+        >
+          <ul class="toc-list">
+            <li
+              v-for="section in tocSections"
+              :key="section.key"
+              class="toc-section"
+              :class="{ 'is-expanded': isSectionExpanded(section) }"
+            >
+              <div v-if="section.root" class="toc-item depth-0 toc-item--root">
+                <a
+                  class="toc-link"
+                  :class="{
+                    active: activeHeading === section.root.id,
+                    'is-active-parent': isActiveParent(section)
+                  }"
+                  :href="`#${section.root.id}`"
+                  :title="section.root.text"
+                  @click="scrollToHeading($event, section.root.id)"
+                >
+                  {{ section.root.text }}
+                </a>
+                <button
+                  v-if="isTocCollapsible && section.children.length"
+                  type="button"
+                  class="toc-chevron"
+                  :class="{ 'is-open': isSectionExpanded(section) }"
+                  :aria-expanded="isSectionExpanded(section)"
+                  :aria-label="isSectionExpanded(section) ? `收起「${section.root.text}」子标题` : `展开「${section.root.text}」子标题`"
+                  @click="toggleSection(section.key)"
+                >
+                  <AppIcon icon="material-symbols:chevron-right" />
+                </button>
+              </div>
+              <div
+                v-if="section.children.length"
+                class="toc-children"
+                :class="{ 'is-collapsed': !isSectionExpanded(section) }"
+                :aria-hidden="!isSectionExpanded(section)"
+              >
+                <ul class="toc-children-inner">
+                  <li
+                    v-for="item in section.children"
+                    :key="item.id"
+                    :class="['toc-item', `depth-${item.depth}`]"
+                  >
+                    <a
+                      class="toc-link"
+                      :class="{ active: activeHeading === item.id }"
+                      :href="`#${item.id}`"
+                      :title="item.text"
+                      :tabindex="isSectionExpanded(section) ? undefined : -1"
+                      @click="scrollToHeading($event, item.id)"
+                    >
+                      {{ item.text }}
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </li>
+          </ul>
+        </div>
         <p v-else class="toc-empty">暂无目录</p>
       </aside>
     </div>
@@ -283,6 +349,171 @@ const normalizedCatalog = computed(() => {
     depth: Math.min(3, Math.max(0, item.level - minLevel))
   }))
 })
+
+// 长目录（> 18 条）按主章节（depth-0）手风琴折叠：默认只展开当前阅读章节，
+// 点击主章右侧箭头可单独展开/收起，顶部按钮支持一键全部展开/收起
+const TOC_COLLAPSE_THRESHOLD = 18
+const tocScrollEl = ref(null)
+const tocFadeTop = ref(false)
+const tocFadeBottom = ref(false)
+const expandAll = ref(false)
+const manualExpanded = ref(new Set())
+const manualCollapsed = ref(new Set())
+
+const tocSections = computed(() => {
+  const sections = []
+  let current = null
+  for (const item of normalizedCatalog.value) {
+    if (item.depth === 0) {
+      current = { key: item.id, root: item, children: [] }
+      sections.push(current)
+    } else {
+      if (!current) {
+        current = { key: '__lead__', root: null, children: [] }
+        sections.push(current)
+      }
+      current.children.push(item)
+    }
+  }
+  return sections
+})
+
+const isTocCollapsible = computed(
+  () =>
+    normalizedCatalog.value.length > TOC_COLLAPSE_THRESHOLD &&
+    tocSections.value.some((section) => section.root && section.children.length > 0)
+)
+
+const activeSectionKey = computed(() => {
+  if (!activeHeading.value) {
+    const firstWithChildren = tocSections.value.find((s) => s.root && s.children.length > 0)
+    return firstWithChildren ? firstWithChildren.key : ''
+  }
+  for (const section of tocSections.value) {
+    if (section.root?.id === activeHeading.value) return section.key
+    if (section.children.some((child) => child.id === activeHeading.value)) return section.key
+  }
+  return ''
+})
+
+const tocProgressText = computed(() => {
+  const total = normalizedCatalog.value.length
+  if (!total) return ''
+  const idx = normalizedCatalog.value.findIndex((item) => item.id === activeHeading.value)
+  return idx >= 0 ? `${idx + 1}/${total}` : `${total}`
+})
+
+function isSectionExpanded(section) {
+  if (!section.root || !isTocCollapsible.value || expandAll.value) return true
+  if (manualExpanded.value.has(section.key)) return true
+  if (manualCollapsed.value.has(section.key)) return false
+  return activeSectionKey.value === section.key
+}
+
+function isActiveParent(section) {
+  if (!section.root || isSectionExpanded(section)) return false
+  return section.children.some((child) => child.id === activeHeading.value)
+}
+
+function toggleSection(key) {
+  const section = tocSections.value.find((s) => s.key === key)
+  if (!section) return
+  const nextExpanded = new Set(manualExpanded.value)
+  const nextCollapsed = new Set(manualCollapsed.value)
+  if (isSectionExpanded(section)) {
+    if (expandAll.value) {
+      // 从「全部展开」单点收起某章时，保留其余章节的展开状态
+      expandAll.value = false
+      for (const s of tocSections.value) {
+        if (s.root && s.children.length && s.key !== key) nextExpanded.add(s.key)
+      }
+    }
+    nextExpanded.delete(key)
+    nextCollapsed.add(key)
+  } else {
+    nextCollapsed.delete(key)
+    nextExpanded.add(key)
+  }
+  manualExpanded.value = nextExpanded
+  manualCollapsed.value = nextCollapsed
+  scheduleTocMetrics(260)
+}
+
+function toggleExpandAll() {
+  expandAll.value = !expandAll.value
+  manualExpanded.value = new Set()
+  manualCollapsed.value = new Set()
+  scheduleTocMetrics(260)
+}
+
+let tocUserPausedUntil = 0
+let tocMetricsTimer = 0
+let tocFollowTimer = 0
+let tocResizeObserver = null
+
+function pauseTocAutoFollow() {
+  tocUserPausedUntil = Date.now() + 2500
+}
+
+function updateTocFade() {
+  const el = tocScrollEl.value
+  if (!el) {
+    tocFadeTop.value = false
+    tocFadeBottom.value = false
+    return
+  }
+  tocFadeTop.value = el.scrollTop > 4
+  tocFadeBottom.value = el.scrollTop + el.clientHeight < el.scrollHeight - 4
+}
+
+function onTocScroll() {
+  updateTocFade()
+}
+
+function scheduleTocMetrics(delay = 0) {
+  if (tocMetricsTimer) window.clearTimeout(tocMetricsTimer)
+  tocMetricsTimer = window.setTimeout(() => {
+    tocMetricsTimer = 0
+    updateTocFade()
+  }, delay)
+}
+
+// 仅滚动目录自身容器（绝不用 scrollIntoView 避免连带拉动整页）
+function followActiveTocItem(force = false) {
+  const list = tocScrollEl.value
+  if (!list || (!force && Date.now() < tocUserPausedUntil)) return
+  const target =
+    list.querySelector('.toc-link.active') || list.querySelector('.toc-link.is-active-parent')
+  if (!target) {
+    updateTocFade()
+    return
+  }
+  // 当前项若处在折叠区块内，先等父级展开/退回父标题
+  if (target.closest('.toc-children.is-collapsed')) {
+    updateTocFade()
+    return
+  }
+  const listRect = list.getBoundingClientRect()
+  const targetRect = target.getBoundingClientRect()
+  const safePad = 36
+  if (targetRect.top >= listRect.top + safePad && targetRect.bottom <= listRect.bottom - safePad) {
+    updateTocFade()
+    return
+  }
+  const offsetInside = targetRect.top - listRect.top + list.scrollTop
+  const desiredTop = Math.max(0, offsetInside - list.clientHeight * 0.36)
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  list.scrollTo({ top: desiredTop, behavior: reduce ? 'auto' : 'smooth' })
+  scheduleTocMetrics(reduce ? 0 : 280)
+}
+
+function scheduleFollowActive(force = false, delay = 260) {
+  if (tocFollowTimer) window.clearTimeout(tocFollowTimer)
+  tocFollowTimer = window.setTimeout(() => {
+    tocFollowTimer = 0
+    followActiveTocItem(force)
+  }, delay)
+}
 // 页面传进来的空值约定是 {} 而不是 null（Astro 对 JS SFC 的 props 推断不接受 null），
 // 所以按「有没有 id」判空：空对象一律折成 null，模板里 v-if="prevPost" 的语义不变
 const prevPost = ref(props.initialPrev?.id ? props.initialPrev : null)
@@ -376,6 +607,8 @@ function scrollToHeading(event, id) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   history.replaceState(null, '', `#${id}`)
+  // 主动点击目录时立即放行跟随，不等手动滚轮冷却结束
+  tocUserPausedUntil = 0
   // 落点是已知的，立即点亮，不等滚动动画结束
   activeHeading.value = id
 }
@@ -393,12 +626,39 @@ function goBack(event) {
 }
 
 watch(catalog, async () => {
+  manualExpanded.value = new Set()
+  manualCollapsed.value = new Set()
+  expandAll.value = false
   await nextTick()
   syncActiveHeading()
+  updateTocFade()
+})
+
+watch(activeSectionKey, (key) => {
+  if (!key || !manualCollapsed.value.has(key)) return
+  // 读者滚入新章节时，自动解除该章之前的手动收起标记
+  const nextCollapsed = new Set(manualCollapsed.value)
+  nextCollapsed.delete(key)
+  manualCollapsed.value = nextCollapsed
+})
+
+watch(activeHeading, async () => {
+  await nextTick()
+  scheduleFollowActive(false, isTocCollapsible.value ? 260 : 40)
 })
 
 const proseEl = ref(null)
 let cleanupProseImg = null
+
+watch(tocScrollEl, (el) => {
+  tocResizeObserver?.disconnect()
+  tocResizeObserver = null
+  if (typeof ResizeObserver !== 'undefined' && el) {
+    tocResizeObserver = new ResizeObserver(updateTocFade)
+    tocResizeObserver.observe(el)
+  }
+  updateTocFade()
+})
 
 onMounted(() => {
   syncMdTheme()
@@ -411,6 +671,8 @@ onMounted(() => {
   // 上/下篇都没拿到（含 SSR 那一步 fail-soft 降级成空对象）→ 客户端补拉一次
   if (!props.initialPrev?.id && !props.initialNext?.id) fetchChapter()
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', updateTocFade, { passive: true })
+  nextTick(updateTocFade)
 })
 
 onUnmounted(() => {
@@ -419,6 +681,13 @@ onUnmounted(() => {
     cleanupProseImg = null
   }
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', updateTocFade)
+  tocResizeObserver?.disconnect()
+  tocResizeObserver = null
+  if (tocMetricsTimer) window.clearTimeout(tocMetricsTimer)
+  if (tocFollowTimer) window.clearTimeout(tocFollowTimer)
+  tocMetricsTimer = 0
+  tocFollowTimer = 0
   if (rafId) window.cancelAnimationFrame(rafId)
   rafId = 0
 })
@@ -540,7 +809,7 @@ onUnmounted(() => {
 
 .article-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 224px;
+  grid-template-columns: minmax(0, 1fr) 244px;
   gap: 22px;
   align-items: start;
 }
@@ -1191,12 +1460,19 @@ onUnmounted(() => {
   backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
 }
 
+.toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 8px 6px;
+}
+
 .toc-label {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 0 6px 8px;
   font-family: var(--font-kai);
   font-size: 13.5px;
   font-weight: 700;
@@ -1204,21 +1480,94 @@ onUnmounted(() => {
   color: var(--color-heading);
 }
 
+.toc-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.toc-count {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  opacity: 0.85;
+}
+
+.toc-toggle-all {
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.16);
+  border-radius: 999px;
+  background: rgba(var(--color-primary-rgb), 0.05);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.toc-toggle-all:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.34);
+  background: rgba(var(--color-primary-rgb), 0.12);
+  color: var(--color-primary-hover);
+}
+
 .toc-icon {
   font-size: 15px;
   opacity: 0.8;
+}
+
+/* 滚动视口与内容轨道分离：.toc-list::before 才能随完整目录高度延伸不断轨 */
+.toc-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--color-primary-rgb), 0.24) transparent;
+}
+
+.toc-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.toc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.toc-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--color-primary-rgb), 0.22);
+}
+
+.toc-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--color-primary-rgb), 0.38);
+}
+
+.toc-scroll.has-fade-top {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 100%);
+}
+
+.toc-scroll.has-fade-bottom {
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 26px), transparent 100%);
+}
+
+.toc-scroll.has-fade-top.has-fade-bottom {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 26px), transparent 100%);
 }
 
 .toc-list {
   position: relative;
   list-style: none;
   margin: 0;
-  padding: 2px 0 2px 12px;
-  min-height: 0;
-  overflow-y: auto;
+  padding: 2px 2px 4px 12px;
 }
 
-/* 贯穿整张目录的一根连续细轨道，不再按行分段截断 */
+/* 贯穿完整目录高度的一根连续细轨道，滚到底也不断线 */
 .toc-list::before {
   content: '';
   position: absolute;
@@ -1231,9 +1580,82 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+.toc-section {
+  margin: 0;
+}
+
+.toc-section + .toc-section .toc-item.depth-0 .toc-link {
+  margin-top: 6px;
+}
+
 .toc-item {
   position: relative;
   margin: 0;
+}
+
+.toc-item--root {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toc-item--root .toc-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.toc-chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 15px;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+}
+
+.toc-chevron:hover {
+  background: rgba(var(--color-primary-rgb), 0.08);
+  color: var(--color-primary-hover);
+  opacity: 1;
+}
+
+.toc-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.toc-children {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.toc-children.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.toc-children-inner {
+  list-style: none;
+  margin: 0 0 0 -12px;
+  padding: 0 0 0 12px;
+  overflow: hidden;
+  min-height: 0;
+  visibility: visible;
+  transition: visibility 0.24s;
+}
+
+.toc-children.is-collapsed .toc-children-inner {
+  visibility: hidden;
 }
 
 .toc-link {
@@ -1254,34 +1676,29 @@ onUnmounted(() => {
 
 /* 主章节：靠字号、字重与段距自然成组，不画碎线 */
 .toc-item.depth-0 .toc-link {
-  margin-top: 10px;
   font-family: var(--font-kai);
   font-size: 13px;
   font-weight: 700;
   color: var(--color-heading);
 }
 
-.toc-item.depth-0:first-child .toc-link {
-  margin-top: 0;
-}
-
 /* 子层级只用纯净缩进 + 字色阶表达嵌套 */
 .toc-item.depth-1 .toc-link {
-  padding-left: 18px;
+  padding-left: 16px;
   font-size: 12px;
   font-weight: 500;
   color: var(--color-text);
 }
 
 .toc-item.depth-2 .toc-link {
-  padding-left: 30px;
+  padding-left: 28px;
   font-size: 11.5px;
   font-weight: 400;
   color: var(--color-muted);
 }
 
 .toc-item.depth-3 .toc-link {
-  padding-left: 42px;
+  padding-left: 40px;
   font-size: 11px;
   font-weight: 400;
   color: var(--color-muted);
@@ -1293,14 +1710,16 @@ onUnmounted(() => {
   color: var(--color-primary-hover);
 }
 
-/* 当前活动项：柔和底色 + 贴合左侧连续轨道的暖金小短条 */
-.toc-item .toc-link.active {
+/* 当前活动项（或已手动折叠章节的父标题）：柔和底色 + 贴合连续轨道的暖金小短条 */
+.toc-item .toc-link.active,
+.toc-item .toc-link.is-active-parent {
   background: rgba(var(--color-primary-rgb), 0.1);
   color: var(--color-primary-hover);
   font-weight: 600;
 }
 
-.toc-item .toc-link.active::before {
+.toc-item .toc-link.active::before,
+.toc-item .toc-link.is-active-parent::before {
   content: '';
   position: absolute;
   left: -10px;
@@ -1309,6 +1728,14 @@ onUnmounted(() => {
   width: 3px;
   border-radius: 999px;
   background: var(--color-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-chevron,
+  .toc-children,
+  .toc-children-inner {
+    transition: none;
+  }
 }
 
 .toc-empty {
