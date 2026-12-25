@@ -784,6 +784,8 @@ onUnmounted(() => {
 .cover-enter__label {
   /* 抵消末尾字母右侧多余的字距，视觉严格居中 */
   margin-right: -0.3em;
+  pointer-events: none;
+  cursor: inherit;
 }
 
 /* 默认态：一段柔和呼吸的横线；悬停时右端浮出尖角变成向右箭头 → */
@@ -795,6 +797,8 @@ onUnmounted(() => {
   border-radius: 999px;
   background: currentColor;
   opacity: 0.72;
+  pointer-events: none;
+  cursor: inherit;
   transform-origin: left center;
   transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
 }
