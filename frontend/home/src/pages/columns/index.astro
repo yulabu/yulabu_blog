@@ -2,7 +2,6 @@
 import Layout from '@/layouts/Layout.astro'
 import PageFrame from '@/components/astro/PageFrame.astro'
 import ColumnsView from '@/islands/ColumnsView.vue'
-import ColumnCdSplash from '@/components/columns/ColumnCdSplash.vue'
 import { getColumns } from '@/api/column'
 import { apiSoft } from '@/api/client'
 // Cormorant Garamond Italic（页头 My Columns 与铭牌数字，均 600）：自托管 latin 子集，
@@ -24,9 +23,4 @@ const columns = await apiSoft(getColumns())
   >
     <ColumnsView client:load initialColumns={columns ?? []} />
   </PageFrame>
-  <!-- CD 转场常驻岛：与 columns/[id].astro 声明同一个 persist key，
-       点击光碟起飞后跨页连续播放（persist 挂普通 div，纪律同 MusicPlayer/PostSplash） -->
-  <div transition:persist="column-cd-splash">
-    <ColumnCdSplash client:only="vue" />
-  </div>
 </Layout>

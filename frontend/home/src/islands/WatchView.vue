@@ -1,5 +1,5 @@
 <template>
-  <div class="watch-view">
+  <main class="watch-view">
     <GlassPanel class="watch-toolbar" data-stage-role="core">
       <div class="watch-tabs" role="tablist" aria-label="追番状态筛选">
         <button
@@ -19,7 +19,7 @@
 
       <span class="watch-summary">
         <template v-if="!enabled">尚未配置 B 站 UID</template>
-        <template v-else>共 {{ total }} 部</template>
+        <template v-else>共 {{ stats[activeStatus] }} 部</template>
       </span>
     </GlassPanel>
 
@@ -84,7 +84,7 @@
       :item="selected"
       @close="selected = null"
     />
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">

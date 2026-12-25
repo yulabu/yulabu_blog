@@ -75,6 +75,18 @@
       <CoverStarTitle />
       <p ref="subtitleEl" class="cover-sub">记录生活，分享图片，睡觉摸鱼。</p>
     </main>
+
+    <div class="cover-enter-wrap" data-stage-role="chrome">
+      <a
+        class="cover-enter"
+        href="/blog"
+        data-page-reveal-link
+        aria-label="进入博客"
+      >
+        <span class="cover-enter__label">ENTER</span>
+        <span class="cover-enter__line" aria-hidden="true"></span>
+      </a>
+    </div>
   </div>
 </template>
 
@@ -734,11 +746,93 @@ onUnmounted(() => {
   font-size: clamp(13px, 1.05vw, 15px);
   font-weight: 400;
   letter-spacing: 0.12em;
-  text-shadow: 0 1px 10px rgba(3, 14, 9, 0.36);
+  text-shadow: 0 1px 12px rgba(3, 14, 9, 0.56), 0 1px 3px rgba(3, 14, 9, 0.42);
 }
 
 :global(html[data-theme='light'] .cover-sub) {
-  text-shadow: 0 1px 10px rgba(3, 14, 9, 0.46);
+  text-shadow: 0 1px 12px rgba(3, 14, 9, 0.62), 0 1px 3px rgba(3, 14, 9, 0.42);
+}
+
+/* 用整宽 flex 容器居中，避免 transform: translateX(-50%) 被 global.css 的 data-stage transform 覆盖 */
+.cover-enter-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cover-enter {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: rgba(255, 253, 244, 0.8);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-decoration: none;
+  text-shadow: 0 1px 10px rgba(3, 14, 9, 0.62);
+  transition: color 0.24s ease;
+}
+
+.cover-enter__label {
+  /* 抵消末尾字母右侧多余的字距，视觉严格居中 */
+  margin-right: -0.3em;
+}
+
+/* 默认态：一段柔和呼吸的横线；悬停时右端浮出尖角变成向右箭头 → */
+.cover-enter__line {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.72;
+  transform-origin: left center;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.cover-enter__line::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform: translate(-3px, -50%) rotate(45deg);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.cover-enter:hover {
+  color: #fffdf5;
+}
+
+.cover-enter:hover .cover-enter__line {
+  width: 28px;
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.cover-enter:hover .cover-enter__line::after {
+  opacity: 1;
+  transform: translate(0, -50%) rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-enter__line,
+  .cover-enter__line::after {
+    transition: none;
+  }
 }
 
 .cover :deep(a:focus-visible),
@@ -749,31 +843,34 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .cover-top {
-    grid-template-columns: 1fr auto;
-    gap: 8px 12px;
-    padding: 18px 18px;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0 10px;
+    padding: 14px 14px;
   }
 
   .cover-brand {
-    font-size: 21px;
+    font-size: 18px;
   }
 
   .cover-nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    gap: 18px;
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: center;
+    gap: 13px;
     margin-left: 0;
   }
 
   .cover-nav__link {
-    font-size: 14px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
   .cover-theme {
-    grid-column: 2;
+    grid-column: 3;
     grid-row: 1;
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .cover-lqip,

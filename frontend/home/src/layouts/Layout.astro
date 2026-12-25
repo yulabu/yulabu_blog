@@ -94,6 +94,13 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
           var hour = new Date().getHours()
           root.dataset.theme = hour >= 6 && hour < 18 ? 'light' : 'dark'
         }
+        // 首帧前恢复博客页列表/网格偏好，避免软导航或刷新时先闪列表再变网格
+        try {
+          var blogLayout = localStorage.getItem('yulabu_blog_layout')
+          if (blogLayout === 'grid' || blogLayout === 'list') {
+            root.dataset.blogLayout = blogLayout
+          }
+        } catch (e) { /* 静默降级 */ }
       }
       function gateFonts() {
         var root = document.documentElement

@@ -40,7 +40,7 @@
       </ContentState>
     </div>
 
-    <div v-else :key="layoutMode" class="posts-stack" :class="{ 'is-grid': layoutMode === 'grid' }">
+    <div v-else class="posts-stack" :class="{ 'is-grid': layoutMode === 'grid' }">
       <a
         v-for="(post, index) in posts"
         :key="post.id"
@@ -321,31 +321,36 @@ watch(() => props.categoryId, () => {
   }
 }
 
-.posts-stack.is-grid {
+.posts-stack.is-grid,
+:global(html[data-blog-layout='grid']) .posts-stack {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
-.posts-stack.is-grid .post-card {
+.posts-stack.is-grid .post-card,
+:global(html[data-blog-layout='grid']) .posts-stack .post-card {
   flex-direction: column;
   gap: 10px;
   margin-bottom: 0;
   padding: 10px;
 }
 
-.posts-stack.is-grid .post-thumb {
+.posts-stack.is-grid .post-thumb,
+:global(html[data-blog-layout='grid']) .posts-stack .post-thumb {
   flex: none;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
 }
 
-.posts-stack.is-grid .post-body {
+.posts-stack.is-grid .post-body,
+:global(html[data-blog-layout='grid']) .posts-stack .post-body {
   padding: 0 2px 4px;
 }
 
-.posts-stack.is-grid .post-title {
+.posts-stack.is-grid .post-title,
+:global(html[data-blog-layout='grid']) .posts-stack .post-title {
   font-size: 18px;
   white-space: normal;
   display: -webkit-box;
@@ -354,7 +359,8 @@ watch(() => props.categoryId, () => {
 }
 
 @media (max-width: 640px) {
-  .posts-stack.is-grid {
+  .posts-stack.is-grid,
+  :global(html[data-blog-layout='grid']) .posts-stack {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }

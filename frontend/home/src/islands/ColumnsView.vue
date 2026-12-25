@@ -58,7 +58,6 @@
             :href="`/columns/${col.id}`"
             :aria-label="`${col.name}，${col.post_count} 篇文章`"
             data-reveal
-            @click="onSelectColumn(col)"
           >
             <!-- 柔和封面色晕底 -->
             <img
@@ -116,7 +115,6 @@ import { ref, computed, onMounted } from 'vue'
 import { getColumns } from '@/api/column'
 import { createSilentSync } from '@/utils/liveData'
 import { formatDate } from '@/utils/date'
-import { markColumnSplash } from '@/utils/columnSplash'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ContentState from '@/components/ui/ContentState.vue'
 import GlassPanel from '@/components/ui/GlassPanel.vue'
@@ -181,12 +179,6 @@ const caseRefs = new Map()
 function setCaseRef(id, el) {
   if (el) caseRefs.set(id, el)
   else caseRefs.delete(id)
-}
-
-function onSelectColumn(col) {
-  const inst = caseRefs.get(col.id)
-  const discEl = inst?.getDiscEl?.() || null
-  markColumnSplash(col, discEl)
 }
 
 const totalPosts = computed(() =>

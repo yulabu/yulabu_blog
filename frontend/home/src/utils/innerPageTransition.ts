@@ -32,7 +32,7 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
-/** 目标页已由 PostSplash / ColumnCdSplash 全屏转场接管时，不再叠加底下的轻淡出/淡入 */
+/** 目标页已由 PostSplash 全屏转场接管时，不再叠加底下的轻淡出/淡入 */
 function hasActiveSplash(to: URL): boolean {
   const now = Date.now()
   const postSplash = window.__yulabuSplash
@@ -40,14 +40,6 @@ function hasActiveSplash(to: URL): boolean {
     postSplash &&
     now - postSplash.t0 < SPLASH_FRESH_MS &&
     to.pathname === `/post/${postSplash.id}`
-  ) {
-    return true
-  }
-  const colSplash = window.__yulabuColumnSplash
-  if (
-    colSplash &&
-    now - colSplash.t0 < SPLASH_FRESH_MS &&
-    to.pathname === `/columns/${colSplash.id}`
   ) {
     return true
   }

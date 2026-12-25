@@ -50,9 +50,9 @@
               <dt>写作时间</dt>
               <dd>{{ dateSpan }}</dd>
             </div>
-            <div v-if="column.updated_at" class="cd-stat">
+            <div v-if="lastUpdatedDate" class="cd-stat">
               <dt>最近更新</dt>
-              <dd>{{ formatDate(column.updated_at) }}</dd>
+              <dd>{{ formatDate(lastUpdatedDate) }}</dd>
             </div>
           </dl>
 
@@ -184,6 +184,17 @@ function timeOf(post) {
 const latestPost = computed(() => {
   if (!posts.value.length) return null
   return posts.value.reduce((a, b) => (timeOf(b) > timeOf(a) ? b : a))
+})
+
+// 最近更新取「专栏元信息 updated_at」与「最新收录文章发布时间」中的较晚者，
+// 避免只发新文章没改专栏资料时显示旧日期
+const lastUpdatedDate = computed(() => {
+  const colTs = column.value?.updated_at ? new Date(column.value.updated_at).getTime() : 0
+  const postTs = latestPost.value ? timeOf(latestPost.value) : 0
+  const bestCol = Number.isNaN(colTs) ? 0 : colTs
+  if (postTs >= bestCol && postTs > 0) return latestPost.value.createdAt
+  if (bestCol > 0) return column.value.updated_at
+  return ''
 })
 
 // 写作时间跨度：最早一篇 → 最晚一篇；只有一天时只显示那一天

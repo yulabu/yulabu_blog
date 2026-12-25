@@ -14,7 +14,6 @@
     :data-reveal="hero ? undefined : ''"
     :href="hero ? undefined : `/columns/${column.id}`"
     :aria-label="hero ? undefined : `${column.name}，${column.post_count} 篇文章`"
-    @click="onPick"
   >
     <span class="cd-stage">
       <!-- z:1 光碟：藏在塑料盒后层，从右缘露出约三成碟径 -->
@@ -51,7 +50,6 @@
 import { computed, ref } from 'vue'
 import CdDiscFace from '@/components/columns/CdDiscFace.vue'
 import CoverFallback from '@/components/ui/CoverFallback.vue'
-import { markColumnSplash } from '@/utils/columnSplash'
 
 const props = defineProps({
   // 列表烘焙注入的专栏条目（api/column.ts 的 ColumnItem）；ghost 补位格不传
@@ -62,15 +60,7 @@ const props = defineProps({
 })
 
 const char = computed(() => (props.column?.name || '栏').charAt(0))
-
-// 点击不 preventDefault：<a> 默认行为走 ClientRouter 软导航，飞行碟由常驻岛
-// ColumnCdSplash 接管（信号只记起点与数据，导航本身照常发生）；hero 陈列不可点
 const discRef = ref(null)
-
-function onPick() {
-  if (props.hero) return
-  markColumnSplash(props.column, discRef.value)
-}
 
 defineExpose({
   getDiscEl: () => discRef.value

@@ -67,6 +67,9 @@ const layoutMode = ref('list')
 
 function setLayoutMode(mode) {
   layoutMode.value = mode
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.blogLayout = mode
+  }
   try {
     localStorage.setItem(LAYOUT_KEY, mode)
   } catch {
@@ -94,7 +97,10 @@ function onClear() {
 onMounted(() => {
   try {
     const saved = localStorage.getItem(LAYOUT_KEY)
-    if (saved === 'list' || saved === 'grid') layoutMode.value = saved
+    if (saved === 'list' || saved === 'grid') {
+      layoutMode.value = saved
+      document.documentElement.dataset.blogLayout = saved
+    }
   } catch {
     /* 忽略存储异常 */
   }

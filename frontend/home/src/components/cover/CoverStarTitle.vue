@@ -483,14 +483,14 @@ onUnmounted(() => {
   }
 
   :global(html[data-theme='light'] .cover-title) {
-    filter: drop-shadow(0 2px 10px rgba(3, 14, 9, 0.32));
+    filter: drop-shadow(0 2px 14px rgba(3, 14, 9, 0.56));
     background-image: linear-gradient(
       100deg,
-      rgba(6, 24, 15, 0.28) 0%,
-      rgba(6, 24, 15, 0.28) 40%,
-      rgba(6, 24, 15, 0.86) 50%,
-      rgba(6, 24, 15, 0.28) 60%,
-      rgba(6, 24, 15, 0.28) 100%
+      rgba(255, 250, 238, 0.42) 0%,
+      rgba(255, 250, 238, 0.42) 40%,
+      rgba(255, 253, 246, 0.98) 50%,
+      rgba(255, 250, 238, 0.42) 60%,
+      rgba(255, 250, 238, 0.42) 100%
     );
   }
 

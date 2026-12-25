@@ -182,7 +182,7 @@
         <p class="friend-apply__text">
           <strong>如何申请友链？</strong>
           欢迎来串门交换友链！先在你的博客挂上我的链接（<a
-            href="https://yulabu.cn/"
+            href="https://blog.yulabu.cn/"
             target="_blank"
             rel="noopener noreferrer"
           >Yulabu</a>），再通过<a href="mailto:hello@yulabu.cn">邮件</a>或在任意文章评论区留下你的博客地址就行，看到后会尽快加上～
@@ -216,11 +216,11 @@ const { toast } = useToast()
 // 站长自己的友链信息（静态站点信息，不进后端）
 const SITE = {
   name: 'Yulabu',
-  url: 'https://yulabu.cn/',
+  url: 'https://blog.yulabu.cn/',
   avatar: personalImgMeta.src,
-  avatarUrl: 'https://yulabu.cn/avatar.webp',
+  avatarUrl: 'https://blog.yulabu.cn/avatar.webp',
   preview: '/og-image.jpg',
-  previewUrl: 'https://yulabu.cn/og-image.jpg',
+  previewUrl: 'https://blog.yulabu.cn/og-image.jpg',
   description: '纳西妲世界第一可爱'
 }
 
