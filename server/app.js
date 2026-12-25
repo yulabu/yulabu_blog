@@ -60,6 +60,9 @@ app.use('/api/settings', publicLimiter, settingRoutes);
 // 音乐歌单路由（公开读；解析直链的接口只对配置歌单内的曲目放行）
 const musicRoutes = require('@routes/musicRoutes');
 app.use('/api/music', publicLimiter, musicRoutes);
+// 看片记录路由（公开只读：拉取并缓存 B 站追番列表）
+const watchRoutes = require('@routes/watchRoutes');
+app.use('/api/watch', publicLimiter, watchRoutes);
 const { UPLOAD_DIR } = require('@config/image');
 // 静态图片服务
 app.use('/uploads', staticLimiter, express.static(UPLOAD_DIR, {

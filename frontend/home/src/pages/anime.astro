@@ -1,16 +1,22 @@
 ---
 import Layout from '@/layouts/Layout.astro'
 import PageFrame from '@/components/astro/PageFrame.astro'
-import StubPage from '@/components/astro/StubPage.astro'
+import WatchView from '@/islands/WatchView.vue'
+import { getWatches } from '@/api/watch'
+import { apiSoft } from '@/api/client'
+
+// 追番列表随 B 站更新，走 SSR 实时输出（后端 30min 内存缓存兜底，响应极快）
+export const prerender = false
+
+const initialData = await apiSoft(getWatches(1, 'all'))
 ---
 
 <Layout title="看片记录">
-  <!-- 导航「日常 → 看片记录」的落点。内容页做起来时替换 StubPage，导航树不用动。 -->
-  <PageFrame framed={false}>
-    <StubPage
-      kicker="ANIME"
-      title="看片记录"
-      text="本季在追的番还没排好，先把入口留在这里。"
-    />
+  <PageFrame
+    eyebrow="Anime"
+    title="看片记录"
+    subtitle="同步自 B 站的追番清单"
+  >
+    <WatchView client:load initialData={initialData ?? null} />
   </PageFrame>
 </Layout>

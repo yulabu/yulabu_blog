@@ -84,6 +84,15 @@ module.exports = {
     regionIp: str('NETEASE_REGION_IP', '')
   },
 
+  // B 站追番（config/watch.js 消费）——纯公开读取，不建表、不进后台
+  watch: {
+    // B 站空间 UID（纯数字）；空 = 看片记录功能关闭（接口返回空列表）
+    uid: str('BILI_UID', ''),
+    // 可选：SESSDATA cookie。不填也能拉追番列表；填了才带「看到第几集」进度。
+    // 属账号凭据：只出现在这里，不进日志、不进响应、不进错误文案
+    sessdata: str('BILI_SESSDATA', '')
+  },
+
   // 初始管理员（seed.js 消费）
   seed: {
     name: str('SEED_ADMIN_NAME', 'yulabu'),

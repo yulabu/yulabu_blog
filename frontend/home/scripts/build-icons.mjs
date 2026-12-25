@@ -40,6 +40,8 @@ const ICONS = {
     'album',
     // ColumnDetailView（专辑眉标叶饰 / 返回胶囊 / 曲目正倒序）
     'eco', 'arrow-back-rounded', 'sort-rounded',
+    // WatchView / WatchCard（追番评分星标 / 断网提示）
+    'star-rounded', 'cloud-off-rounded',
   ],
   mdi: [
     // 页脚 / 友链 / 评论区 / About 导览入口

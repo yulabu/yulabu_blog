@@ -25,6 +25,7 @@
         :alt="alt"
         :loading="loading"
         :fetchpriority="fetchpriority"
+        :referrerpolicy="referrerpolicy"
         decoding="async"
         data-progressive="1"
         @load="onThumbLoad"
@@ -35,6 +36,7 @@
         class="p-img__hi"
         :class="{ 'is-ready': hiReady, 'is-instant': hiInstant }"
         :src="hiSrc"
+        :referrerpolicy="referrerpolicy"
         alt=""
         aria-hidden="true"
         decoding="async"
@@ -50,6 +52,7 @@
       :alt="alt"
       :loading="loading"
       :fetchpriority="fetchpriority"
+      :referrerpolicy="referrerpolicy"
       decoding="async"
       data-progressive="1"
       @load="onSingleLoad"
@@ -102,14 +105,20 @@ const props = withDefaults(
     alt?: string
     loading?: 'eager' | 'lazy'
     fetchpriority?: 'high' | 'low' | 'auto'
+    referrerpolicy?: 'no-referrer' | 'no-referrer-when-downgrade' | 'origin' | 'origin-when-cross-origin' | 'same-origin' | 'strict-origin' | 'strict-origin-when-cross-origin' | 'unsafe-url'
   }>(),
   {
     thumb: null,
     alt: '',
     loading: 'lazy',
-    fetchpriority: undefined
+    fetchpriority: undefined,
+    referrerpolicy: undefined
   }
 )
+
+const emit = defineEmits<{
+  (e: 'error'): void
+}>()
 
 const CACHE_HIT_MS = 40
 const FADE_DONE_MS = 720
@@ -243,6 +252,7 @@ function onSingleLoad() {
 
 function onSingleError() {
   hiFailed.value = true
+  emit('error')
 }
 
 function startHiLoad() {
@@ -261,6 +271,7 @@ function startHiLoad() {
     const start = performance.now()
     const img = new Image()
     img.decoding = 'async'
+    if (props.referrerpolicy) img.referrerPolicy = props.referrerpolicy
     img.src = url
 
     const reveal = () => {
