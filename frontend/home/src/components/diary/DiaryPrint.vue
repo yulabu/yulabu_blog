@@ -9,7 +9,7 @@
   <button
     ref="rootEl"
     class="diary-print"
-    :class="{ 'diary-print--photo': !!cover, 'diary-print--note': !cover }"
+    :class="{ 'diary-print--photo': hasImage, 'diary-print--note': !hasImage }"
     :style="{ '--tilt': `${tilt}deg`, '--cap-pad': `${captionPad}px` }"
     type="button"
     :aria-label="ariaLabel"
@@ -40,9 +40,19 @@
       ></span>
     </template>
 
-    <template v-if="cover">
-      <span ref="photoEl" class="diary-print__photo">
+    <template v-if="hasImage">
+      <span ref="photoEl" class="diary-print__photo" :style="ratioStyle || undefined">
+        <ProgressiveImage
+          v-if="ratioStyle"
+          class="diary-print__media"
+          :src="originalCover || diary.coverThumb"
+          :thumb="diary.coverThumb"
+          :alt="title"
+          :loading="index === 0 ? 'eager' : 'lazy'"
+          :fetchpriority="index === 0 ? 'high' : undefined"
+        />
         <img
+          v-else
           class="diary-print__img"
           :src="cover"
           :alt="title"
@@ -83,8 +93,10 @@
 <script setup>
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ProgressiveImage from '@/components/ui/ProgressiveImage.vue'
 import { formatDateLong, formatDateMD } from '@/utils/date'
 import {
+  diaryAspect,
   diaryCaptionPad,
   diaryCardTilt,
   diaryCover,
@@ -98,7 +110,7 @@ const props = defineProps({
   diary: { type: Object, required: true },
   /** 当前页内的展示序号：0 是第一张，负责 LCP 的 eager/high */
   index: { type: Number, default: 0 },
-  /** 横图大跨度卡传 true，改用原图防止 400px 缩略图拉大发糊 */
+  /** 保留兼容父组件传参；现在有宽高比例的卡片统一先出缩略图再渐进拉原图 */
   preferOriginal: { type: Boolean, default: false }
 })
 
@@ -108,7 +120,13 @@ const rootEl = ref(null)
 const photoEl = ref(null)
 
 const title = computed(() => diaryTitle(props.diary))
+const originalCover = computed(() => (props.diary.images && props.diary.images[0]) || '')
 const cover = computed(() => diaryCover(props.diary, props.preferOriginal))
+const hasImage = computed(() => Boolean(originalCover.value || props.diary.coverThumb))
+const ratioStyle = computed(() => {
+  const aspect = diaryAspect(props.diary)
+  return aspect ? { aspectRatio: String(aspect) } : null
+})
 const excerpt = computed(() => diaryExcerpt(props.diary, 80))
 const dateMD = computed(() => formatDateMD(props.diary.created_at))
 const ariaLabel = computed(() => `${formatDateLong(props.diary.created_at)}，${title.value}`)
@@ -236,14 +254,20 @@ function handleClick() {
   background: rgba(var(--color-primary-rgb), 0.08);
 }
 
+.diary-print__media {
+  transition: transform 0.5s var(--ease-standard);
+}
+
 .diary-print__img {
   display: block;
   width: 100%;
   height: auto;
-  /* 不裁切：高度随图片自身比例；加载前由 HTML width/height 属性按真实比例预留 */
+  /* 仅作缺失宽高老数据的流式退化，不裁切 */
   transition: transform 0.5s var(--ease-standard);
 }
 
+.diary-print:hover .diary-print__media,
+.diary-print:focus-visible .diary-print__media,
 .diary-print:hover .diary-print__img,
 .diary-print:focus-visible .diary-print__img {
   transform: scale(1.035);
@@ -379,6 +403,7 @@ function handleClick() {
 
 @media (prefers-reduced-motion: reduce) {
   .diary-print,
+  .diary-print__media,
   .diary-print__img,
   .diary-print__hint {
     transition: none;
@@ -389,6 +414,8 @@ function handleClick() {
     transform: rotate(var(--tilt, 0deg));
   }
 
+  .diary-print:hover .diary-print__media,
+  .diary-print:focus-visible .diary-print__media,
   .diary-print:hover .diary-print__img,
   .diary-print:focus-visible .diary-print__img {
     transform: none;
