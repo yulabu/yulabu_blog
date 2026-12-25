@@ -115,8 +115,8 @@ const layerState = reactive({
 })
 
 const CACHE_HIT_MS = 40
-const FADE_MS = 760
-const INSTANT_MS = 220
+const FADE_DONE_MS = 1130
+const INSTANT_DONE_MS = 500
 const hideTimers = { day: 0, night: 0 }
 const pendingUrls = { day: '', night: '' }
 let idleWarmId = 0
@@ -155,13 +155,16 @@ function loadCoverLayer(side) {
     const instant = performance.now() - start <= CACHE_HIT_MS
     state.instant = instant
     state.src = url
+    // 双 rAF：确保浏览器先提交初始透明+轻糊帧，再触发过渡（不吞动画）
     requestAnimationFrame(() => {
-      if (unmounted || pendingUrls[side] !== url || state.src !== url) return
-      state.ready = true
-      const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_MS : FADE_MS)
-      hideTimers[side] = window.setTimeout(() => {
-        if (!unmounted && pendingUrls[side] === url && state.src === url) state.done = true
-      }, delay)
+      requestAnimationFrame(() => {
+        if (unmounted || pendingUrls[side] !== url || state.src !== url) return
+        state.ready = true
+        const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
+        hideTimers[side] = window.setTimeout(() => {
+          if (!unmounted && pendingUrls[side] === url && state.src === url) state.done = true
+        }, delay)
+      })
     })
   }
 
@@ -392,25 +395,36 @@ onUnmounted(() => {
   object-fit: cover;
   object-position: center 48%;
   opacity: 0;
-  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: blur(10px);
+  transition:
+    opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.05s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cover-hi.is-instant {
-  transition: opacity 0.18s ease;
+  filter: blur(4px);
+  transition:
+    opacity 0.42s ease-out,
+    filter 0.42s ease-out;
 }
 
 .cover-hi.is-ready {
   opacity: 1;
+  filter: blur(0px);
 }
 
 .cover-layer--night .cover-hi {
   object-position: center 55%;
 }
 
-/* 高清图浮现完毕后卸掉模糊层，减少常驻合成开销 */
+/* 高清图浮现完毕后卸掉模糊层并清掉 filter，零常驻合成开销 */
 .cover-layer.is-hi-done .cover-lqip {
   opacity: 0;
   visibility: hidden;
+  filter: none;
+}
+
+.cover-layer.is-hi-done .cover-hi {
   filter: none;
 }
 
@@ -804,6 +818,10 @@ onUnmounted(() => {
   .cover-glow,
   .cover-theme__icon {
     transition: none;
+  }
+
+  .cover-hi.is-ready {
+    filter: none;
   }
 
   .cover-layer__media,

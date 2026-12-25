@@ -39,11 +39,11 @@ const lqipVars = [
 </div>
 
 <script>
-  // 只首屏加载当前主题高清图（decode 后柔和淡入），空闲后再预热另一主题图层
+  // 只首屏加载当前主题高清图（decode 后柔和对焦浮现），空闲后再预热另一主题图层
   (() => {
     const CACHE_HIT_MS = 40
-    const FADE_MS = 760
-    const INSTANT_MS = 220
+    const FADE_DONE_MS = 1130
+    const INSTANT_DONE_MS = 500
 
     const loadLayer = (isInactive = false) => {
       const root = document.querySelector('.site-scene') as HTMLElement | null
@@ -63,6 +63,8 @@ const lqipVars = [
       if (!url || layer.dataset.hiUrl === url) return
 
       layer.dataset.hiUrl = url
+      layer.classList.remove('is-hi-done')
+      hi.classList.remove('is-ready', 'is-instant')
       const start = performance.now()
       const img = new Image()
       img.decoding = 'async'
@@ -74,15 +76,18 @@ const lqipVars = [
         hi.style.backgroundImage = `url("${url}")`
         if (instant) hi.classList.add('is-instant')
         else hi.classList.remove('is-instant')
+        // 双 rAF：确保浏览器先提交初始透明+轻糊帧，再触发过渡（不吞动画）
         requestAnimationFrame(() => {
-          if (layer.dataset.hiUrl !== url) return
-          hi.classList.add('is-ready')
-          const hideDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 0
-            : (instant ? INSTANT_MS : FADE_MS)
-          globalThis.setTimeout(() => {
-            if (layer.dataset.hiUrl === url) layer.classList.add('is-hi-done')
-          }, hideDelay)
+          requestAnimationFrame(() => {
+            if (layer.dataset.hiUrl !== url) return
+            hi.classList.add('is-ready')
+            const hideDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 0
+              : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
+            globalThis.setTimeout(() => {
+              if (layer.dataset.hiUrl === url) layer.classList.add('is-hi-done')
+            }, hideDelay)
+          })
         })
       }
 
@@ -210,21 +215,32 @@ const lqipVars = [
 
   .site-scene__hi {
     opacity: 0;
-    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    filter: blur(10px);
+    transition:
+      opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 1.05s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .site-scene__hi.is-instant {
-    transition: opacity 0.18s ease;
+    filter: blur(4px);
+    transition:
+      opacity 0.42s ease-out,
+      filter 0.42s ease-out;
   }
 
   .site-scene__hi.is-ready {
     opacity: 1;
+    filter: blur(0px);
   }
 
-  /* 高清层浮现完毕后隐藏模糊占位，卸掉 blur(18px) 合成层开销 */
+  /* 高清层浮现完毕后隐藏模糊占位并清掉 filter，零常驻合成开销 */
   .site-scene__layer.is-hi-done .site-scene__lqip {
     opacity: 0;
     visibility: hidden;
+    filter: none;
+  }
+
+  .site-scene__layer.is-hi-done .site-scene__hi {
     filter: none;
   }
 
@@ -297,6 +313,10 @@ const lqipVars = [
     .site-scene__hi,
     .site-scene::before {
       transition: none;
+    }
+
+    .site-scene__hi.is-ready {
+      filter: none;
     }
   }
 </style>
