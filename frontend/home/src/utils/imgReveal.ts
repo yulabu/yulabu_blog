@@ -12,8 +12,7 @@ const IMG_SELECTOR = [
   '.home-aside__photo img',
   '.home-aside__col img',
   '.cd-case__art-frame img',
-  '.search-item__thumb img',
-  '.post-prose .md-editor-preview img'
+  '.search-item__thumb img'
 ].join(',')
 
 const bound = new WeakSet<HTMLImageElement>()

@@ -28,7 +28,7 @@
     <div class="article-layout">
       <main class="main-content">
         <article class="article-sheet">
-          <div class="post-prose" :class="{ 'hide-lead-title': hideLeadTitle }">
+          <div ref="proseEl" class="post-prose" :class="{ 'hide-lead-title': hideLeadTitle }">
             <MdPreview
               :modelValue="post.content"
               :theme="mdTheme"
@@ -200,6 +200,7 @@ import { useToast } from '@/stores/toast'
 import { useUiStore } from '@/stores/ui'
 import { copyText } from '@/composables/useClipboard'
 import { markPostSplash } from '@/utils/postSplash'
+import { initProseImgEnhance } from '@/utils/proseImgEnhance'
 import CategoryChip from '@/components/ui/CategoryChip.vue'
 import GiscusComments from '@/components/post/GiscusComments.vue'
 
@@ -396,8 +397,14 @@ watch(catalog, async () => {
   syncActiveHeading()
 })
 
+const proseEl = ref(null)
+let cleanupProseImg = null
+
 onMounted(() => {
   syncMdTheme()
+  if (proseEl.value) {
+    cleanupProseImg = initProseImgEnhance(proseEl.value)
+  }
   // 访问计数只在浏览器端记录（fire & forget，静默失败不影响读者体验）
   recordPostView(props.postId).catch(() => {})
   if (!props.initialPost) fetchPost()
@@ -407,6 +414,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (cleanupProseImg) {
+    cleanupProseImg()
+    cleanupProseImg = null
+  }
   window.removeEventListener('scroll', onScroll)
   if (rafId) window.cancelAnimationFrame(rafId)
   rafId = 0
@@ -794,6 +805,106 @@ onUnmounted(() => {
 
 .post-prose :deep(.md-editor-preview img) {
   border-radius: var(--radius-media);
+}
+
+/* 正文图片渐进式柔焦占位（由 utils/proseImgEnhance.ts 原地包裹，保留点击放大预览） */
+.post-prose :deep(.prose-img-frame) {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  margin: 14px auto;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+}
+
+.post-prose :deep(.prose-img-frame.is-placeholder) {
+  width: 100%;
+  min-height: 140px;
+  background: rgba(var(--color-primary-rgb), 0.06);
+}
+
+.post-prose :deep(.prose-img-frame.is-thumb-only) {
+  width: 100%;
+  background: rgba(var(--color-primary-rgb), 0.06);
+}
+
+.post-prose :deep(.prose-img-thumb) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  border-radius: 0;
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(1.04);
+  transition: opacity 0.25s ease, filter 0.35s ease, transform 0.35s ease;
+  pointer-events: none;
+}
+
+.post-prose :deep(.prose-img-thumb.is-ready) {
+  opacity: 1;
+}
+
+.post-prose :deep(.prose-img-frame.is-hi-failed .prose-img-thumb) {
+  filter: none;
+  transform: none;
+}
+
+.post-prose :deep(.prose-img-frame.is-hi-done .prose-img-thumb) {
+  opacity: 0;
+  filter: none;
+  transform: none;
+}
+
+.post-prose :deep(.prose-img-frame > .prose-img-hi) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  opacity: 0;
+  filter: blur(6px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.post-prose :deep(.prose-img-frame > .prose-img-hi.is-instant) {
+  filter: blur(3px);
+  transition:
+    opacity 0.28s ease-out,
+    filter 0.28s ease-out;
+}
+
+.post-prose :deep(.prose-img-frame > .prose-img-hi.is-ready) {
+  opacity: 1;
+  filter: blur(0px);
+}
+
+.post-prose :deep(.prose-img-frame.is-hi-done > .prose-img-hi) {
+  position: relative;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  object-fit: initial;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-prose :deep(.prose-img-thumb),
+  .post-prose :deep(.prose-img-frame > .prose-img-hi) {
+    transition: none;
+  }
+
+  .post-prose :deep(.prose-img-frame > .prose-img-hi.is-ready) {
+    filter: none;
+  }
 }
 
 .post-prose :deep(.md-editor-preview figure) {
