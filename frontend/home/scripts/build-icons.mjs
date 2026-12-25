@@ -20,7 +20,7 @@ const ICONS = {
     'schedule-outline', 'arrow-forward-rounded',
     // Navbar / 目录 / 导航树（2026-11）
     'search', 'menu', 'dark-mode', 'light-mode',
-    'grid-view', 'home-outline', 'photo-library-outline', 'sports-esports', 'tv', 'radio',
+    'grid-view', 'home-outline', 'photo-library-outline', 'tv', 'radio',
     'archive-outline',
     // 快捷栏 / 随机阅读 / 文章页目录
     'arrow-upward', 'shuffle', 'format-list-bulleted',

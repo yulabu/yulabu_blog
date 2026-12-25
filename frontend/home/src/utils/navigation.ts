@@ -17,7 +17,7 @@
  *
  * 当前分组：
  *   博客（独立叶子，/blog = 原首页内容；首页 / 为独立整屏封面，不走站内导航树）
- *   日常（eco）：记忆画廊 /diary、游戏记录 /games、看片记录 /anime、音乐电台 /radio
+ *   日常（eco）：记忆画廊 /diary、看片记录 /anime、音乐电台 /radio
  *   文章（article）：归档 /archive、专栏 /columns
  *   关于（person）：关于我 /about、友链 /friends
  *
@@ -74,19 +74,13 @@ export const NAV: readonly NavNode[] = [
     label: '日常',
     en: 'Daily',
     icon: 'material-symbols:eco',
-    match: ['/diary', '/games', '/anime', '/radio'],
+    match: ['/diary', '/anime', '/radio'],
     items: [
       {
         key: 'diary',
         label: '记忆画廊',
         href: '/diary',
         icon: 'material-symbols:photo-library-outline',
-      },
-      {
-        key: 'games',
-        label: '游戏记录',
-        href: '/games',
-        icon: 'material-symbols:sports-esports',
       },
       {
         key: 'anime',
