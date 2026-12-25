@@ -58,29 +58,81 @@
   }
 }
 
-/* ---------- 字体加载防跳变（背景永远立刻展示，仅文字在就绪后柔和显露） ---------- */
-html.fonts-loading .cover-center,
-html.fonts-loading .cover-top {
+/* ---------- 首屏 4 拍递进编排（Stage 0 背景LQIP -> 1 高清背景 -> 2 装饰与导航 -> 3 内容模块） ----------
+ * 背景层永远立刻可见；未设 data-stage（无 JS）时全部默认可见。 */
+html[data-stage='0'] .cover-top,
+html[data-stage='1'] .cover-top,
+html[data-stage='0'] .cover-fireflies,
+html[data-stage='1'] .cover-fireflies {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+html[data-stage='0'] .cover-fireflies,
+html[data-stage='1'] .cover-fireflies {
+  transform: none;
+}
+
+html[data-stage='2'] .cover-top,
+html[data-stage='3'] .cover-top {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-stage='2'] .cover-fireflies,
+html[data-stage='3'] .cover-fireflies {
+  opacity: 1;
+  transition: opacity 0.7s ease;
+}
+
+html[data-stage='0'] .cover-center,
+html[data-stage='1'] .cover-center,
+html[data-stage='2'] .cover-center {
   opacity: 0;
 }
 
-html.fonts-ready .cover-center,
-html.fonts-ready .cover-top {
+html[data-stage='3'] .cover-center {
   opacity: 1;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html.fonts-loading main,
-html.fonts-loading .page-frame__head,
-html.fonts-loading .navbar {
+html[data-stage='0'] .navbar,
+html[data-stage='1'] .navbar,
+html[data-stage='0'] .page-head,
+html[data-stage='1'] .page-head,
+html[data-stage='0'] .site-rail,
+html[data-stage='1'] .site-rail {
   opacity: 0;
+  transform: translateY(8px);
 }
 
-html.fonts-ready main,
-html.fonts-ready .page-frame__head,
-html.fonts-ready .navbar {
+html[data-stage='2'] .navbar,
+html[data-stage='3'] .navbar,
+html[data-stage='2'] .page-head,
+html[data-stage='3'] .page-head,
+html[data-stage='2'] .site-rail,
+html[data-stage='3'] .site-rail {
   opacity: 1;
-  transition: opacity 0.24s ease;
+  transform: translateY(0);
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-stage='0'] main,
+html[data-stage='1'] main,
+html[data-stage='2'] main,
+html[data-stage='0'] .site-footer,
+html[data-stage='1'] .site-footer,
+html[data-stage='2'] .site-footer {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+html[data-stage='3'] main,
+html[data-stage='3'] .site-footer {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1), transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- 内容图片未加载完先转圈，就绪后柔和淡入 ---------- */
@@ -121,11 +173,19 @@ img[data-img-state='loaded'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.fonts-ready .cover-center,
-  html.fonts-ready .cover-top,
-  html.fonts-ready main,
-  html.fonts-ready .page-frame__head,
-  html.fonts-ready .navbar,
+  html[data-stage='2'] .cover-top,
+  html[data-stage='3'] .cover-top,
+  html[data-stage='2'] .cover-fireflies,
+  html[data-stage='3'] .cover-fireflies,
+  html[data-stage='3'] .cover-center,
+  html[data-stage='2'] .navbar,
+  html[data-stage='3'] .navbar,
+  html[data-stage='2'] .page-head,
+  html[data-stage='3'] .page-head,
+  html[data-stage='2'] .site-rail,
+  html[data-stage='3'] .site-rail,
+  html[data-stage='3'] main,
+  html[data-stage='3'] .site-footer,
   img[data-img-state='loaded'] {
     transition: none;
   }

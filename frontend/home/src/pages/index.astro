@@ -63,7 +63,22 @@ const fontCssUrls = [fontRegularCss]
       })()
       ;(function () {
         var root = document.documentElement
-        if (!document.fonts || !document.fonts.load) return
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (reduce) {
+          root.dataset.stage = '3'
+        } else {
+          root.dataset.stage = '0'
+        }
+        window.setTimeout(function () {
+          root.classList.remove('fonts-loading')
+          root.classList.add('fonts-ready')
+          root.dataset.stage = '3'
+          window.__yulabuBootDone = true
+        }, 3200)
+        if (!document.fonts || !document.fonts.load) {
+          root.classList.add('fonts-ready')
+          return
+        }
         root.classList.add('fonts-loading')
         var done = false
         var reveal = function () {
@@ -94,7 +109,9 @@ const fontCssUrls = [fontRegularCss]
     <script>
       import { useAnimatedCursor } from '@/composables/useAnimatedCursor'
       import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
+      import { initBootStage } from '@/utils/bootStage'
       const cursor = useAnimatedCursor()
+      initBootStage()
       cursor.armCursors()
       initPageRevealLinks()
       playPageRevealArrival()

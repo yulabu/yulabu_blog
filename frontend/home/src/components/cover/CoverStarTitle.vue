@@ -13,6 +13,7 @@
 
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import { whenBootStageAtLeast } from '@/utils/bootStage'
 
 const TITLE = 'Yulabu'
 const canvasEl = ref(null)
@@ -48,6 +49,7 @@ let lastW = 0
 let lastH = 0
 let canvasDpr = 1
 let titleFontSize = 100
+let stopStageWait = null
 
 function makeSprite(theme, lit = false) {
   const size = 64
@@ -384,7 +386,10 @@ onMounted(async () => {
 
   lastW = canvas.getBoundingClientRect().width
   lastH = canvas.getBoundingClientRect().height
-  initParticles()
+  // 等首屏编排进入第 3 拍再启动星屑汇聚，避免在透明容器里提前聚完
+  stopStageWait = whenBootStageAtLeast(3, () => {
+    if (canvasEl.value) initParticles()
+  })
 
   window.addEventListener('pointermove', updatePointer, { passive: true })
   document.documentElement.addEventListener('pointerleave', clearPointer)
@@ -396,6 +401,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  stopStageWait?.()
+  stopStageWait = null
   if (rafId) cancelAnimationFrame(rafId)
   if (resizeTimer) clearTimeout(resizeTimer)
   window.removeEventListener('pointermove', updatePointer)

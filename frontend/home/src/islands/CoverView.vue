@@ -91,6 +91,7 @@ import { useUiStore } from '@/stores/ui'
 import { useAutoTheme } from '@/composables/useAutoTheme'
 import { NAV, isNavGroup } from '@/utils/navigation'
 import { BACKDROP_LQIP } from '@/utils/backdropLqip'
+import { markBackdropStarted } from '@/utils/bootStage'
 import dayDesktopMeta from '@/assets/img/cover/cover-day-desktop.webp'
 import dayMobileMeta from '@/assets/img/cover/cover-day-mobile.webp'
 import nightDesktopMeta from '@/assets/img/banner2.webp'
@@ -160,6 +161,7 @@ function loadCoverLayer(side) {
       requestAnimationFrame(() => {
         if (unmounted || pendingUrls[side] !== url || state.src !== url) return
         state.ready = true
+        markBackdropStarted()
         const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
         hideTimers[side] = window.setTimeout(() => {
           if (!unmounted && pendingUrls[side] === url && state.src === url) state.done = true
@@ -181,8 +183,9 @@ function loadCoverLayer(side) {
   } else {
     img.addEventListener('load', decodeReady, { once: true })
     img.addEventListener('error', () => {
-      // 失败保留柔和 LQIP 兜底，清标记方便后续重试
+      // 失败保留柔和 LQIP 兜底，清标记方便后续重试，同时放行后续入场拍
       if (pendingUrls[side] === url) pendingUrls[side] = ''
+      markBackdropStarted()
     }, { once: true })
   }
 }

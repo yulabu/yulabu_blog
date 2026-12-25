@@ -97,7 +97,23 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       }
       function gateFonts() {
         var root = document.documentElement
-        if (!document.fonts || !document.fonts.ready) return
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (window.__yulabuBootDone || reduce) {
+          root.dataset.stage = '3'
+        } else if (!root.dataset.stage) {
+          root.dataset.stage = '0'
+        }
+        // JS 异常/极端弱网的终极兜底：3.2s 后无论如何显示页面
+        window.setTimeout(function () {
+          root.classList.remove('fonts-loading')
+          root.classList.add('fonts-ready')
+          root.dataset.stage = '3'
+          window.__yulabuBootDone = true
+        }, 3200)
+        if (!document.fonts || !document.fonts.ready) {
+          root.classList.add('fonts-ready')
+          return
+        }
         root.classList.add('fonts-loading')
         var done = false
         var reveal = function () {
@@ -117,9 +133,15 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
         Promise.all(waits).then(reveal).catch(reveal)
         window.setTimeout(reveal, 2200)
       }
+      function syncBootStage() {
+        if (window.__yulabuBootDone) document.documentElement.dataset.stage = '3'
+      }
       applyClientState()
       gateFonts()
-      document.addEventListener('astro:after-swap', applyClientState)
+      document.addEventListener('astro:after-swap', function () {
+        applyClientState()
+        syncBootStage()
+      })
     </script>
     <PageRevealHead />
     {/* fallback=swap：不支持 View Transitions 的浏览器直接换页 */}
@@ -164,10 +186,14 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
       import { initScrollReveal } from '@/utils/scrollReveal'
       import { initPageRevealLinks, playPageRevealArrival } from '@/utils/pageReveal'
       import { initImgReveal } from '@/utils/imgReveal'
+      import { initBootStage, markBackdropStarted } from '@/utils/bootStage'
 
       const cursor = useAnimatedCursor()
       const autoTheme = useAutoTheme()
 
+      // 无固定风景底图的沉浸页（如电台）立即放行背景拍
+      if (!document.querySelector('.site-scene')) markBackdropStarted()
+      initBootStage()
       initPageRevealLinks()
       playPageRevealArrival()
       initInnerPageTransition()

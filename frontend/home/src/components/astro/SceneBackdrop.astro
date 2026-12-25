@@ -39,6 +39,8 @@ const lqipVars = [
 </div>
 
 <script>
+  import { markBackdropStarted } from '@/utils/bootStage'
+
   // 只首屏加载当前主题高清图（decode 后柔和对焦浮现），空闲后再预热另一主题图层
   (() => {
     const CACHE_HIT_MS = 40
@@ -81,6 +83,7 @@ const lqipVars = [
           requestAnimationFrame(() => {
             if (layer.dataset.hiUrl !== url) return
             hi.classList.add('is-ready')
+            if (!isInactive) markBackdropStarted()
             const hideDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
               ? 0
               : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
@@ -104,8 +107,9 @@ const lqipVars = [
       } else {
         img.addEventListener('load', decodeReady, { once: true })
         img.addEventListener('error', () => {
-          // 加载失败保留柔和 LQIP 兜底，清标记方便后续重试
+          // 加载失败保留柔和 LQIP 兜底，清标记方便后续重试，同时放行后续入场拍
           if (layer.dataset.hiUrl === url) delete layer.dataset.hiUrl
+          if (!isInactive) markBackdropStarted()
         }, { once: true })
       }
     }
