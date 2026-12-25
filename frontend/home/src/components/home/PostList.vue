@@ -50,15 +50,14 @@
         @click="markPostSplash(post)"
       >
         <div class="post-thumb" :class="{ 'is-empty': !post.cover }">
-          <img
+          <ProgressiveImage
             v-if="post.cover"
-            :src="post.coverThumb || post.cover"
-            :srcset="compactSrcset(post)"
-            :sizes="COMPACT_SIZES"
+            class="post-thumb__media"
+            :src="post.cover"
+            :thumb="post.coverThumb"
             :alt="post.title"
             :loading="index === 0 ? 'eager' : 'lazy'"
             :fetchpriority="index === 0 ? 'high' : undefined"
-            decoding="async"
           />
           <AppIcon v-else icon="material-symbols:article-outline" class="post-thumb__empty-icon" />
         </div>
@@ -98,14 +97,8 @@ import { markPostSplash } from '@/utils/postSplash'
 import { createSilentSync, listFingerprint } from '@/utils/liveData'
 import ContentState from '@/components/ui/ContentState.vue'
 import Pagination from '@/components/ui/Pagination.vue'
+import ProgressiveImage from '@/components/ui/ProgressiveImage.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
-
-// 小卡封面的原图/缩略图二选一：桌面缩略图 176px、手机 112px，按 DPR 自选
-const COMPACT_SIZES = '(max-width: 768px) 112px, 176px'
-function compactSrcset(post) {
-  if (!post.coverThumb || post.coverThumb === post.cover) return undefined
-  return `${post.coverThumb} 400w, ${post.cover} 1600w`
-}
 
 const props = defineProps({
   categoryId: {
@@ -407,15 +400,11 @@ watch(() => props.categoryId, () => {
   justify-content: center;
 }
 
-.post-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  color: transparent;
+.post-thumb__media {
   transition: transform 0.6s var(--ease-standard);
 }
 
-.post-card:hover .post-thumb img {
+.post-card:hover .post-thumb__media {
   transform: scale(1.06);
 }
 
@@ -511,7 +500,7 @@ watch(() => props.categoryId, () => {
   }
 
   .post-card,
-  .post-thumb img,
+  .post-thumb__media,
   .post-title {
     transition: none;
   }
@@ -520,7 +509,7 @@ watch(() => props.categoryId, () => {
     transform: none;
   }
 
-  .post-card:hover .post-thumb img {
+  .post-card:hover .post-thumb__media {
     transform: none;
   }
 }

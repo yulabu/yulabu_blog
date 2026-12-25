@@ -31,8 +31,8 @@ function markDone(img: HTMLImageElement, state: 'loaded' | 'error') {
 }
 
 function trackImage(img: HTMLImageElement) {
-  // 跳过装饰性虚化背景图
-  if (img.getAttribute('aria-hidden') === 'true') return
+  // 跳过装饰性虚化背景图与自带状态机的渐进式图片（ProgressiveImage.vue）
+  if (img.getAttribute('aria-hidden') === 'true' || img.dataset.progressive === '1') return
   if (bound.has(img)) {
     // 已绑定但因 src 变化重新进入加载
     if (!img.complete) {
