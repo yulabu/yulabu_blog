@@ -7,7 +7,6 @@ const PAGE_REVEAL_KEY = 'yulabu:page-reveal'
 const REVEAL_MAX_AGE = 15000
 const EXIT_DURATION = 300
 const ENTRY_DURATION = 650
-const READY_MAX_WAIT = 450
 const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
 
 /**
@@ -185,26 +184,7 @@ function resetRevealState(): void {
   if (win) delete win.__yulabuPageReveal
 }
 
-function findHeroImage(): HTMLImageElement | null {
-  const coverLayer = document.querySelector('.cover-layer')
-  if (coverLayer) {
-    const theme = document.documentElement.dataset.theme
-    return document.querySelector<HTMLImageElement>(
-      theme === 'dark' ? '.cover-layer--night img' : '.cover-layer--day img'
-    )
-  }
-  const theme = document.documentElement.dataset.theme
-  const scene = document.querySelector<HTMLElement>(
-    theme === 'dark' ? '.site-scene__layer--dark' : '.site-scene__layer--light'
-  ) || document.querySelector<HTMLElement>('.site-scene')
-  if (!scene) return null
-  const match = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(scene).backgroundImage)
-  if (!match?.[1]) return null
-  const img = new Image()
-  img.src = match[1]
-  return img
-}
-
+// 秒切优先：背景已有首帧直出的 LQIP 模糊底图兜底，波浪不再卡等高清图解码
 async function waitForPageReady(): Promise<void> {
   if (document.readyState === 'loading') {
     await new Promise<void>((resolve) => {
@@ -213,12 +193,6 @@ async function waitForPageReady(): Promise<void> {
   }
   await Promise.race([nextFrame(), wait(200)])
   await Promise.race([nextFrame(), wait(200)])
-  const waits: Promise<unknown>[] = []
-  const hero = findHeroImage()
-  if (hero) {
-    waits.push(hero.decode ? hero.decode().catch(() => {}) : Promise.resolve())
-  }
-  if (waits.length) await Promise.race([Promise.all(waits), wait(READY_MAX_WAIT)])
 }
 
 function playExit(x: number, y: number): Promise<void> {

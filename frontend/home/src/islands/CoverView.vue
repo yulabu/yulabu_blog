@@ -5,18 +5,32 @@
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
   >
-    <div class="cover-bg" aria-hidden="true">
-      <div class="cover-layer cover-layer--day">
-        <picture>
-          <source media="(max-width: 768px)" :srcset="dayMobile" />
-          <img :src="dayDesktop" alt="" decoding="async" fetchpriority="high" />
-        </picture>
+    <div class="cover-bg" :style="coverLqipStyle" aria-hidden="true">
+      <div class="cover-layer cover-layer--day" :class="{ 'is-hi-done': layerState.day.done }">
+        <div class="cover-layer__media">
+          <div class="cover-lqip cover-lqip--day"></div>
+          <img
+            v-if="layerState.day.src"
+            class="cover-hi"
+            :class="{ 'is-ready': layerState.day.ready, 'is-instant': layerState.day.instant }"
+            :src="layerState.day.src"
+            alt=""
+            decoding="async"
+          />
+        </div>
       </div>
-      <div class="cover-layer cover-layer--night">
-        <picture>
-          <source media="(max-width: 768px)" :srcset="nightMobile" />
-          <img :src="nightDesktop" alt="" decoding="async" />
-        </picture>
+      <div class="cover-layer cover-layer--night" :class="{ 'is-hi-done': layerState.night.done }">
+        <div class="cover-layer__media">
+          <div class="cover-lqip cover-lqip--night"></div>
+          <img
+            v-if="layerState.night.src"
+            class="cover-hi"
+            :class="{ 'is-ready': layerState.night.ready, 'is-instant': layerState.night.instant }"
+            :src="layerState.night.src"
+            alt=""
+            decoding="async"
+          />
+        </div>
       </div>
     </div>
 
@@ -70,12 +84,13 @@
  * 亮色主题显示白天图、暗色主题显示夜晚图；主题首次访问按本地时间 06:00–18:00 自动定，
  * 手动点过主题开关后以手动为准。交互只保留视差/柔光、萤火虫；导航切页走全站换页幕布。
  */
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import CoverStarTitle from '@/components/cover/CoverStarTitle.vue'
 import { useUiStore } from '@/stores/ui'
 import { useAutoTheme } from '@/composables/useAutoTheme'
 import { NAV, isNavGroup } from '@/utils/navigation'
+import { BACKDROP_LQIP } from '@/utils/backdropLqip'
 import dayDesktopMeta from '@/assets/img/cover/cover-day-desktop.webp'
 import dayMobileMeta from '@/assets/img/cover/cover-day-mobile.webp'
 import nightDesktopMeta from '@/assets/img/banner2.webp'
@@ -85,6 +100,94 @@ const dayDesktop = dayDesktopMeta.src
 const dayMobile = dayMobileMeta.src
 const nightDesktop = nightDesktopMeta.src
 const nightMobile = nightMobileMeta.src
+
+// SSR 首帧直出 32px LQIP 模糊底图，不等 JS 即有光影兜底
+const coverLqipStyle = {
+  '--cover-lqip-day-desktop': `url("${BACKDROP_LQIP.coverDayDesktop}")`,
+  '--cover-lqip-day-mobile': `url("${BACKDROP_LQIP.coverDayMobile}")`,
+  '--cover-lqip-night-desktop': `url("${BACKDROP_LQIP.coverNightDesktop}")`,
+  '--cover-lqip-night-mobile': `url("${BACKDROP_LQIP.coverNightMobile}")`
+}
+
+const layerState = reactive({
+  day: { src: '', ready: false, instant: false, done: false },
+  night: { src: '', ready: false, instant: false, done: false }
+})
+
+const CACHE_HIT_MS = 40
+const FADE_MS = 760
+const INSTANT_MS = 220
+const hideTimers = { day: 0, night: 0 }
+const pendingUrls = { day: '', night: '' }
+let idleWarmId = 0
+let mediaQuery = null
+let unmounted = false
+
+function pickCoverUrl(side, isMobile) {
+  if (side === 'night') return isMobile ? nightMobile : nightDesktop
+  return isMobile ? dayMobile : dayDesktop
+}
+
+function loadCoverLayer(side) {
+  if (typeof window === 'undefined' || unmounted) return
+  const isMobile = window.matchMedia('(max-width: 768px)').matches
+  const url = pickCoverUrl(side, isMobile)
+  const state = layerState[side]
+  if (pendingUrls[side] === url || (state.src === url && state.ready)) return
+
+  pendingUrls[side] = url
+  state.src = ''
+  state.ready = false
+  state.instant = false
+  state.done = false
+  if (hideTimers[side]) {
+    window.clearTimeout(hideTimers[side])
+    hideTimers[side] = 0
+  }
+
+  const start = performance.now()
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = url
+
+  const reveal = () => {
+    if (unmounted || pendingUrls[side] !== url) return
+    const instant = performance.now() - start <= CACHE_HIT_MS
+    state.instant = instant
+    state.src = url
+    requestAnimationFrame(() => {
+      if (unmounted || pendingUrls[side] !== url || state.src !== url) return
+      state.ready = true
+      const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_MS : FADE_MS)
+      hideTimers[side] = window.setTimeout(() => {
+        if (!unmounted && pendingUrls[side] === url && state.src === url) state.done = true
+      }, delay)
+    })
+  }
+
+  const decodeReady = () => {
+    if (typeof img.decode === 'function') {
+      img.decode().then(reveal).catch(reveal)
+    } else {
+      reveal()
+    }
+  }
+
+  if (img.complete && img.naturalWidth > 0) {
+    decodeReady()
+  } else {
+    img.addEventListener('load', decodeReady, { once: true })
+    img.addEventListener('error', () => {
+      // 失败保留柔和 LQIP 兜底，清标记方便后续重试
+      if (pendingUrls[side] === url) pendingUrls[side] = ''
+    }, { once: true })
+  }
+}
+
+function onMediaChange() {
+  const isDark = document.documentElement.dataset.theme === 'dark'
+  loadCoverLayer(isDark ? 'night' : 'day')
+}
 
 // 导航树是唯一出处；分组没有落地页，取第一个可用子项作为封面上的直链。
 // 当前映射：博客 → /blog、日常 → /diary、文章 → /archive、关于 → /about。
@@ -172,13 +275,49 @@ function onPointerLeave() {
 }
 
 onMounted(() => {
+  unmounted = false
   // 内联脚本已在首帧前写入主题；这里负责页面开着时跨过 06:00/18:00 的自动切换
   autoTheme.start()
+  const isDark = document.documentElement.dataset.theme === 'dark'
+  const initialSide = isDark ? 'night' : 'day'
+  const otherSide = isDark ? 'day' : 'night'
+  loadCoverLayer(initialSide)
+
+  mediaQuery = window.matchMedia('(max-width: 768px)')
+  if (mediaQuery.addEventListener) {
+    mediaQuery.addEventListener('change', onMediaChange)
+  }
+
+  const warmOther = () => loadCoverLayer(otherSide)
+  if ('requestIdleCallback' in window) {
+    idleWarmId = window.requestIdleCallback(warmOther, { timeout: 3000 })
+  } else {
+    idleWarmId = window.setTimeout(warmOther, 1600)
+  }
 })
 
+// 防止用户在空闲预热开始前就快速切昼夜
+watch(
+  () => uiStore.theme,
+  (next) => {
+    loadCoverLayer(next === 'dark' ? 'night' : 'day')
+  }
+)
+
 onUnmounted(() => {
+  unmounted = true
   autoTheme.stop()
   if (rafId) cancelAnimationFrame(rafId)
+  if (mediaQuery?.removeEventListener) {
+    mediaQuery.removeEventListener('change', onMediaChange)
+  }
+  if (idleWarmId) {
+    if ('cancelIdleCallback' in window) window.cancelIdleCallback(idleWarmId)
+    else window.clearTimeout(idleWarmId)
+    idleWarmId = 0
+  }
+  if (hideTimers.day) window.clearTimeout(hideTimers.day)
+  if (hideTimers.night) window.clearTimeout(hideTimers.night)
 })
 </script>
 
@@ -205,6 +344,7 @@ onUnmounted(() => {
 .cover-layer {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   opacity: 0;
   transition: opacity 1s ease;
 }
@@ -213,18 +353,65 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-.cover-layer img {
+/* 共同视差容器：保证模糊占位与高清图 100% 同步移动 */
+.cover-layer__media {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(calc(var(--mx) * -12px), calc(var(--my) * -8px), 0) scale(1.04);
+  will-change: transform;
+}
+
+.cover-lqip {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center 48%;
+  /* 放大 6% 吃掉模糊边缘，防止四周露出底色 */
+  filter: blur(18px);
+  transform: scale(1.06);
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
+.cover-lqip--day {
+  background-image: var(--cover-lqip-day-desktop);
+}
+
+.cover-lqip--night {
+  background-position: center 55%;
+  background-image: var(--cover-lqip-night-desktop);
+}
+
+.cover-hi {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 48%;
-  transform: translate3d(calc(var(--mx) * -12px), calc(var(--my) * -8px), 0) scale(1.04);
-  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cover-layer--night img {
+.cover-hi.is-instant {
+  transition: opacity 0.18s ease;
+}
+
+.cover-hi.is-ready {
+  opacity: 1;
+}
+
+.cover-layer--night .cover-hi {
   object-position: center 55%;
+}
+
+/* 高清图浮现完毕后卸掉模糊层，减少常驻合成开销 */
+.cover-layer.is-hi-done .cover-lqip {
+  opacity: 0;
+  visibility: hidden;
+  filter: none;
 }
 
 .cover-scrim {
@@ -572,11 +759,22 @@ onUnmounted(() => {
     height: 32px;
   }
 
-  .cover-layer img {
+  .cover-lqip,
+  .cover-hi {
+    background-position: center 45%;
     object-position: center 45%;
   }
 
-  .cover-layer--night img {
+  .cover-lqip--day {
+    background-image: var(--cover-lqip-day-mobile);
+  }
+
+  .cover-lqip--night {
+    background-position: center 50%;
+    background-image: var(--cover-lqip-night-mobile);
+  }
+
+  .cover-layer--night .cover-hi {
     object-position: center 50%;
   }
 
@@ -601,12 +799,14 @@ onUnmounted(() => {
   }
 
   .cover-layer,
+  .cover-lqip,
+  .cover-hi,
   .cover-glow,
   .cover-theme__icon {
     transition: none;
   }
 
-  .cover-layer img,
+  .cover-layer__media,
   .cover-center {
     transform: none;
   }

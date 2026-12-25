@@ -1,6 +1,7 @@
 ---
 /**
  * 全站固定风景底图：亮/暗跟随 html[data-theme]，手机与桌面用不同画幅。
+ * 首帧由 SSR 直出 32px LQIP 模糊底图兜底，高清图经 decode() 解码后再柔和淡入；
  * 亮/暗分两层独立叠加、只做 opacity 交叉淡入：避免手机端两张竖图宽高比不同
  * （1260×2256 vs 1891×4096）在 background-image 过渡时产生拉伸变形感。
  */
@@ -8,44 +9,118 @@ import townDay from '@/assets/img/scene/town-day.webp'
 import townNight from '@/assets/img/scene/town-night.webp'
 import coverDayMobile from '@/assets/img/cover/cover-day-mobile.webp'
 import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
+import { BACKDROP_LQIP } from '@/utils/backdropLqip'
+
+const lqipVars = [
+  `--scene-lqip-light-desktop: url("${BACKDROP_LQIP.townDay}")`,
+  `--scene-lqip-dark-desktop: url("${BACKDROP_LQIP.townNight}")`,
+  `--scene-lqip-light-mobile: url("${BACKDROP_LQIP.coverDayMobile}")`,
+  `--scene-lqip-dark-mobile: url("${BACKDROP_LQIP.coverNightMobile}")`
+].join('; ')
 ---
 
 <div
   class="site-scene"
   aria-hidden="true"
+  style={lqipVars}
   data-light-desktop={townDay.src}
   data-dark-desktop={townNight.src}
   data-light-mobile={coverDayMobile.src}
   data-dark-mobile={coverNightMobile.src}
 >
-  <div class="site-scene__layer site-scene__layer--light"></div>
-  <div class="site-scene__layer site-scene__layer--dark"></div>
+  <div class="site-scene__layer site-scene__layer--light">
+    <div class="site-scene__lqip site-scene__lqip--light"></div>
+    <div class="site-scene__hi site-scene__hi--light"></div>
+  </div>
+  <div class="site-scene__layer site-scene__layer--dark">
+    <div class="site-scene__lqip site-scene__lqip--dark"></div>
+    <div class="site-scene__hi site-scene__hi--dark"></div>
+  </div>
 </div>
 
 <script>
-  // 只首屏加载当前主题对应的那一张背景图（省一半流量），空闲后再预热另一主题图层
+  // 只首屏加载当前主题高清图（decode 后柔和淡入），空闲后再预热另一主题图层
   (() => {
-    const applyLayer = (isInactive = false) => {
+    const CACHE_HIT_MS = 40
+    const FADE_MS = 760
+    const INSTANT_MS = 220
+
+    const loadLayer = (isInactive = false) => {
       const root = document.querySelector('.site-scene') as HTMLElement | null
       if (!root) return
       const isDark = document.documentElement.dataset.theme === 'dark'
       const isMobile = window.matchMedia('(max-width: 768px)').matches
       const targetDark = isInactive ? !isDark : isDark
-      const selector = targetDark ? '.site-scene__layer--dark' : '.site-scene__layer--light'
-      const layer = root.querySelector(selector) as HTMLElement | null
-      if (!layer || layer.dataset.bgLoaded === '1') return
+      const layer = root.querySelector(
+        targetDark ? '.site-scene__layer--dark' : '.site-scene__layer--light'
+      ) as HTMLElement | null
+      const hi = layer?.querySelector('.site-scene__hi') as HTMLElement | null
+      if (!layer || !hi) return
+
       const url = targetDark
         ? (isMobile ? root.dataset.darkMobile : root.dataset.darkDesktop)
         : (isMobile ? root.dataset.lightMobile : root.dataset.lightDesktop)
-      if (!url) return
-      layer.style.backgroundImage = `url("${url}")`
-      layer.dataset.bgLoaded = '1'
+      if (!url || layer.dataset.hiUrl === url) return
+
+      layer.dataset.hiUrl = url
+      const start = performance.now()
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = url
+
+      const reveal = () => {
+        if (layer.dataset.hiUrl !== url) return
+        const instant = performance.now() - start <= CACHE_HIT_MS
+        hi.style.backgroundImage = `url("${url}")`
+        if (instant) hi.classList.add('is-instant')
+        else hi.classList.remove('is-instant')
+        requestAnimationFrame(() => {
+          if (layer.dataset.hiUrl !== url) return
+          hi.classList.add('is-ready')
+          const hideDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 0
+            : (instant ? INSTANT_MS : FADE_MS)
+          globalThis.setTimeout(() => {
+            if (layer.dataset.hiUrl === url) layer.classList.add('is-hi-done')
+          }, hideDelay)
+        })
+      }
+
+      const decodeReady = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().then(reveal).catch(reveal)
+        } else {
+          reveal()
+        }
+      }
+
+      if (img.complete && img.naturalWidth > 0) {
+        decodeReady()
+      } else {
+        img.addEventListener('load', decodeReady, { once: true })
+        img.addEventListener('error', () => {
+          // 加载失败保留柔和 LQIP 兜底，清标记方便后续重试
+          if (layer.dataset.hiUrl === url) delete layer.dataset.hiUrl
+        }, { once: true })
+      }
     }
 
-    applyLayer(false)
-    document.addEventListener('astro:after-swap', () => applyLayer(false))
+    loadLayer(false)
+    document.addEventListener('astro:after-swap', () => loadLayer(false))
 
-    const warmOther = () => applyLayer(true)
+    // 防止用户在空闲预热开始前就快速切昼夜
+    const themeObserver = new MutationObserver(() => loadLayer(false))
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    })
+
+    // 视口跨越桌面/移动断点时补加载对应画幅高清图
+    const mq = window.matchMedia('(max-width: 768px)')
+    const onMediaChange = () => loadLayer(false)
+    if (mq.addEventListener) mq.addEventListener('change', onMediaChange)
+
+    const warmOther = () => loadLayer(true)
     if ('requestIdleCallback' in window) {
       window.requestIdleCallback(warmOther, { timeout: 3000 })
     } else {
@@ -104,10 +179,53 @@ import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
   .site-scene__layer {
     position: absolute;
     inset: 0;
+    overflow: hidden;
+    transition: opacity 0.52s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .site-scene__lqip,
+  .site-scene__hi {
+    position: absolute;
+    inset: 0;
     background-position: 50% 50%;
     background-repeat: no-repeat;
     background-size: cover;
-    transition: opacity 0.52s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .site-scene__lqip {
+    /* 放大 6% 吃掉模糊边缘，防止四周露出底色 */
+    filter: blur(18px);
+    transform: scale(1.06);
+    opacity: 1;
+    transition: opacity 0.25s ease;
+  }
+
+  .site-scene__lqip--light {
+    background-image: var(--scene-lqip-light-desktop);
+  }
+
+  .site-scene__lqip--dark {
+    background-image: var(--scene-lqip-dark-desktop);
+  }
+
+  .site-scene__hi {
+    opacity: 0;
+    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .site-scene__hi.is-instant {
+    transition: opacity 0.18s ease;
+  }
+
+  .site-scene__hi.is-ready {
+    opacity: 1;
+  }
+
+  /* 高清层浮现完毕后隐藏模糊占位，卸掉 blur(18px) 合成层开销 */
+  .site-scene__layer.is-hi-done .site-scene__lqip {
+    opacity: 0;
+    visibility: hidden;
+    filter: none;
   }
 
   .site-scene__layer--light {
@@ -147,8 +265,17 @@ import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
   }
 
   @media (max-width: 768px) {
-    .site-scene__layer {
+    .site-scene__lqip,
+    .site-scene__hi {
       background-position: 50% 42%;
+    }
+
+    .site-scene__lqip--light {
+      background-image: var(--scene-lqip-light-mobile);
+    }
+
+    .site-scene__lqip--dark {
+      background-image: var(--scene-lqip-dark-mobile);
     }
 
     .site-scene::before {
@@ -166,6 +293,8 @@ import coverNightMobile from '@/assets/img/cover/cover-night-mobile.webp'
 
   @media (prefers-reduced-motion: reduce) {
     .site-scene__layer,
+    .site-scene__lqip,
+    .site-scene__hi,
     .site-scene::before {
       transition: none;
     }
