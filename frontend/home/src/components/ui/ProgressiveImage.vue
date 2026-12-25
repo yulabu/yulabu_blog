@@ -60,6 +60,40 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { whenBootStageAtLeast } from '@/utils/bootStage'
+
+// 模块级轻量原图加载队列：全页同时最多拉 2 张原图，绝不挤爆首屏 HTTP/2 通道
+const MAX_HI_CONCURRENT = 2
+let hiActiveCount = 0
+type QueueTask = { run: (done: () => void) => void; cancelled: boolean }
+const hiQueue: QueueTask[] = []
+
+function pumpHiQueue() {
+  while (hiActiveCount < MAX_HI_CONCURRENT && hiQueue.length > 0) {
+    const task = hiQueue.shift()!
+    if (task.cancelled) continue
+    hiActiveCount += 1
+    let released = false
+    const done = () => {
+      if (released) return
+      released = true
+      hiActiveCount = Math.max(0, hiActiveCount - 1)
+      pumpHiQueue()
+    }
+    task.run(done)
+  }
+}
+
+function enqueueHiTask(run: (done: () => void) => void): () => void {
+  const task: QueueTask = { run, cancelled: false }
+  hiQueue.push(task)
+  pumpHiQueue()
+  return () => {
+    task.cancelled = true
+    const idx = hiQueue.indexOf(task)
+    if (idx >= 0) hiQueue.splice(idx, 1)
+  }
+}
 
 const props = withDefaults(
   defineProps<{
@@ -80,6 +114,7 @@ const props = withDefaults(
 const CACHE_HIT_MS = 40
 const FADE_DONE_MS = 720
 const INSTANT_DONE_MS = 340
+const THUMB_WAIT_FALLBACK_MS = 1500
 
 const rootEl = ref<HTMLElement | null>(null)
 const thumbEl = ref<HTMLImageElement | null>(null)
@@ -98,14 +133,24 @@ const isLoading = computed(() => !hiReady.value && !hiFailed.value)
 
 let token = 0
 let hideTimer = 0
+let thumbFallbackTimer = 0
 let observer: IntersectionObserver | null = null
+let stopStageWait: (() => void) | null = null
+let cancelQueuedTask: (() => void) | null = null
 let hiStarted = false
+let inView = false
+let stageReady = false
+let thumbSettled = false
 let unmounted = false
 
 function clearTimer() {
   if (hideTimer) {
     window.clearTimeout(hideTimer)
     hideTimer = 0
+  }
+  if (thumbFallbackTimer) {
+    window.clearTimeout(thumbFallbackTimer)
+    thumbFallbackTimer = 0
   }
 }
 
@@ -116,6 +161,13 @@ function stopObserver() {
   }
 }
 
+function stopWaits() {
+  stopStageWait?.()
+  stopStageWait = null
+  cancelQueuedTask?.()
+  cancelQueuedTask = null
+}
+
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
@@ -123,8 +175,12 @@ function prefersReducedMotion() {
 function resetState() {
   token += 1
   hiStarted = false
+  inView = false
+  stageReady = false
+  thumbSettled = false
   clearTimer()
   stopObserver()
+  stopWaits()
   thumbReady.value = false
   hiSrc.value = ''
   hiReady.value = false
@@ -145,16 +201,35 @@ function decodeImage(img: HTMLImageElement | null, onDone: () => void) {
   }
 }
 
+function maybeStartHiLoad() {
+  if (unmounted || !hasThumb.value || hiStarted || !props.src) return
+  if (!stageReady || !inView || !thumbSettled) return
+  startHiLoad()
+}
+
+function markThumbSettled() {
+  if (thumbSettled) return
+  thumbSettled = true
+  if (thumbFallbackTimer) {
+    window.clearTimeout(thumbFallbackTimer)
+    thumbFallbackTimer = 0
+  }
+  maybeStartHiLoad()
+}
+
 function onThumbLoad() {
   const cur = token
   decodeImage(thumbEl.value, () => {
-    if (!unmounted && cur === token) thumbReady.value = true
+    if (unmounted || cur !== token) return
+    thumbReady.value = true
+    markThumbSettled()
   })
 }
 
 function onThumbError() {
   // 缩略图失败不阻断原图加载，继续等原图完成
   thumbReady.value = false
+  markThumbSettled()
 }
 
 function onSingleLoad() {
@@ -176,49 +251,59 @@ function startHiLoad() {
   stopObserver()
   const cur = token
   const url = props.src
-  const start = performance.now()
-  const img = new Image()
-  img.decoding = 'async'
-  img.src = url
 
-  const reveal = () => {
-    if (unmounted || cur !== token) return
-    const instant = performance.now() - start <= CACHE_HIT_MS
-    hiInstant.value = instant
-    hiSrc.value = url
-    // 双 rAF：确保浏览器先提交初始透明+轻糊帧，再播放柔和对焦过渡
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (unmounted || cur !== token) return
-        hiReady.value = true
-        const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
-        hideTimer = window.setTimeout(() => {
-          if (!unmounted && cur === token) hiDone.value = true
-        }, delay)
-      })
-    })
-  }
-
-  const onReady = () => {
-    if (typeof img.decode === 'function') {
-      img.decode().then(reveal).catch(reveal)
-    } else {
-      reveal()
+  cancelQueuedTask = enqueueHiTask((releaseSlot) => {
+    cancelQueuedTask = null
+    if (unmounted || cur !== token) {
+      releaseSlot()
+      return
     }
-  }
+    const start = performance.now()
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
 
-  if (img.complete && img.naturalWidth > 0) {
-    onReady()
-  } else {
-    img.addEventListener('load', onReady, { once: true })
-    img.addEventListener(
-      'error',
-      () => {
-        if (!unmounted && cur === token) hiFailed.value = true
-      },
-      { once: true }
-    )
-  }
+    const reveal = () => {
+      releaseSlot()
+      if (unmounted || cur !== token) return
+      const instant = performance.now() - start <= CACHE_HIT_MS
+      hiInstant.value = instant
+      hiSrc.value = url
+      // 双 rAF：确保浏览器先提交初始透明+轻糊帧，再播放柔和对焦过渡
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (unmounted || cur !== token) return
+          hiReady.value = true
+          const delay = prefersReducedMotion() ? 0 : (instant ? INSTANT_DONE_MS : FADE_DONE_MS)
+          hideTimer = window.setTimeout(() => {
+            if (!unmounted && cur === token) hiDone.value = true
+          }, delay)
+        })
+      })
+    }
+
+    const onReady = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(reveal).catch(reveal)
+      } else {
+        reveal()
+      }
+    }
+
+    if (img.complete && img.naturalWidth > 0) {
+      onReady()
+    } else {
+      img.addEventListener('load', onReady, { once: true })
+      img.addEventListener(
+        'error',
+        () => {
+          releaseSlot()
+          if (!unmounted && cur === token) hiFailed.value = true
+        },
+        { once: true }
+      )
+    }
+  })
 }
 
 function setupTriggers() {
@@ -236,10 +321,24 @@ function setupTriggers() {
   const tImg = thumbEl.value
   if (tImg?.complete && tImg.naturalWidth > 0) {
     onThumbLoad()
+  } else {
+    // 防止缩略图极端慢时原图永远不启动
+    thumbFallbackTimer = window.setTimeout(() => {
+      if (!unmounted) markThumbSettled()
+    }, THUMB_WAIT_FALLBACK_MS)
   }
 
+  // 等整页 5 拍编排落位后再排队拉原图，把首屏带宽让给背景、字体与 JS
+  stopStageWait = whenBootStageAtLeast(4, () => {
+    stopStageWait = null
+    if (unmounted) return
+    stageReady = true
+    maybeStartHiLoad()
+  })
+
   if (props.loading === 'eager' || typeof IntersectionObserver === 'undefined') {
-    startHiLoad()
+    inView = true
+    maybeStartHiLoad()
     return
   }
 
@@ -248,7 +347,9 @@ function setupTriggers() {
   observer = new IntersectionObserver(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        startHiLoad()
+        stopObserver()
+        inView = true
+        maybeStartHiLoad()
       }
     },
     { rootMargin: '160px' }
@@ -273,6 +374,7 @@ onUnmounted(() => {
   unmounted = true
   clearTimer()
   stopObserver()
+  stopWaits()
 })
 </script>
 

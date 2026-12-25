@@ -39,10 +39,16 @@ export const PAGE_REVEAL_HEAD_SCRIPT = `(function () {
   root.setAttribute('data-page-reveal', 'in');
   window.__yulabuPageReveal = { x: x, y: y };
   window.setTimeout(function () {
-    if (root.getAttribute('data-page-reveal') !== 'in') return;
-    var el = document.querySelector('.page-reveal');
-    if (el && el.classList.contains('is-active')) return;
+    // 无论是否已加 is-active，超过 4s 必须强制撤掉进场幕布，绝不粘在屏幕上
     root.removeAttribute('data-page-reveal');
+    var el = document.querySelector('.page-reveal');
+    if (el) {
+      el.classList.remove('is-active', 'is-in', 'is-out');
+      el.style.removeProperty('--pr-x');
+      el.style.removeProperty('--pr-y');
+      el.style.removeProperty('--pr-r');
+      delete el.dataset.busy;
+    }
     delete window.__yulabuPageReveal;
   }, 4000);
 })();`
@@ -226,9 +232,11 @@ export function playPageRevealArrival(): void {
   }
   el.dataset.busy = '1'
   const { x, y } = state
+  const safety = window.setTimeout(() => resetRevealState(), ENTRY_DURATION + 1200)
   void waitForPageReady()
     .then(() => {
       if (!root.hasAttribute('data-page-reveal')) {
+        window.clearTimeout(safety)
         resetRevealState()
         return null
       }
@@ -237,10 +245,14 @@ export function playPageRevealArrival(): void {
       el.style.setProperty('--pr-r', '0px')
       el.classList.add('is-active', 'is-in')
       return playRadiusGrow(el, x, y, ENTRY_DURATION).then(() => {
+        window.clearTimeout(safety)
         resetRevealState()
       })
     })
-    .catch(() => resetRevealState())
+    .catch(() => {
+      window.clearTimeout(safety)
+      resetRevealState()
+    })
 }
 
 /**
@@ -303,6 +315,8 @@ export function initPageRevealLinks(): void {
       event.preventDefault()
       void playExit(point.x, point.y).then(() => {
         window.location.href = url.href
+        // 若弱网导致整页跳转超过 2.2s 仍未离开，自动撤掉幕布避免用户干瞪全屏遮罩
+        window.setTimeout(() => resetRevealState(), 2200)
       })
     },
     true
