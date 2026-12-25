@@ -12,7 +12,7 @@ interface Props {
 const { eyebrow = '', title, subtitle = '' } = Astro.props
 ---
 
-<header class="page-head">
+<header class="page-head" data-stage-role="chrome">
   {eyebrow && <p class="page-head__eyebrow">{eyebrow}</p>}
   <h1 class="page-head__title">{title}</h1>
   {subtitle && <p class="page-head__subtitle">{subtitle}</p>}

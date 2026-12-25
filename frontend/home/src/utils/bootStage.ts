@@ -1,18 +1,20 @@
 /**
- * 首屏 4 拍递进编排（Stage 0 -> 1 -> 2 -> 3）：
+ * 全局首屏 5 拍递进编排（Stage 0 -> 1 -> 2 -> 3 -> 4）：
  *   0：首帧仅背景 LQIP（其他元素透明待命）
- *   1：高清背景图 decode() 完成并开播柔焦（1.8s 超时兜底）
- *   2：Stage 1 后 ~380ms 且字体就绪 -> 导航、页头、萤火虫等装饰浮现
- *   3：Stage 2 后 ~160ms -> 主体内容模块与星屑标题登场
+ *   1：高清背景图 decode() 完成并开播柔焦（3.5s 超时兜底）
+ *   2：背景基本清晰（~700ms）且字体就绪 -> [data-stage-role="chrome"]（导航/页头/萤火虫）
+ *   3：Stage 2 后 ~180ms -> [data-stage-role="core"] 与 main（中间核心内容/星屑标题）
+ *   4：Stage 3 后 ~240ms -> [data-stage-role="aside"]（侧边装饰/功能模块/页脚）
  *
- * 仅首次进站 / 强刷播完整 4 拍；站内软导航（ClientRouter）因背景常驻，
- * 见 window.__yulabuBootDone 后直接置为 Stage 3，不重复等待。
+ * 仅首次进站 / 强刷播完整 5 拍；站内软导航（ClientRouter）因背景常驻，
+ * 见 window.__yulabuBootDone 后直接置为 Stage 4，不重复等待。
  */
 
-const BACKDROP_TIMEOUT_MS = 1800
-const STAGE_1_TO_2_MS = 380
-const STAGE_2_TO_3_MS = 160
-const FONTS_TIMEOUT_MS = 2400
+const BACKDROP_TIMEOUT_MS = 3500
+const STAGE_1_TO_2_MS = 700
+const STAGE_2_TO_3_MS = 180
+const STAGE_3_TO_4_MS = 240
+const FONTS_TIMEOUT_MS = 3500
 const BACKDROP_EVENT = 'yulabu:backdrop-started'
 const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -30,7 +32,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia(REDUCE_QUERY).matches
 }
 
-function setStage(stage: '0' | '1' | '2' | '3'): void {
+function setStage(stage: '0' | '1' | '2' | '3' | '4'): void {
   const root = document.documentElement
   const cur = Number(root.dataset.stage || '0')
   if (Number(stage) < cur) return
@@ -66,14 +68,14 @@ export function whenBootStageAtLeast(target: number, cb: () => void): () => void
   return () => mo.disconnect()
 }
 
-/** 启动首屏 4 拍递进编排（幂等） */
+/** 启动全局首屏 5 拍递进编排（幂等） */
 export function initBootStage(): void {
   const win = getWin()
   if (!win || typeof document === 'undefined') return
 
   const finishImmediate = () => {
     win.__yulabuBootDone = true
-    setStage('3')
+    setStage('4')
   }
 
   if (win.__yulabuBootDone || prefersReducedMotion()) {
@@ -88,7 +90,7 @@ export function initBootStage(): void {
   if (!root.dataset.stage) root.dataset.stage = '0'
 
   let stage1Done = false
-  let decorDelayDone = false
+  let backdropClearDone = false
   let fontsReady = !root.classList.contains('fonts-loading') || root.classList.contains('fonts-ready')
   let stage2Done = false
   let disposed = false
@@ -113,13 +115,16 @@ export function initBootStage(): void {
   }
 
   const tryEnterStage2 = () => {
-    if (disposed || stage2Done || !decorDelayDone || !fontsReady) return
+    if (disposed || stage2Done || !backdropClearDone || !fontsReady) return
     stage2Done = true
     setStage('2')
     track(STAGE_2_TO_3_MS, () => {
       setStage('3')
-      win.__yulabuBootDone = true
-      cleanup()
+      track(STAGE_3_TO_4_MS, () => {
+        setStage('4')
+        win.__yulabuBootDone = true
+        cleanup()
+      })
     })
   }
 
@@ -129,7 +134,7 @@ export function initBootStage(): void {
     window.removeEventListener(BACKDROP_EVENT, enterStage1)
     setStage('1')
     track(STAGE_1_TO_2_MS, () => {
-      decorDelayDone = true
+      backdropClearDone = true
       tryEnterStage2()
     })
   }

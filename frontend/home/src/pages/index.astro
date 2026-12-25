@@ -65,16 +65,16 @@ const fontCssUrls = [fontRegularCss]
         var root = document.documentElement
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
         if (reduce) {
-          root.dataset.stage = '3'
+          root.dataset.stage = '4'
         } else {
           root.dataset.stage = '0'
         }
         window.setTimeout(function () {
           root.classList.remove('fonts-loading')
           root.classList.add('fonts-ready')
-          root.dataset.stage = '3'
+          root.dataset.stage = '4'
           window.__yulabuBootDone = true
-        }, 3200)
+        }, 4500)
         if (!document.fonts || !document.fonts.load) {
           root.classList.add('fonts-ready')
           return

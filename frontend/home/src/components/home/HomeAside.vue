@@ -3,7 +3,7 @@
     博客页右栏：近影 + 专栏（玻璃卡包住；相纸/胶带与 CD 封面材质保留）。
     数据：blog.astro 构建期烘焙，组件挂载后按指纹静默对账（发新日记/专栏无需重建）。
   -->
-  <aside class="home-aside" aria-label="近影与专栏">
+  <aside class="home-aside" data-stage-role="aside" aria-label="近影与专栏">
     <div v-if="diaryItems.length" class="home-aside__panel" data-reveal>
       <div class="home-aside__head">
         <b>近影</b>
@@ -65,14 +65,13 @@
               aria-hidden="true"
             ></span>
           </template>
-          <div v-if="item.cover" class="home-aside__photo">
-            <img
-              :src="item.cover"
+          <div v-if="item.cover" class="home-aside__photo" :style="item.photoStyle">
+            <ProgressiveImage
+              class="home-aside__media"
+              :src="item.original || item.cover"
+              :thumb="item.diary.coverThumb"
               :alt="item.title"
-              :width="item.diary.coverWidth || undefined"
-              :height="item.diary.coverHeight || undefined"
               loading="lazy"
-              decoding="async"
             />
           </div>
           <div class="home-aside__meta">
@@ -98,13 +97,13 @@
           class="home-aside__col"
           :href="`/columns/${column.id}`"
         >
-          <img
-            v-if="column.cover"
-            :src="column.cover"
-            :alt="`${column.name}专栏封面`"
-            loading="lazy"
-            decoding="async"
-          />
+          <span v-if="column.cover" class="home-aside__col-cover">
+            <ProgressiveImage
+              :src="column.cover"
+              :alt="`${column.name}专栏封面`"
+              loading="lazy"
+            />
+          </span>
           <span v-else class="home-aside__col-fallback" aria-hidden="true">
             {{ column.name.slice(0, 1) }}
           </span>
@@ -119,11 +118,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ProgressiveImage from '@/components/ui/ProgressiveImage.vue'
 import { getPublicDiaries } from '@/api/diary'
 import { getColumns } from '@/api/column'
 import { createSilentSync, fingerprint } from '@/utils/liveData'
 import { formatDateMD } from '@/utils/date'
 import {
+  diaryAspect,
   diaryCardTilt,
   diaryCover,
   diaryQuarter,
@@ -157,16 +158,21 @@ function captionOf(diary) {
 
 // 派生值全部是 id 的纯函数（倾斜/胶带/季度），SSR 与客户端一致
 const diaryItems = computed(() =>
-  diaries.value.slice(0, 3).map((diary) => ({
-    diary,
-    cover: diaryCover(diary),
-    title: diaryTitle(diary),
-    caption: captionOf(diary),
-    dateLabel: diary.created_at ? formatDateMD(diary.created_at) : '',
-    tilt: diaryCardTilt(diary.id),
-    tape: diaryTape(diary.id),
-    quarter: diaryQuarter(diary.created_at)
-  }))
+  diaries.value.slice(0, 3).map((diary) => {
+    const aspect = diaryAspect(diary)
+    return {
+      diary,
+      cover: diaryCover(diary),
+      original: (diary.images && diary.images[0]) || '',
+      photoStyle: { aspectRatio: String(aspect || 4 / 3) },
+      title: diaryTitle(diary),
+      caption: captionOf(diary),
+      dateLabel: diary.created_at ? formatDateMD(diary.created_at) : '',
+      tilt: diaryCardTilt(diary.id),
+      tape: diaryTape(diary.id),
+      quarter: diaryQuarter(diary.created_at)
+    }
+  })
 )
 
 const columnItems = computed(() => columns.value.slice(0, 2))
@@ -419,21 +425,19 @@ onMounted(() => {
   outline-offset: 3px;
 }
 
-/* 自然比例完整展示，仅对极细长竖图设温和上限防拉太长 */
+/* 自然比例完整展示，锁定 aspect-ratio 防跳动/半截露图；仅对极细长竖图设温和上限 */
 .home-aside__photo {
+  position: relative;
   width: 100%;
   max-height: 220px;
   overflow: hidden;
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 
-.home-aside__photo img {
+.home-aside__media {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 220px;
-  object-fit: cover;
-  object-position: center;
+  height: 100%;
 }
 
 .home-aside__meta {
@@ -561,19 +565,19 @@ onMounted(() => {
   text-decoration: none;
 }
 
-.home-aside__col img,
+.home-aside__col-cover,
 .home-aside__col-fallback {
   display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
-  object-fit: cover;
+  overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: var(--radius-media);
   box-shadow: 0 10px 20px -14px rgba(var(--color-heading-rgb), 0.55);
   transition: transform 0.25s var(--ease-standard);
 }
 
-.home-aside__col:hover img {
+.home-aside__col:hover .home-aside__col-cover {
   transform: translateY(-2px);
 }
 
@@ -630,7 +634,7 @@ onMounted(() => {
     margin: 0;
   }
 
-  .home-aside__photo img {
+  .home-aside__photo {
     max-height: 160px;
   }
 
@@ -663,7 +667,7 @@ onMounted(() => {
     width: 148px;
   }
 
-  .home-aside__photo img {
+  .home-aside__photo {
     max-height: 130px;
   }
 
@@ -674,7 +678,7 @@ onMounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .home-aside__frame,
-  .home-aside__col img {
+  .home-aside__col-cover {
     transition: none;
   }
 
@@ -687,7 +691,7 @@ onMounted(() => {
     transform: rotate(var(--tilt, 0deg));
   }
 
-  .home-aside__col:hover img {
+  .home-aside__col:hover .home-aside__col-cover {
     transform: none;
   }
 }

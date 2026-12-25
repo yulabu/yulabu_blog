@@ -4,6 +4,7 @@
          选中态与列表/网格视图均由本组件的 ref 驱动 -->
     <TagIndex
       class="home-tags"
+      data-stage-role="core"
       :initial-tags="initialTags"
       :active-tag-id="activeTagId"
       :layout-mode="layoutMode"

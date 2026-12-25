@@ -99,17 +99,17 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
         var root = document.documentElement
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
         if (window.__yulabuBootDone || reduce) {
-          root.dataset.stage = '3'
+          root.dataset.stage = '4'
         } else if (!root.dataset.stage) {
           root.dataset.stage = '0'
         }
-        // JS 异常/极端弱网的终极兜底：3.2s 后无论如何显示页面
+        // JS 异常/极端弱网的终极兜底：4.5s 后无论如何显示页面
         window.setTimeout(function () {
           root.classList.remove('fonts-loading')
           root.classList.add('fonts-ready')
-          root.dataset.stage = '3'
+          root.dataset.stage = '4'
           window.__yulabuBootDone = true
-        }, 3200)
+        }, 4500)
         if (!document.fonts || !document.fonts.ready) {
           root.classList.add('fonts-ready')
           return
@@ -134,7 +134,7 @@ const ogAvatarURL = new URL(SITE_AVATAR, site)
         window.setTimeout(reveal, 2200)
       }
       function syncBootStage() {
-        if (window.__yulabuBootDone) document.documentElement.dataset.stage = '3'
+        if (window.__yulabuBootDone) document.documentElement.dataset.stage = '4'
       }
       applyClientState()
       gateFonts()

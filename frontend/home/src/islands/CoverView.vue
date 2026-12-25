@@ -37,7 +37,7 @@
     <div class="cover-scrim" aria-hidden="true"></div>
     <div class="cover-glow" aria-hidden="true"></div>
 
-    <div class="cover-fireflies" aria-hidden="true">
+    <div class="cover-fireflies" data-stage-role="chrome" aria-hidden="true">
       <i
         v-for="(f, index) in FIREFLIES"
         :key="index"
@@ -52,7 +52,7 @@
       ></i>
     </div>
 
-    <header class="cover-top">
+    <header class="cover-top" data-stage-role="chrome">
       <a class="cover-brand" href="/" aria-label="返回首页" data-page-reveal-link>Yulabu</a>
       <nav class="cover-nav" aria-label="主导航">
         <a
@@ -71,7 +71,7 @@
       </button>
     </header>
 
-    <main class="cover-center">
+    <main class="cover-center" data-stage-role="core">
       <CoverStarTitle />
       <p ref="subtitleEl" class="cover-sub">记录生活，分享图片，睡觉摸鱼。</p>
     </main>

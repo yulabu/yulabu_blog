@@ -1,5 +1,5 @@
 <template>
-  <div v-show="!isRadio" class="site-rail" role="group" aria-label="快捷工具">
+  <div v-show="!isRadio" class="site-rail" data-stage-role="aside" role="group" aria-label="快捷工具">
     <button
       type="button"
       class="rail-btn"

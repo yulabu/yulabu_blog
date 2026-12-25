@@ -1,6 +1,6 @@
 <template>
   <div class="detail-container">
-    <header class="article-head">
+    <header class="article-head" data-stage-role="core">
       <!-- 返回胶囊：与专栏详情页同款玻璃底衬，有上一页就回上一页，否则落到 /blog -->
       <nav class="post-topbar" aria-label="面包屑">
         <a class="post-back" href="/blog" @click="goBack">
@@ -155,7 +155,7 @@
         />
       </main>
 
-      <aside class="toc-sidebar" aria-label="文章目录">
+      <aside class="toc-sidebar" data-stage-role="aside" aria-label="文章目录">
         <p class="toc-label">
           <AppIcon icon="material-symbols:format-list-bulleted" class="toc-icon" />
           目录

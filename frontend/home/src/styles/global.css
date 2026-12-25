@@ -58,78 +58,81 @@
   }
 }
 
-/* ---------- 首屏 4 拍递进编排（Stage 0 背景LQIP -> 1 高清背景 -> 2 装饰与导航 -> 3 内容模块） ----------
- * 背景层永远立刻可见；未设 data-stage（无 JS）时全部默认可见。 */
-html[data-stage='0'] .cover-top,
-html[data-stage='1'] .cover-top,
-html[data-stage='0'] .cover-fireflies,
-html[data-stage='1'] .cover-fireflies {
+/* ---------- 全局首屏 5 拍递进编排（语义属性 data-stage-role，全站通用） ----------
+ * Stage 0：首帧仅背景 LQIP（其余透明待命）
+ * Stage 1：高清背景开播柔焦并等待基本清晰
+ * Stage 2：[data-stage-role="chrome"]（导航、页头、封面顶栏与萤火虫）
+ * Stage 3：[data-stage-role="core"] 与 main（中间核心内容、星屑标题）
+ * Stage 4：[data-stage-role="aside"]（侧边装饰/功能模块、快捷栏、页脚）
+ * 未设 data-stage（无 JS）时全部默认可见。 */
+html[data-stage='0'] [data-stage-role='chrome'],
+html[data-stage='1'] [data-stage-role='chrome'] {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(6px);
 }
 
-html[data-stage='0'] .cover-fireflies,
-html[data-stage='1'] .cover-fireflies {
+html[data-stage='0'] .cover-fireflies[data-stage-role='chrome'],
+html[data-stage='1'] .cover-fireflies[data-stage-role='chrome'] {
   transform: none;
 }
 
-html[data-stage='2'] .cover-top,
-html[data-stage='3'] .cover-top {
+html[data-stage='2'] [data-stage-role='chrome'],
+html[data-stage='3'] [data-stage-role='chrome'],
+html[data-stage='4'] [data-stage-role='chrome'] {
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-stage='2'] .cover-fireflies,
-html[data-stage='3'] .cover-fireflies {
+html[data-stage='2'] .cover-fireflies[data-stage-role='chrome'],
+html[data-stage='3'] .cover-fireflies[data-stage-role='chrome'],
+html[data-stage='4'] .cover-fireflies[data-stage-role='chrome'] {
   opacity: 1;
   transition: opacity 0.7s ease;
-}
-
-html[data-stage='0'] .cover-center,
-html[data-stage='1'] .cover-center,
-html[data-stage='2'] .cover-center {
-  opacity: 0;
-}
-
-html[data-stage='3'] .cover-center {
-  opacity: 1;
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html[data-stage='0'] .navbar,
-html[data-stage='1'] .navbar,
-html[data-stage='0'] .page-head,
-html[data-stage='1'] .page-head,
-html[data-stage='0'] .site-rail,
-html[data-stage='1'] .site-rail {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-html[data-stage='2'] .navbar,
-html[data-stage='3'] .navbar,
-html[data-stage='2'] .page-head,
-html[data-stage='3'] .page-head,
-html[data-stage='2'] .site-rail,
-html[data-stage='3'] .site-rail {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-stage='0'] main,
 html[data-stage='1'] main,
 html[data-stage='2'] main,
-html[data-stage='0'] .site-footer,
-html[data-stage='1'] .site-footer,
-html[data-stage='2'] .site-footer {
+html[data-stage='0'] [data-stage-role='core'],
+html[data-stage='1'] [data-stage-role='core'],
+html[data-stage='2'] [data-stage-role='core'] {
   opacity: 0;
+}
+
+html[data-stage='0'] main:not(.cover-center),
+html[data-stage='1'] main:not(.cover-center),
+html[data-stage='2'] main:not(.cover-center),
+html[data-stage='0'] [data-stage-role='core']:not(.cover-center),
+html[data-stage='1'] [data-stage-role='core']:not(.cover-center),
+html[data-stage='2'] [data-stage-role='core']:not(.cover-center) {
   transform: translateY(10px);
 }
 
 html[data-stage='3'] main,
-html[data-stage='3'] .site-footer {
+html[data-stage='4'] main,
+html[data-stage='3'] [data-stage-role='core'],
+html[data-stage='4'] [data-stage-role='core'] {
+  opacity: 1;
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1), transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-stage='3'] main:not(.cover-center),
+html[data-stage='4'] main:not(.cover-center),
+html[data-stage='3'] [data-stage-role='core']:not(.cover-center),
+html[data-stage='4'] [data-stage-role='core']:not(.cover-center) {
+  transform: translateY(0);
+}
+
+html[data-stage='0'] [data-stage-role='aside'],
+html[data-stage='1'] [data-stage-role='aside'],
+html[data-stage='2'] [data-stage-role='aside'],
+html[data-stage='3'] [data-stage-role='aside'] {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+html[data-stage='4'] [data-stage-role='aside'] {
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1), transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
@@ -173,19 +176,10 @@ img[data-img-state='loaded'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-stage='2'] .cover-top,
-  html[data-stage='3'] .cover-top,
-  html[data-stage='2'] .cover-fireflies,
-  html[data-stage='3'] .cover-fireflies,
-  html[data-stage='3'] .cover-center,
-  html[data-stage='2'] .navbar,
-  html[data-stage='3'] .navbar,
-  html[data-stage='2'] .page-head,
-  html[data-stage='3'] .page-head,
-  html[data-stage='2'] .site-rail,
-  html[data-stage='3'] .site-rail,
-  html[data-stage='3'] main,
-  html[data-stage='3'] .site-footer,
+  html[data-stage] [data-stage-role='chrome'],
+  html[data-stage] [data-stage-role='core'],
+  html[data-stage] [data-stage-role='aside'],
+  html[data-stage] main,
   img[data-img-state='loaded'] {
     transition: none;
   }

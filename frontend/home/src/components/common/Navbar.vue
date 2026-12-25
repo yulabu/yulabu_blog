@@ -1,6 +1,7 @@
 <template>
   <nav
     class="navbar"
+    data-stage-role="chrome"
     :class="{ scrolled: isScrolled, 'on-dark': darkPage }"
     v-click-outside="closeGroup"
     @keydown="onNavKeydown"

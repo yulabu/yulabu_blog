@@ -7,11 +7,18 @@
 const IMG_SELECTOR = [
   '.post-thumb img',
   '.card-preview img',
+  '.card-avatar',
   '.diary-print img',
   '.diary-notebook img',
+  '.nb__photo-img',
+  '.lightbox-img',
   '.home-aside__photo img',
   '.home-aside__col img',
   '.cd-case__art-frame img',
+  '.cd-disc__art img',
+  '.track__thumb img',
+  '.about-photo img',
+  '.post-splash__cover-main',
   '.search-item__thumb img'
 ].join(',')
 
