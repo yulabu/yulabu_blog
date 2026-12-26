@@ -3,6 +3,7 @@
 // 2026-10 第二轮收口：文章的「业务行 + 封面指针 + 正文图片关联」改成一件事——
 // 改前 createPost / updatePost 是 controller 里的两步写（Post.create 与 syncPostImages 各自开事务），
 // 第二步失败会留下「文章在、引用不在」：正文里的图没有指针 → GC 宽限后物理删除 → 文章图挂掉。
+const { Op } = require('sequelize');
 const { sequelize, Post, Tag, ColumnPost, PostImage, Image, VisitLog } = require('@models');
 const { beijingYearMonth } = require('@utils/date');
 const { resolveImageIdByUrl, syncPostImages } = require('@services/image/derive');
@@ -88,9 +89,76 @@ async function removePostCascade(postId, transaction) {
   await Post.destroy({ where: { post_id: postId }, transaction });
 }
 
+// 上一篇 / 下一篇：
+// - 专栏文章：优先按同专栏 sort_order 取相邻一篇
+// - 非专栏文章：按全站已发布文章时间顺序兜底（created_at 同刻按 post_id 破平）
+// 返回原始 Post 行（含 category、coverImage），交由 VO 组装
+async function findAdjacentPost(postId, direction) {
+  const isPrev = direction === 'prev';
+  const postInclude = [
+    { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+    { model: Image, as: 'coverImage', attributes: ['thumb_path'] }
+  ];
+
+  const columnPost = await ColumnPost.findOne({
+    where: { post_id: postId },
+    include: { model: Post, as: 'post', where: { post_status: 'published' }, required: true }
+  });
+
+  if (columnPost) {
+    const adjacent = await ColumnPost.findOne({
+      where: {
+        column_id: columnPost.column_id,
+        sort_order: isPrev
+          ? { [Op.lt]: columnPost.sort_order }
+          : { [Op.gt]: columnPost.sort_order }
+      },
+      include: {
+        model: Post,
+        as: 'post',
+        where: { post_status: 'published' },
+        include: postInclude,
+        required: true
+      },
+      order: [['sort_order', isPrev ? 'DESC' : 'ASC']]
+    });
+    return adjacent ? adjacent.post : null;
+  }
+
+  const current = await Post.findOne({
+    where: { post_id: postId, post_status: 'published' },
+    attributes: ['post_id', 'createdAt']
+  });
+  if (!current) return null;
+
+  const cmp = isPrev ? Op.lt : Op.gt;
+  return Post.findOne({
+    where: {
+      post_status: 'published',
+      [Op.or]: [
+        { created_at: { [cmp]: current.createdAt } },
+        { created_at: current.createdAt, post_id: { [cmp]: current.post_id } }
+      ]
+    },
+    include: postInclude,
+    order: [
+      ['created_at', isPrev ? 'DESC' : 'ASC'],
+      ['post_id', isPrev ? 'DESC' : 'ASC']
+    ]
+  });
+}
+
 // 彻底删除（后台入口）：自开事务调级联删除。图片引用随行消失，物理文件由 GC 对账宽限后回收
 async function forceRemove(postId) {
   await sequelize.transaction((t) => removePostCascade(postId, t));
 }
 
-module.exports = { groupByBeijingMonth, createWithRefs, updateWithRefs, softRemove, removePostCascade, forceRemove };
+module.exports = {
+  groupByBeijingMonth,
+  findAdjacentPost,
+  createWithRefs,
+  updateWithRefs,
+  softRemove,
+  removePostCascade,
+  forceRemove
+};

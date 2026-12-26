@@ -7,7 +7,7 @@ const { prevNextVO } = require('@vo/column.vo');
 const { syncPostImages } = require('@services/image/derive');
 // 归档分组（领域派生）与文章写入/删除（多表事务）都在 service（判据②④）：
 // 写入是「业务行 + 封面派生 + 正文图片关联」一个事务，见 services/post.js 的 createWithRefs
-const { groupByBeijingMonth, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
+const { groupByBeijingMonth, findAdjacentPost, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
 
 // 获取文章列表（带分类 + 关键词 + 分页）
 exports.getPosts = async (req, res) => {
@@ -50,44 +50,18 @@ exports.getPostById = async (req, res) => {
   res.json(postDetail(post));
 };
 
-// 获取上一篇（同专栏内 sort_order 小于当前的最大一篇）
+// 获取上一篇（专栏内按 sort_order，非专栏按全站发布时间兜底）
 exports.getPrevPost = async (req, res) => {
   const postId = postIdDTO(req.params);
-  const columnPost = await ColumnPost.findOne({
-    where: { post_id: postId },
-    include: { model: Post, as: 'post', where: { post_status: 'published' }, required: true }
-  });
-  if (!columnPost) return res.json({ post: null });
-
-  const prev = await ColumnPost.findOne({
-    where: {
-      column_id: columnPost.column_id,
-      sort_order: { [Op.lt]: columnPost.sort_order }
-    },
-    include: { model: Post, as: 'post', where: { post_status: 'published' }, required: true },
-    order: [['sort_order', 'DESC']]
-  });
-  res.json(prevNextVO(prev ? prev.post : null));
+  const prev = await findAdjacentPost(postId, 'prev');
+  res.json(prevNextVO(prev));
 };
 
-// 获取下一篇（同专栏内 sort_order 大于当前的最小一篇）
+// 获取下一篇（专栏内按 sort_order，非专栏按全站发布时间兜底）
 exports.getNextPost = async (req, res) => {
   const postId = postIdDTO(req.params);
-  const columnPost = await ColumnPost.findOne({
-    where: { post_id: postId },
-    include: { model: Post, as: 'post', where: { post_status: 'published' }, required: true }
-  });
-  if (!columnPost) return res.json({ post: null });
-
-  const next = await ColumnPost.findOne({
-    where: {
-      column_id: columnPost.column_id,
-      sort_order: { [Op.gt]: columnPost.sort_order }
-    },
-    include: { model: Post, as: 'post', where: { post_status: 'published' }, required: true },
-    order: [['sort_order', 'ASC']]
-  });
-  res.json(prevNextVO(next ? next.post : null));
+  const next = await findAdjacentPost(postId, 'next');
+  res.json(prevNextVO(next));
 };
 
 // 获取文章归档：分组在 service（判据④领域派生），这里只把分组结果装成响应形状

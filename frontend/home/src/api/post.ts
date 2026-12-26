@@ -59,7 +59,15 @@ export interface ArchiveYear {
 
 /** 上下篇（vo/column.vo.js 的 prevNextVO）：没有时 post 为 null */
 export interface PrevNextPost {
-  post: { id: number; title: string; cover: string | null } | null
+  post: {
+    id: number
+    title: string
+    summary: string | null
+    cover: string | null
+    coverThumb: string | null
+    category: CategoryRef | null
+    createdAt: string | null
+  } | null
 }
 
 /**

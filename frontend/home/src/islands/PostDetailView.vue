@@ -109,17 +109,41 @@
           </svg>
         </section>
 
-        <nav v-if="prevPost || nextPost" class="chapter-row" data-reveal>
+        <nav
+          v-if="prevPost || nextPost"
+          class="chapter-row"
+          :class="{ 'is-single': !(prevPost && nextPost) }"
+          aria-label="上下篇阅读"
+          data-reveal
+        >
           <a
             v-if="prevPost"
             class="chapter-link prev"
             :href="`/post/${prevPost.id}`"
             @click="markPostSplash(prevPost)"
           >
-            <span class="chapter-label">
-              <AppIcon icon="material-symbols:arrow-back" class="chapter-arrow" />上一篇
+            <span class="chapter-thumb" aria-hidden="true">
+              <ProgressiveImage
+                v-if="prevPost.cover"
+                class="chapter-thumb__media"
+                :src="prevPost.cover"
+                :thumb="prevPost.coverThumb"
+                :alt="prevPost.title"
+                loading="lazy"
+              />
+              <CoverFallback v-else :text="(prevPost.title || '文').charAt(0)" />
             </span>
-            <span class="chapter-title">{{ prevPost.title }}</span>
+            <span class="chapter-body">
+              <span class="chapter-top">
+                <span class="chapter-label">
+                  <AppIcon icon="material-symbols:arrow-back-rounded" class="chapter-arrow" />上一篇
+                </span>
+                <CategoryChip v-if="prevPost.category" size="sm">{{ prevPost.category.name }}</CategoryChip>
+                <span v-if="prevPost.createdAt" class="chapter-date">{{ formatDate(prevPost.createdAt) }}</span>
+              </span>
+              <span class="chapter-title">{{ prevPost.title }}</span>
+              <span v-if="prevPost.summary" class="chapter-summary">{{ prevPost.summary }}</span>
+            </span>
           </a>
           <a
             v-if="nextPost"
@@ -127,10 +151,28 @@
             :href="`/post/${nextPost.id}`"
             @click="markPostSplash(nextPost)"
           >
-            <span class="chapter-label">
-              下一篇<AppIcon icon="material-symbols:arrow-forward" class="chapter-arrow" />
+            <span class="chapter-thumb" aria-hidden="true">
+              <ProgressiveImage
+                v-if="nextPost.cover"
+                class="chapter-thumb__media"
+                :src="nextPost.cover"
+                :thumb="nextPost.coverThumb"
+                :alt="nextPost.title"
+                loading="lazy"
+              />
+              <CoverFallback v-else :text="(nextPost.title || '文').charAt(0)" />
             </span>
-            <span class="chapter-title">{{ nextPost.title }}</span>
+            <span class="chapter-body">
+              <span class="chapter-top">
+                <span class="chapter-label">
+                  下一篇<AppIcon icon="material-symbols:arrow-forward-rounded" class="chapter-arrow" />
+                </span>
+                <CategoryChip v-if="nextPost.category" size="sm">{{ nextPost.category.name }}</CategoryChip>
+                <span v-if="nextPost.createdAt" class="chapter-date">{{ formatDate(nextPost.createdAt) }}</span>
+              </span>
+              <span class="chapter-title">{{ nextPost.title }}</span>
+              <span v-if="nextPost.summary" class="chapter-summary">{{ nextPost.summary }}</span>
+            </span>
           </a>
         </nav>
 
@@ -268,6 +310,8 @@ import { copyText } from '@/composables/useClipboard'
 import { markPostSplash } from '@/utils/postSplash'
 import { initProseImgEnhance } from '@/utils/proseImgEnhance'
 import CategoryChip from '@/components/ui/CategoryChip.vue'
+import CoverFallback from '@/components/ui/CoverFallback.vue'
+import ProgressiveImage from '@/components/ui/ProgressiveImage.vue'
 import GiscusComments from '@/components/post/GiscusComments.vue'
 
 // 点分享才加载的弹层（模板里 v-if 守着，点击前不拉 chunk）
@@ -1313,69 +1357,151 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* ========== 文末上下篇：两张小玻璃卡 ========== */
+/* ========== 文末上下篇：列表同款富卡片（封面 + 标签 + 标题 + 摘要） ========== */
 .chapter-row {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.chapter-row.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .chapter-link {
-  flex: 1;
-  max-width: 48%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
   min-width: 0;
-  padding: 12px 16px;
+  padding: 10px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   background: var(--glass-bg);
-  box-shadow: 0 12px 26px -20px var(--shadow-color);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.06);
   text-decoration: none;
   color: inherit;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.28s var(--ease-standard), background 0.24s ease, box-shadow 0.24s ease;
 }
 
 .chapter-link:hover {
+  transform: translateY(-2px);
   background: var(--glass-bg-strong);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow-hover);
 }
 
-.chapter-link.next {
-  margin-left: auto;
-  align-items: flex-end;
+.chapter-link.next .chapter-top {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.chapter-link.next .chapter-body {
   text-align: right;
+}
+
+.chapter-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  background: rgba(var(--color-primary-rgb), 0.08);
+}
+
+.chapter-thumb__media {
+  transition: transform 0.55s var(--ease-standard);
+}
+
+.chapter-link:hover .chapter-thumb__media {
+  transform: scale(1.05);
+}
+
+.chapter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 4px 4px;
+}
+
+.chapter-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .chapter-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--color-muted);
+  gap: 3px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-primary);
 }
 
 .chapter-arrow {
   font-size: 14px;
 }
 
+.chapter-date {
+  margin-left: auto;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.chapter-link.next .chapter-date {
+  margin-left: 0;
+  margin-right: auto;
+}
+
 .chapter-title {
-  max-width: 100%;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-heading);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: var(--font-kai);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-heading);
   transition: color 0.2s ease;
+}
+
+.chapter-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-muted);
 }
 
 .chapter-link:hover .chapter-title {
   color: var(--color-primary-hover);
+}
+
+.chapter-row.is-single .chapter-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+}
+
+.chapter-row.is-single .chapter-thumb {
+  flex: 0 0 180px;
+  width: 180px;
+  aspect-ratio: 16 / 10;
+}
+
+.chapter-row.is-single .chapter-body {
+  flex: 1;
+  padding: 0;
 }
 
 /* ========== 文末分享条 ========== */
@@ -1788,16 +1914,35 @@ onUnmounted(() => {
   .post-prose :deep(.md-editor-preview h3) { font-size: 17px; }
 
   .chapter-row {
-    flex-direction: column;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .chapter-link,
-  .chapter-link.next {
-    max-width: 100%;
-    margin-left: 0;
-    align-items: flex-start;
+  .chapter-row.is-single .chapter-link {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .chapter-row.is-single .chapter-thumb {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+
+  .chapter-link.next .chapter-body {
     text-align: left;
+  }
+
+  .chapter-link.next .chapter-top {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+
+  .chapter-link.next .chapter-date {
+    margin-left: auto;
+    margin-right: 0;
   }
 }
 
