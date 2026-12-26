@@ -31,7 +31,17 @@
           <b>{{ stationName }}</b>
         </p>
         <div class="radio-card__top-right">
-          <span class="radio-card__queue">{{ queueText }}</span>
+          <button
+            type="button"
+            class="radio-card__queue-btn"
+            :disabled="!canOpenDrawer"
+            :aria-label="canOpenDrawer ? `查看歌单（${queueText}）` : '正在准备歌单'"
+            :title="canOpenDrawer ? '查看歌单' : ''"
+            @click.stop="drawerOpen = true"
+          >
+            <AppIcon icon="material-symbols:format-list-bulleted" class="radio-card__queue-icon" />
+            <span class="radio-card__queue">{{ queueText }}</span>
+          </button>
           <button
             type="button"
             class="radio-card__share"
@@ -115,7 +125,20 @@
             @input="onVolume"
           >
         </div>
-        <span class="radio-card__mark">Yulabu Radio</span>
+        <div class="radio-card__foot-right">
+          <button
+            type="button"
+            class="radio-card__shuffle"
+            :class="{ 'is-on': displayShuffle }"
+            :aria-pressed="displayShuffle"
+            :aria-label="displayShuffle ? '关闭随机播放' : '开启随机播放'"
+            :title="displayShuffle ? '随机播放：开' : '随机播放：关'"
+            @click="musicStore.toggleShuffle()"
+          >
+            <AppIcon icon="material-symbols:shuffle" />
+          </button>
+          <span class="radio-card__mark">Yulabu Radio</span>
+        </div>
       </div>
     </div>
 
@@ -128,6 +151,13 @@
       poster-alt="歌曲分享海报"
       @close="shareOpen = false"
     />
+
+    <!-- 当前电台歌单抽屉：点击队列号打开，支持搜索和一键切歌 -->
+    <StationTrackDrawer
+      v-if="drawerOpen"
+      :station-name="stationName"
+      @close="drawerOpen = false"
+    />
   </section>
 </template>
 
@@ -139,6 +169,7 @@ import { buildTrackShareUrl } from '@/utils/shareLink'
 
 // 与文章分享同一个弹层/海报实现，只在点击分享后才下载 chunk
 const SharePanel = defineAsyncComponent(() => import('@/components/common/SharePanel.vue'))
+const StationTrackDrawer = defineAsyncComponent(() => import('@/components/radio/StationTrackDrawer.vue'))
 
 const props = defineProps({
   /** 当前在播的台（RadioView 从目录/currentStation 算好传入）；null = 目录还没拿到 */
@@ -155,6 +186,9 @@ const musicStore = useMusicStore()
 // 否则软导航回电台时（store 已选中别的台、预渲染仍是默认台）Vue 生产构建不修补 mismatch，
 // UI 会停在 blog。与 RadioView / HeroPlayer 的 mounted 守卫同一条纪律。
 const mounted = ref(false)
+const drawerOpen = ref(false)
+const canOpenDrawer = computed(() => mounted.value && musicStore.playlist.length > 0)
+const displayShuffle = computed(() => mounted.value && musicStore.shuffleMode)
 onMounted(() => {
   mounted.value = true
 })
@@ -382,9 +416,44 @@ function onVolume(event) {
   text-overflow: ellipsis;
 }
 
+.radio-card__queue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(206, 232, 198, 0.14);
+  border-radius: 999px;
+  background: rgba(233, 242, 229, 0.04);
+  color: var(--radio-muted, #a4b8a9);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+
+.radio-card__queue-btn:hover:not(:disabled) {
+  border-color: rgba(169, 221, 151, 0.36);
+  background: rgba(169, 221, 151, 0.12);
+  color: var(--radio-ink, #eef6ea);
+}
+
+.radio-card__queue-btn:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.radio-card__queue-btn:focus-visible {
+  outline: 2px solid var(--radio-accent, #a9dd97);
+  outline-offset: 2px;
+}
+
+.radio-card__queue-icon {
+  font-size: 15px;
+  opacity: .85;
+}
+
 .radio-card__queue {
   flex: 0 0 auto;
-  color: var(--radio-muted, #a4b8a9);
+  color: inherit;
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 13px;
   font-weight: 600;
@@ -719,6 +788,49 @@ function onVolume(event) {
   background: var(--radio-thumb-bg, #f4faf0);
 }
 
+.radio-card__foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.radio-card__shuffle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--radio-muted, #a4b8a9);
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, transform .15s ease;
+}
+
+.radio-card__shuffle:hover {
+  background: var(--radio-hover-bg, rgba(233, 242, 229, .08));
+  color: var(--radio-ink, #eef6ea);
+}
+
+.radio-card__shuffle.is-on {
+  background: rgba(169, 221, 151, .16);
+  color: var(--radio-accent, #a9dd97);
+}
+
+.radio-card__shuffle:active {
+  transform: scale(.92);
+}
+
+.radio-card__shuffle:focus-visible {
+  outline: 2px solid var(--radio-accent, #a9dd97);
+  outline-offset: 2px;
+}
+
+.radio-card__shuffle :deep(svg) {
+  font-size: 16px;
+}
+
 .radio-card__mark {
   color: var(--radio-faint, #7d9286);
   font-family: 'Cormorant Garamond', Georgia, serif;
@@ -761,6 +873,8 @@ function onVolume(event) {
   .radio-card__skip :deep(svg) { font-size: 15px; }
   .radio-card__foot { margin-top: 18px; padding-top: 13px; }
   .radio-card__volume input { width: 84px; }
+  .radio-card__foot-right { gap: 6px; }
+  .radio-card__shuffle { width: 26px; height: 26px; }
   .radio-card__mark { font-size: 9px; }
 }
 

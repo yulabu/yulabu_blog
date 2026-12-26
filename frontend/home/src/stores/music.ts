@@ -66,6 +66,7 @@ const currentStation = ref<Station | null>(null)
 const tuningStationId = ref<number | null>(null)
 
 const isPlaying = ref(false)
+const shuffleMode = ref(false)
 const currentTime = ref(0)
 const duration = ref(0)
 const volume = ref(16)
@@ -274,6 +275,8 @@ async function tuneStation(station: Station, { isDefault = false } = {}): Promis
 
     currentStation.value = isDefault ? null : { id: station.id, name: station.name, cover: station.cover }
     playlist.value = remote
+    playedInShuffle.clear()
+    shuffleHistory.length = 0
     showTrackDuration(remote[0])
     sourceLoadedAt = Date.now()
     playlistState.value = 'ready'
@@ -545,11 +548,57 @@ function setVolume(val: number) {
   if (audio) audio.volume = val / 100
 }
 
+const playedInShuffle = new Set<string>()
+const shuffleHistory: number[] = []
+
+function pickShuffleIndex(): number {
+  const candidates: number[] = []
+  playlist.value.forEach((track, i) => {
+    if (!track.unavailable && i !== currentIndex.value) candidates.push(i)
+  })
+  if (!candidates.length) return currentIndex.value
+  const fresh = candidates.filter((i) => !playedInShuffle.has(playlist.value[i]!.id))
+  const pool = fresh.length ? fresh : candidates
+  if (!fresh.length) playedInShuffle.clear()
+  const nextIdx = pool[Math.floor(Math.random() * pool.length)]!
+  playedInShuffle.add(playlist.value[nextIdx]!.id)
+  return nextIdx
+}
+
+function toggleShuffle() {
+  shuffleMode.value = !shuffleMode.value
+  if (shuffleMode.value) {
+    playedInShuffle.clear()
+    shuffleHistory.length = 0
+    const cur = playlist.value[currentIndex.value]
+    if (cur) playedInShuffle.add(cur.id)
+  }
+}
+
+function playRandom() {
+  if (!playlist.value.length) return
+  if (playlist.value.length > 1) shuffleHistory.push(currentIndex.value)
+  const target = pickShuffleIndex()
+  void playAt(target)
+}
+
 function next() {
+  if (shuffleMode.value && playlist.value.length > 1) {
+    shuffleHistory.push(currentIndex.value)
+    void playAt(pickShuffleIndex())
+    return
+  }
   void playAt(currentIndex.value + 1)
 }
 
 function prev() {
+  if (shuffleMode.value && shuffleHistory.length > 0) {
+    const prevIdx = shuffleHistory.pop()!
+    if (prevIdx >= 0 && prevIdx < playlist.value.length) {
+      void playAt(prevIdx)
+      return
+    }
+  }
   void playAt(currentIndex.value - 1)
 }
 
@@ -607,6 +656,7 @@ const musicStore = reactive({
   tuningStationId,
   playlistState,
   isPlaying,
+  shuffleMode,
   currentTime,
   duration,
   progress,
@@ -615,6 +665,9 @@ const musicStore = reactive({
   tuneStation,
   openSharedTrack,
   playTrack,
+  playAt,
+  toggleShuffle,
+  playRandom,
   togglePlay,
   seek,
   setVolume,
