@@ -30,6 +30,9 @@ app.use((req, res, next) => {
 // post路由
 const postRoutes = require('@routes/postRoutes');
 app.use('/api/posts', publicLimiter, postRoutes);
+// 搜索路由（公开只读，页大小固定）
+const searchRoutes = require('@routes/searchRoutes');
+app.use('/api/search', publicLimiter, searchRoutes);
 // auth路由
 const authRoutes = require('@routes/authRoutes');
 app.use('/api/auth', authRoutes);

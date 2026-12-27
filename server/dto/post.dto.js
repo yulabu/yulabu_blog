@@ -1,5 +1,6 @@
 const AppError = require('@errors/AppError');
 const { parseId, paginate } = require('./common.dto');
+const { tokenizeKeywords } = require('./search.dto');
 
 // ========== 创建文章 ==========
 // draft 状态下允许空标题/正文（ensureDraft 延迟建草稿），发布必须完整
@@ -118,15 +119,22 @@ function updatePostDTO(body) {
 }
 
 // ========== 列表分页 ==========
+// 旧列表搜索兼容：q 仍是单个字符串，沿用 trim + 截断 32 字符，拆分规则与公开搜索一致
+function listKeywords(value) {
+  if (typeof value !== 'string') return [];
+  const q = value.trim().slice(0, 32);
+  return q ? tokenizeKeywords(q) : [];
+}
+
 function listPostsDTO(query) {
   const { page, limit, offset } = paginate(query);
   const rawTagId = query.tag_id !== undefined && query.tag_id !== '' ? query.tag_id : query.category_id;
   const tag_id = rawTagId ? Number(rawTagId) : null;
-  const q = (query.q || '').trim().slice(0, 32) || null;
+  const keywords = listKeywords(query.q);
   if (tag_id !== null && (!Number.isInteger(tag_id) || tag_id < 1)) {
     throw new AppError(400, '无效的标签ID');
   }
-  return { page, limit, offset, tag_id, q };
+  return { page, limit, offset, tag_id, keywords };
 }
 
 // ========== 后台列表分页 ==========
@@ -135,9 +143,9 @@ const ADMIN_POST_STATUSES = ['published', 'trash', 'draft'];
 
 function listAdminPostsDTO(query) {
   const { page, limit, offset } = paginate(query);
-  const q = (query.q || '').trim().slice(0, 32) || null;
+  const keywords = listKeywords(query.q);
   const status = ADMIN_POST_STATUSES.includes(query.status) ? query.status : null;
-  return { page, limit, offset, q, status };
+  return { page, limit, offset, keywords, status };
 }
 
 // ========== 文章ID ==========

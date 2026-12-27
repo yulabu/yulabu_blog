@@ -2,7 +2,7 @@
 
 博客后端服务：Express 5 + Sequelize 6（MySQL 协议，生产跑 MariaDB），部署在 Nginx 之后，监听 `127.0.0.1:3000`，同时服务博客前台（Astro SSR 回源）与管理后台。
 
-提供：文章（草稿 / 发布 / 回收站、多标签）、标签、专栏（专栏内排序与上下篇）、日记、友链（外链图片 + 一键抓 OG）、图片上传与图片库、访问统计、站点设置、备份管理、管理员账号与 JWT 登录。
+提供：文章（草稿 / 发布 / 回收站、多标签）、关键词搜索（标题 / 摘要 / 正文）、标签、专栏（专栏内排序与上下篇）、日记、友链（外链图片 + 一键抓 OG）、图片上传与图片库、访问统计、站点设置、备份管理、管理员账号与 JWT 登录。
 
 本文件是后端的**开发入口**：先看「快速开始」和「目录结构」把项目跑起来，再按「架构约定」改代码；生产部署命令与踩坑清单在仓库根 [AGENTS.md](../AGENTS.md) 与 [deploy/](../deploy/)。
 
@@ -268,6 +268,14 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 - **时间口径的有意例外（2026-10 登记）**：命名 / 展示类时间用**进程本地时间**，不参与北京日界——上传分片目录（`services/image/store.js` 的 `dateShardPath`，`UPLOAD_DIR/YYYY/MM`）、备份 dump 文件名（`services/backup/run.js` 的 `formatStamp`）、导出说明里的「生成时间」（`services/backup/export.js`）。白名单在 `scripts/check-layers.js` 的 `LOCAL_CALENDAR_ALLOWLIST`：新代码要用本地日历必须先去登记并写明理由，否则断言⑤ 会拦
 - `visit_log` 的 `created_at` 索引在 `models/VisitLog.js` 里声明（范围筛选与 `visitGc` 的删除都走它；`post_id` 的索引由外键自带，不重复声明）——改索引＝改模型 + 重启，`sync()` 会补上
 
+### 文章搜索
+
+- 公开接口 `GET /api/search` 只收 `q` 与 `page`，不接收 `pageSize` / `limit`（未知参数忽略）；每页固定 5 条。`q` 必须是非空单个字符串（≤64 字符），按空白拆词去重后最多 5 个；`page` 默认 1，必须是 1–1000 的整数，否则 400
+- 匹配范围是标题、摘要、正文三字段（**不匹配标签名**），多词 AND，`%` / `_` / `\` 按字面转义；相关度标题 3 / 摘要 2 / 正文 1 累加，同分按创建时间倒序、文章 id 倒序；公开接口只查 `published`
+- 片段在服务端剥掉 Markdown 与 HTML 标签为纯文本、压缩空白，优先截取正文关键词附近约 100 字符（前后截断加省略号），正文无命中时回退摘要或正文开头，空时返回空串；不返回可执行 HTML
+- 旧 `GET /api/posts?q=` 与后台 `GET /api/admin/posts?q=` 复用同一套三字段匹配（`dto/search.dto.js` 拆词、`services/search.js` 构造条件），但保留各自原有排序、分页与 `tag_id` / `status` 筛选
+- 分层：`dto/search.dto.js`（入参严格校验与拆词）→ `controllers/searchController.js` → `services/search.js`（匹配 / 打分 / 片段 / 查询）→ `vo/search.vo.js`（列表项 + `snippet`）
+
 ### 备份
 
 - 触发：系统 cron（每天 04:00，见 `deploy/backup.md`）或后台「备份管理」页 → 都落到 `services/backup/run.js`
@@ -318,7 +326,8 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/auth/login` | 管理员登录（限流 5 次 / 15 分钟） |
-| GET | `/api/posts` | 文章列表（`page` / `limit` / `tag_id` / `q`；旧参数 `category_id` 兼容为 `tag_id`） |
+| GET | `/api/posts` | 文章列表（`page` / `limit` / `tag_id` / `q`；`q` 匹配标题 / 摘要 / 正文，旧参数 `category_id` 兼容为 `tag_id`） |
+| GET | `/api/search` | 文章搜索（`q` 必填，≤64 字符、拆词去重后 ≤5 个关键词；`page` 默认 1，1–1000；每页固定 5；仅已发布；返回列表项 + 纯文本 `snippet`） |
 | GET | `/api/posts/archive` | 归档（按年月分组计数） |
 | GET | `/api/posts/:id` | 文章详情（仅 `published`） |
 | GET | `/api/posts/:id/prev` · `/next` | 同专栏上一篇 / 下一篇 |
@@ -367,7 +376,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 |---|---|
 | 账号 | `GET /admins`、`GET /admins/me`、`POST /admins`、`PUT /admins/:id`（资料 / 密码）、`DELETE /admins/:id` |
 | 工作台 | `GET /dashboard`、`GET /dashboard/charts?range=7days\|30days\|90days\|365days` |
-| 文章 | `GET /posts`（含草稿 / 回收站）、`GET /posts/:id`、`PUT /posts/:id/restore`（恢复为草稿）、`DELETE /posts/:id/force`（彻底删除） |
+| 文章 | `GET /posts`（含草稿 / 回收站；`q` 匹配标题 / 摘要 / 正文）、`GET /posts/:id`、`PUT /posts/:id/restore`（恢复为草稿）、`DELETE /posts/:id/force`（彻底删除） |
 | 专栏 | `GET /columns`、`POST /columns`、`PUT /columns/:id`、`DELETE /columns/:id`、`POST /columns/:id/cover`（multipart，字段 `image`）、`GET /columns/:id/posts`、`POST /columns/:id/posts`、`DELETE /columns/:id/posts/:postId`、`PUT /columns/:id/order` |
 | 日记 | `GET /diaries`、`GET /diaries/:id`、`POST /diaries`、`PUT /diaries/:id`、`DELETE /diaries/:id` |
 | 友链 | `GET /friendlinks`、`GET /friendlinks/:id`、`POST /friendlinks`、`PUT /friendlinks/:id`、`PUT /friendlinks/:id/preview`（抓 OG 图）、`DELETE /friendlinks/:id` |

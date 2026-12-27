@@ -8,6 +8,7 @@ const { syncPostImages } = require('@services/image/derive');
 // 归档分组（领域派生）与文章写入/删除（多表事务）都在 service（判据②④）：
 // 写入是「业务行 + 封面派生 + 正文图片关联」一个事务，见 services/post.js 的 createWithRefs
 const { groupByBeijingMonth, findAdjacentPost, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
+const { buildKeywordCondition } = require('@services/search');
 
 function tagInclude() {
   return { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } };
@@ -16,9 +17,10 @@ function tagInclude() {
 // 获取文章列表（带标签 + 关键词 + 分页）；tag_id 与旧的 category_id 参数同义
 exports.getPosts = async (req, res) => {
 
-  const { page, limit, offset, tag_id, q } = listPostsDTO(req.query);
+  const { page, limit, offset, tag_id, keywords } = listPostsDTO(req.query);
 
-  const where = { post_status: 'published' };
+  // 旧的 q 搜索与公开搜索共用标题/摘要/正文三字段匹配规则，排序与筛选保持原样
+  const where = { post_status: 'published', ...buildKeywordCondition(keywords) };
   if (tag_id) {
     // 先查关联表拿到文章 id，避免多对多 include 在分页计数上产生重复行
     const rows = await PostTag.findAll({
@@ -30,9 +32,6 @@ exports.getPosts = async (req, res) => {
       return res.json({ posts: [], total: 0, page, totalPages: 0 });
     }
     where.post_id = { [Op.in]: rows.map((row) => row.post_id) };
-  }
-  if (q) {
-    where.post_title = { [Op.like]: `%${q}%` };
   }
   const { rows: posts, count: total } = await Post.findAndCountAll({
     where,
@@ -142,14 +141,11 @@ exports.deletePost = async (req, res) => {
 
 // 后台文章列表：status 三态白名单 + q 关键词，规则都在 listAdminPostsDTO 里（控制器不直读 query）
 exports.getAdminPosts = async (req, res) => {
-  const { page, limit, offset, q, status } = listAdminPostsDTO(req.query);
+  const { page, limit, offset, keywords, status } = listAdminPostsDTO(req.query);
 
-  const where = {};
+  const where = { ...buildKeywordCondition(keywords) };
   if (status) {
     where.post_status = status;
-  }
-  if (q) {
-    where.post_title = { [Op.like]: `%${q}%` };
   }
 
   const { rows: posts, count: total } = await Post.findAndCountAll({
