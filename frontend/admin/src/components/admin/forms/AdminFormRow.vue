@@ -17,11 +17,11 @@ defineProps({
 .admin-form-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .admin-form-row--inline {
   flex-direction: row;
-  gap: 16px;
+  gap: var(--space-4);
 }
 </style>

@@ -4,10 +4,12 @@
       <h3 class="chart-title">
         <AppIcon icon="material-symbols:trending-up" class="title-icon" />
         发文与访问趋势
-      </h3>      <div class="range-tabs">
+      </h3>
+      <div class="range-tabs">
         <button
           v-for="tab in rangeTabs"
           :key="tab.value"
+          type="button"
           class="range-tab"
           :class="{ active: range === tab.value }"
           @click="setRange(tab.value)"
@@ -52,6 +54,10 @@ const rangeTabs = [
 const chartRef = ref<HTMLDivElement>()
 let chartInstance: echarts.ECharts | null = null
 
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
 function formatDateLabel(dateStr: string) {
   const [, month, day] = dateStr.split('-')
   return `${month}-${day}`
@@ -72,14 +78,26 @@ function updateOption() {
   const { postsByDate, visitsByDate } = props.data
   const xLabels = postsByDate.map(item => formatDateLabel(item.date))
 
+  // 画布不解析 CSS 变量，运行时从设计令牌取解析后的色值
+  const border = token('--color-border')
+  const muted = token('--color-muted')
+  const text = token('--color-text')
+  const primary = token('--color-primary')
+  const accent = token('--color-accent')
+  const card = token('--bg-card')
+
   chartInstance.setOption({
     tooltip: {
       trigger: 'axis',
-      axisPointer: { type: 'shadow' }
+      axisPointer: { type: 'shadow' },
+      backgroundColor: card,
+      borderColor: border,
+      textStyle: { color: text }
     },
     legend: {
       data: ['发文数', '浏览量', '独立访客'],
-      bottom: 0
+      bottom: 0,
+      textStyle: { color: muted }
     },
     grid: {
       left: 16,
@@ -91,22 +109,24 @@ function updateOption() {
     xAxis: {
       type: 'category',
       data: xLabels,
-      axisLine: { lineStyle: { color: 'rgba(0,0,0,0.1)' } },
-      axisLabel: { color: 'rgb(120, 140, 125)' }
+      axisLine: { lineStyle: { color: border } },
+      axisLabel: { color: muted }
     },
     yAxis: [
       {
         type: 'value',
         name: '发文数',
         minInterval: 1,
-        splitLine: { lineStyle: { color: 'rgba(0,0,0,0.05)' } },
-        axisLabel: { color: 'rgb(120, 140, 125)' }
+        nameTextStyle: { color: muted },
+        splitLine: { lineStyle: { color: border } },
+        axisLabel: { color: muted }
       },
       {
         type: 'value',
         name: '访问量',
+        nameTextStyle: { color: muted },
         splitLine: { show: false },
-        axisLabel: { color: 'rgb(120, 140, 125)' }
+        axisLabel: { color: muted }
       }
     ],
     series: [
@@ -116,7 +136,8 @@ function updateOption() {
         barWidth: '40%',
         yAxisIndex: 0,
         itemStyle: {
-          color: 'rgba(99, 149, 86, 0.35)',
+          color: primary,
+          opacity: 0.35,
           borderRadius: [4, 4, 0, 0]
         },
         emphasis: { disabled: true },
@@ -128,13 +149,11 @@ function updateOption() {
         yAxisIndex: 1,
         smooth: true,
         showSymbol: false,
-        itemStyle: { color: '#639556' },
-        lineStyle: { width: 3 },
+        itemStyle: { color: primary },
+        lineStyle: { width: 3, color: primary },
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(99, 149, 86, 0.25)' },
-            { offset: 1, color: 'rgba(99, 149, 86, 0.02)' }
-          ])
+          color: primary,
+          opacity: 0.15
         },
         data: visitsByDate.map(item => item.pv)
       },
@@ -144,8 +163,8 @@ function updateOption() {
         yAxisIndex: 1,
         smooth: true,
         showSymbol: false,
-        itemStyle: { color: '#508c86' },
-        lineStyle: { width: 3 },
+        itemStyle: { color: accent },
+        lineStyle: { width: 3, color: accent },
         data: visitsByDate.map(item => item.uv)
       }
     ]
@@ -174,36 +193,30 @@ onUnmounted(() => {
 
 <style scoped>
 .trend-chart-card {
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .6),
-      rgba(255, 255, 255, .3),
-      rgba(255, 255, 255, .2));
-  backdrop-filter: blur(16px);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .chart-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
 
 .chart-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 18px;
-  font-weight: 600;
-  color: rgb(45, 90, 65);
+  gap: var(--space-2);
   margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--color-heading);
 }
 
 .title-icon {
@@ -212,22 +225,21 @@ onUnmounted(() => {
 
 .range-tabs {
   display: flex;
-  gap: 4px;
-  background: rgba(0, 0, 0, 0.04);
-  border-radius: 10px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--bg-page);
 }
 
 .range-tab {
+  padding: var(--space-1) var(--space-3);
   border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
   color: var(--color-muted);
+  font-size: var(--font-size-sm);
   cursor: pointer;
-  transition: all 0.2s ease;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .range-tab:hover {
@@ -235,9 +247,9 @@ onUnmounted(() => {
 }
 
 .range-tab.active {
-  background: #ffffff;
+  background: var(--bg-card);
   color: var(--color-heading);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
 }
 
 .chart-body {

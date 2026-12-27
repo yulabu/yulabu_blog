@@ -25,7 +25,8 @@
         </AdminButton>
         <AdminButton
           variant="primary"
-          :disabled="confirmDisabled || confirmLoading"
+          :loading="confirmLoading"
+          :disabled="confirmDisabled"
           @click="onConfirm"
         >
           {{ confirmLoading ? '处理中...' : confirmText }}
@@ -66,32 +67,3 @@ function onConfirm() {
   emit('confirm')
 }
 </script>
-
-<style scoped>
-.admin-modal :deep(.base-modal__overlay) {
-  background: rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(4px);
-}
-
-.admin-modal :deep(.base-modal__dialog) {
-  min-width: 360px;
-  max-width: 480px;
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .85),
-      rgba(255, 255, 255, .65));
-  backdrop-filter: blur(16px);
-}
-
-.admin-modal :deep(.base-modal__title) {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--color-heading);
-  margin: 0;
-}
-</style>
