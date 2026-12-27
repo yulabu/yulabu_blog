@@ -273,21 +273,17 @@ onMounted(() => {
   align-items: center;
   gap: 14px;
   padding: 18px 20px;
-  border-radius: 14px;
-  background: linear-gradient(135deg,
-      rgba(255, 255, 255, 0.7),
-      rgba(255, 255, 255, 0.3));
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  backdrop-filter: blur(12px);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
 }
 
 .stat-icon {
   flex-shrink: 0;
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: rgba(var(--color-primary-rgb), 0.15);
   display: flex;
   align-items: center;
@@ -297,18 +293,18 @@ onMounted(() => {
 }
 
 .stat-icon.uv {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
 }
 
 .stat-icon.total {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .stat-icon.total-uv {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .stat-label {
@@ -346,11 +342,11 @@ onMounted(() => {
 .toolbar-select,
 .toolbar-input {
   padding: 6px 10px;
-  border: 1px solid var(--border-light, rgba(0, 0, 0, 0.1));
-  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-control);
   font-size: 13px;
   color: var(--color-heading);
-  background: white;
+  background: var(--bg-card);
   outline: none;
   transition: border-color 0.2s;
 }
@@ -367,7 +363,7 @@ onMounted(() => {
 .toolbar-divider {
   width: 1px;
   height: 24px;
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--border-divider);
 }
 
 .post-title-link {
@@ -380,7 +376,7 @@ onMounted(() => {
 }
 
 .ip-text {
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
 }
 
@@ -402,10 +398,10 @@ onMounted(() => {
 }
 
 .path-code {
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-  background: rgba(0, 0, 0, 0.04);
+  font-family: var(--font-mono);
+  background: var(--bg-page);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-tag);
   color: var(--color-heading);
 }
 
