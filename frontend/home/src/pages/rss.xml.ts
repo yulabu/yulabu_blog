@@ -44,7 +44,10 @@ export const GET: APIRoute = async ({ site }) => {
       `      <description>${escapeXml(post.summary || post.title)}</description>`,
     ]
     if (pubDate) parts.push(`      <pubDate>${pubDate}</pubDate>`)
-    if (post.category?.name) parts.push(`      <category>${escapeXml(post.category.name)}</category>`)
+    const tagNames = (post.tags?.length ? post.tags : post.category ? [post.category] : [])
+      .map((tag) => tag.name)
+      .filter(Boolean)
+    for (const name of tagNames) parts.push(`      <category>${escapeXml(name)}</category>`)
     return `    <item>\n${parts.join('\n')}\n    </item>`
   })
 

@@ -2,7 +2,7 @@
 
 博客后端服务：Express 5 + Sequelize 6（MySQL 协议，生产跑 MariaDB），部署在 Nginx 之后，监听 `127.0.0.1:3000`，同时服务博客前台（Astro SSR 回源）与管理后台。
 
-提供：文章（草稿 / 发布 / 回收站）、分类、专栏（专栏内排序与上下篇）、日记、友链（外链图片 + 一键抓 OG）、图片上传与图片库、访问统计、站点设置、备份管理、管理员账号与 JWT 登录。
+提供：文章（草稿 / 发布 / 回收站、多标签）、标签、专栏（专栏内排序与上下篇）、日记、友链（外链图片 + 一键抓 OG）、图片上传与图片库、访问统计、站点设置、备份管理、管理员账号与 JWT 登录。
 
 本文件是后端的**开发入口**：先看「快速开始」和「目录结构」把项目跑起来，再按「架构约定」改代码；生产部署命令与踩坑清单在仓库根 [AGENTS.md](../AGENTS.md) 与 [deploy/](../deploy/)。
 
@@ -107,12 +107,13 @@ server/
 
 ### 数据表
 
-12 张表，全部由 `sequelize.sync()` 建。**结构出处**：列 / 索引 / 外键都由模型声明（`models/*.js` 的 `indexes`、`models/index.js` 的关联）——`sync()` 建表时内联外键，并对**已存在**的表补齐「模型声明了但库里没有」的索引；它**不补列、不追加 ENUM 值**，这两类漂移归 `scripts/sync-schema.js`。**外键只在建表那一刻生成**，老库缺的关联外键用 `scripts/reconcile-schema.js` 补齐（幂等，默认 dry-run）；老库/开发机可能还带一批无模型的遗留表（各环境不是同一批），实测基线与对账结果见 [deploy/schema.md](../deploy/schema.md)。
+13 张表，全部由 `sequelize.sync()` 建。**结构出处**：列 / 索引 / 外键都由模型声明（`models/*.js` 的 `indexes`、`models/index.js` 的关联）——`sync()` 建表时内联外键，并对**已存在**的表补齐「模型声明了但库里没有」的索引；它**不补列、不追加 ENUM 值**，这两类漂移归 `scripts/sync-schema.js`。**外键只在建表那一刻生成**，老库缺的关联外键用 `scripts/reconcile-schema.js` 补齐（幂等，默认 dry-run）；老库/开发机可能还带一批无模型的遗留表（各环境不是同一批），实测基线与对账结果见 [deploy/schema.md](../deploy/schema.md)。
 
 | 表 | 说明 |
 |---|---|
-| `post` | 文章。`post_status` = `published` / `draft` / `trash`；`post_cover` 是封面 URL 的真相源，`cover_image_id` 是保存时派生的引用指针 |
-| `Tag` | 分类。库里真实表名就是首字母大写的 `Tag`（历史原因，别改名） |
+| `post` | 文章。`post_status` = `published` / `draft` / `trash`；`post_cover` 是封面 URL 的真相源，`cover_image_id` 是保存时派生的引用指针；`post_category_id` 是旧单分类遗留列（保留不删、新代码不读写） |
+| `Tag` | 标签。库里真实表名就是首字母大写的 `Tag`（历史原因，别改名） |
+| `post_tag` | 文章-标签关联（多对多）；`(post_id, tag_id)` 联合唯一，标签 id 建索引；一篇最多 8 个标签 |
 | `blog_column` · `column_post` | 专栏与「专栏-文章」关联；`column_post.post_id` 唯一，一篇文章只属于一个专栏，专栏内顺序看 `sort_order` |
 | `diary` | 日记。`images` 是单图契约（≤1 张，与 `cover_image_id` 一一对应） |
 | `friend_link` | 友链。`avatar` / `preview_image` 只存外链，不进图片系统 |
@@ -134,7 +135,7 @@ HTTP 请求
          公开桶对 **127.0.0.1 / ::1** 放行——blog-web 的 SSR 回源自本机，一次文章页渲染要打 4 个
          公开接口，不给它单独开口就会把访客的正常浏览挤成 429。访客经 nginx 带 XFF 按真实 IP 分桶，不受影响）
        → 路由匹配（未命中 → notFound：JSON 404）
-       → auth（/api/admin/* 整前缀；文章与分类的写操作单挂）
+       → auth（/api/admin/* 整前缀；文章与标签的写操作单挂）
        → multer（仅上传路由：流式落到 UPLOAD_DIR/.tmp）
        → controller → dto 校验 → service / model → vo 组装 → res.json
 
@@ -308,7 +309,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 ## API 一览
 
-认证约定：`/api/admin/*` 整个前缀受 auth 保护（`routes/adminRoutes.js` 里 `router.use(auth)`）；挂在公开路由下的写操作（文章、分类）单独挂 auth——历史路径如此，**不改 URL**（前台与后台是各自独立的构建产物，改路径要一起上线）。请求头 `Authorization: Bearer <token>`。
+认证约定：`/api/admin/*` 整个前缀受 auth 保护（`routes/adminRoutes.js` 里 `router.use(auth)`）；挂在公开路由下的写操作（文章、标签）单独挂 auth——历史路径如此，**不改 URL**（前台与后台是各自独立的构建产物，改路径要一起上线）。请求头 `Authorization: Bearer <token>`。
 
 令牌默认 7 天有效。每个请求验签后按 `admin_id` 查一次库：账号不存在、或库里的 `token_version` 与令牌里的不一致 → 401。因此**删号与改密立即生效**（改密把版本号 +1），不需要等令牌到期，也不需要额外的退出接口。后台分 `super` / `admin` 两种角色：建删管理员、备份全部接口、`PUT /settings`、`DELETE /visits` 仅 `super`，其余接口登录即可。
 
@@ -317,11 +318,11 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/auth/login` | 管理员登录（限流 5 次 / 15 分钟） |
-| GET | `/api/posts` | 文章列表（`page` / `limit` / `category_id` / `q`） |
+| GET | `/api/posts` | 文章列表（`page` / `limit` / `tag_id` / `q`；旧参数 `category_id` 兼容为 `tag_id`） |
 | GET | `/api/posts/archive` | 归档（按年月分组计数） |
 | GET | `/api/posts/:id` | 文章详情（仅 `published`） |
 | GET | `/api/posts/:id/prev` · `/next` | 同专栏上一篇 / 下一篇 |
-| GET | `/api/tags` · `/api/tags/:id` | 分类列表（含文章数）/ 详情（两处 count 同源、只算已发布） |
+| GET | `/api/tags` · `/api/tags/:id` | 标签列表（含文章数，按多标签口径去重）/ 详情（两处 count 同源、只算已发布） |
 | GET | `/api/columns` · `/api/columns/:id` | 专栏列表 / 详情（`post_count` 与详情的文章数同口径：**只算已发布**，草稿不计） |
 | GET | `/api/diaries` | 日记书架（`page` / `pageSize`） |
 | GET | `/api/friendlinks` | 友链列表（仅 `show`） |
@@ -344,12 +345,12 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/posts` | 创建文章（`post_status` 只接受 `draft` / `published`；草稿允许空标题正文） |
-| PUT | `/api/posts/:id` | 更新文章（可切 `draft` / `published` / `trash`） |
+| POST | `/api/posts` | 创建文章（`post_status` 只接受 `draft` / `published`；草稿允许空标题正文；`tag_ids` 为标签 id 数组，最多 8 个，旧参数 `post_category_id` 兼容为一个标签） |
+| PUT | `/api/posts/:id` | 更新文章（可切 `draft` / `published` / `trash`；传 `tag_ids` 则全量替换标签） |
 | PUT | `/api/posts/:id/unbind-images` | 按当前正文重建图片引用（同步用） |
 | DELETE | `/api/posts/:id` | 移入回收站（软删） |
-| POST | `/api/tags` | 创建分类 |
-| PUT · DELETE | `/api/tags/:id` | 更新 / 删除分类 |
+| POST | `/api/tags` | 创建标签 |
+| PUT · DELETE | `/api/tags/:id` | 更新 / 删除标签（仍有文章使用的标签拒绝删除） |
 | POST | `/api/images/upload` | 批量上传图片（`multipart/form-data`，字段 `images`，最多 50 张） |
 
 上传响应（`UploadedImage` 契约，后台批量上传与专栏封面上传共用同一形状）：
@@ -411,10 +412,10 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 **归属判据（2026-10-02 第四次收口，与「分层与依赖方向」的 controller 判据配套；此前「守卫一律在 services」的绝对表述已废——它盖住了三类性质不同的守卫，其中一类被复制到了没有兜底的场景）**：
 
 1. **守卫按「依据」分派**：
-   - 依据**业务数据关系**（还有没有外部引用、有没有关联行）→ `services/`：查引用 → 有引用 `throw new AppError(4xx, …)`。样板：`services/image/remove.js`（删图前查引用）、`services/tag.js` 的 `deleteTagWithGuard`（分类下有文章则拒）。controller 只调它，不自己写守卫。
+   - 依据**业务数据关系**（还有没有外部引用、有没有关联行）→ `services/`：查引用 → 有引用 `throw new AppError(4xx, …)`。样板：`services/image/remove.js`（删图前查引用）、`services/tag.js` 的 `deleteTagWithGuard`（标签下有文章则拒）。controller 只调它，不自己写守卫。
    - 依据**请求身份**（只能改自己的密码、不能删自己）→ controller（services 不认识 `req`）。但**没有 DB 兜底的部分必须下沉 services 且同事务**：样板 `services/admin.js` 的 `deleteAdminWithGuard`——「至少保留一个管理员」没有唯一约束那样的兜底，计数还得是**锁读**（`FOR UPDATE`），只包事务挡不住并发（两个管理员同时删对方会双双读到 2）。
    - **唯一性预检**可留 controller，**前提是 DB 有唯一约束兜底**（`Tag.tag_name` / `admin.admin_name` 都有）；没有兜底的一律按第一条处理。
-2. **名字唯一性**：预检命中也用 **409** 并给具体文案（如「分类名称已存在」）；DB 唯一约束是并发兜底，由翻译表统一回 **409**「数据已存在，请勿重复提交」。**两条路的状态码必须一致**——改前分类重名在预检路径回 400、并发路径回 409，同一个错误两种语义。
+2. **名字唯一性**：预检命中也用 **409** 并给具体文案（如「标签名称已存在」）；DB 唯一约束是并发兜底，由翻译表统一回 **409**「数据已存在，请勿重复提交」。**两条路的状态码必须一致**——改前分类重名在预检路径回 400、并发路径回 409，同一个错误两种语义。
 3. **一次请求内的多步写**（写多张表、check-then-act、主行 + 关联行）**必须同事务且落在 `services/`**；单模型单条查询 / 写入可以留在 controller。样板：`services/post.js` 的 `createWithRefs` / `updateWithRefs` / `softRemove`（业务行 + 正文图片关联 + 专栏关联同一事务）。
 4. **级联删除只有一个实现**：文章关联清理（`post_image` / `column_post` / `visit_log` 断归属 / `post`）的唯一出处是 `services/post.js` 的 `removePostCascade(postId, transaction)`；`jobs/` 不自己写多表删除，只挑候选 + 事务内重读确认后委派（样板 `jobs/imageGc.js` 的 `gcAbandonedDrafts`）。以后加关联表只改这一处。
 5. **引用账本为唯一权威**：引用语义以 `services/image/refs.js` 的 `REFERENCE_SOURCES` 为准；`models/index.js` 的关联只服务查询取数；`reconcile-schema.js` 的 `FK_TARGETS` 是外键补齐基准（一次性快照）。三方一致性由 `node scripts/check-refs.js` 四向断言，有意分歧必须登记进它的 `EXCEPTIONS`。

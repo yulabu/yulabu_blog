@@ -100,6 +100,7 @@ certbot renew --dry-run
 - 新增字段或 ENUM 值必须手动 ALTER，或跑 server/scripts/sync-schema.js（幂等、可重复执行）；涉及图片引用结构的变更还需跑 migrate-image-ref.js（见第 4 节）。**别再往 sync-schema 里加建表语句**：sync() 总是先建表，那些分支永不执行，只会变成第二份会漂移的 DDL（2026-09-30 已删掉 visit_log 那份；daily_stat / diary / post_image 三份死分支仍在，清理牵连「新库带外键、老库不带」的基线决策，见 deploy/schema.md）
 - 上线前自查：新模型字段 / 新 ENUM 值是否已在生产库存在
 - ENUM 追加新值必须放末尾（MySQL 按索引存储，插前面会让存量数据错位，见 models/Post.js:40）
+- **多标签（2026-12 起）**：文章-标签多对多走 `post_tag` 关联表（`models/PostTag.js`），新表由 `sync()` 建表；存量 `post.post_category_id` 用 `cd server && node scripts/backfill-post-tags.js` 幂等回填（可重复执行；启动时 `sync-schema` 也会自动执行同一份回填，脚本也可单独预检/执行，并会先建表）。旧列 `post_category_id` 保留不删、新代码不读写，只作回滚依据；整库新增表后如需补外键基准跑 `node scripts/reconcile-schema.js`（默认 dry-run，`--apply` 执行）
 - 连接用 blog_user@localhost（utf8mb4）；root 走 unix_socket，不可密码登录
 
 ### 3. 域名与对外链接
@@ -134,7 +135,7 @@ certbot renew --dry-run
 - 分层：routes/*Routes.js → controllers/*Controller.js → services/*（领域能力，碰 I/O/DB）→ models/*；dto/* 校验入参、vo/* 组装出参、jobs/* 由调度器驱动（见第 13 节的三分判据）
 - **controller 的职责边界（2026-10-01 收口）**：controller 只做「取参（DTO）→ 调 service / model → 组装（VO）→ 响应」。命中任一条**必须**进 services：① 聚合 / 分组 SQL（fn / col / group / raw）② 一次请求写多张表（必须带事务）③ 被 ≥2 个调用方复用 ④ 领域派生逻辑。单模型单条查询 / 写入可以留在 controller（多数 CRUD 属此）。**controller 里现在 0 事务、0 聚合**（0 事务由护栏断言⑫ 机械把守：controllers/ 出现 `sequelize.transaction` 即违规）——新增接口时按这条判据放代码
 - **四条归属判据（2026-10-02 第四次收口，配套上一条；此前「守卫一律在 services」的绝对表述已废）**：
-  - **守卫按「依据」分派**：① 依据**业务数据关系**（有无引用、有无关联行）→ `services/`，且 check-then-act 必须同事务（`services/image/remove.js`、`services/tag.js` 的 `deleteTagWithGuard`）；② 依据**请求身份**（只能改自己密码、不能删自己）→ controller（services 不认识 req），但**没有 DB 兜底的部分必须下沉 services 同事务**——样板 `services/admin.js` 的 `deleteAdminWithGuard`（「至少保留一个管理员」没有唯一约束那样的兜底，且计数必须用**锁读** `FOR UPDATE`：只包事务挡不住并发，两个管理员同时删对方会双双读到 2）；③ **唯一性预检**可留 controller，**前提是 DB 有唯一约束兜底**（预检回 **409** + 具体文案如「分类名称已存在」，并发路径由翻译表统一 409「数据已存在，请勿重复提交」，两条路状态码必须一致）；没有兜底的一律按 ① 处理
+  - **守卫按「依据」分派**：① 依据**业务数据关系**（有无引用、有无关联行）→ `services/`，且 check-then-act 必须同事务（`services/image/remove.js`、`services/tag.js` 的 `deleteTagWithGuard`）；② 依据**请求身份**（只能改自己密码、不能删自己）→ controller（services 不认识 req），但**没有 DB 兜底的部分必须下沉 services 同事务**——样板 `services/admin.js` 的 `deleteAdminWithGuard`（「至少保留一个管理员」没有唯一约束那样的兜底，且计数必须用**锁读** `FOR UPDATE`：只包事务挡不住并发，两个管理员同时删对方会双双读到 2）；③ **唯一性预检**可留 controller，**前提是 DB 有唯一约束兜底**（预检回 **409** + 具体文案如「标签名称已存在」，并发路径由翻译表统一 409「数据已存在，请勿重复提交」，两条路状态码必须一致）；没有兜底的一律按 ① 处理
   - **级联删除只有一个实现**：文章关联清理（post_image / column_post / visit_log 断归属 / post）的唯一出处是 `services/post.js` 的 `removePostCascade(postId, transaction)`；jobs 不得自行实现多表删除，只挑候选 + 事务内重读确认后委派（样板 `jobs/imageGc.js` 的 `gcAbandonedDrafts`）。以后加关联表只改这一处
   - **引用账本为唯一权威**：`services/image/refs.js` 的 `REFERENCE_SOURCES` 定引用语义；`models/index.js` 的关联只服务查询；`scripts/reconcile-schema.js` 的 `FK_TARGETS` 是一次性快照——三方一致性由 `node scripts/check-refs.js` 四向断言（正是为「加持图业务只改了账本」这类静默漂移加的）
   - **可选值归属**：只约束入参形状（键名 / 长度 / 上限 / 枚举合法性）→ `dto/`；一个值要驱动行为（值→窗口、值→类型编解码）→ **值与行为同处一层，不许跨层分居**（改前访问日志的白名单在 dto、偏移表在 services，给白名单加个窗口就静默变成「不筛选」；设置项的类型校验同理，现在键定义 + 编解码 + 校验都在 `config/settings.js`，dto 只把 `{ok:false}` 转成 400）

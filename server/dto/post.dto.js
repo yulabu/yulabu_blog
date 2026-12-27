@@ -21,10 +21,36 @@ function createPostDTO(body) {
     post_content: content || '',
     post_summary: normalizeSummary(body.post_summary),
     post_author: (body.post_author || '').trim() || '匿名',
-    post_category_id: body.post_category_id ? Number(body.post_category_id) : null,
+    tag_ids: resolveTagIds(body) ?? [],
     post_cover: normalizeCover(body.post_cover),
     post_status: isDraft ? 'draft' : 'published', // 仅允许 draft / published，外部不可直接置 trash
   };
+}
+
+// 标签入参：tag_ids 为数组（去重、最多 8 个）；post_category_id 是旧单分类参数，兼容映射为一个标签
+function normalizeTagIds(value) {
+  if (!Array.isArray(value)) throw new AppError(400, '标签格式不正确');
+  const ids = new Set();
+  for (const raw of value) {
+    const id = Number(raw);
+    if (!Number.isInteger(id) || id < 1) throw new AppError(400, '无效的标签ID');
+    ids.add(id);
+  }
+  if (ids.size > 8) throw new AppError(400, '标签最多选择8个');
+  return [...ids];
+}
+
+function legacyTagIds(value) {
+  if (value === null || value === '' || value === 0) return [];
+  const id = Number(value);
+  if (!Number.isInteger(id) || id < 1) throw new AppError(400, '无效的标签ID');
+  return [id];
+}
+
+function resolveTagIds(body) {
+  if (body.tag_ids !== undefined) return normalizeTagIds(body.tag_ids);
+  if (body.post_category_id !== undefined) return legacyTagIds(body.post_category_id);
+  return undefined;
 }
 
 // 封面 URL 校验：undefined/null 不动（null 为前端无封面时的显式值），trim，空串转 null，≤512
@@ -64,8 +90,9 @@ function updatePostDTO(body) {
     dto.post_summary = normalizeSummary(body.post_summary);
   }
 
-  if (body.post_category_id !== undefined) {
-    dto.post_category_id = body.post_category_id ? Number(body.post_category_id) : null;
+  const tagIds = resolveTagIds(body);
+  if (tagIds !== undefined) {
+    dto.tag_ids = tagIds;
   }
 
   if (body.post_cover !== undefined) {
@@ -93,10 +120,13 @@ function updatePostDTO(body) {
 // ========== 列表分页 ==========
 function listPostsDTO(query) {
   const { page, limit, offset } = paginate(query);
-  const category_id = query.category_id ? Number(query.category_id) : null;
+  const rawTagId = query.tag_id !== undefined && query.tag_id !== '' ? query.tag_id : query.category_id;
+  const tag_id = rawTagId ? Number(rawTagId) : null;
   const q = (query.q || '').trim().slice(0, 32) || null;
-  if (category_id !== null && category_id < 1) throw new AppError(400, '无效的分类ID');
-  return { page, limit, offset, category_id, q };
+  if (tag_id !== null && (!Number.isInteger(tag_id) || tag_id < 1)) {
+    throw new AppError(400, '无效的标签ID');
+  }
+  return { page, limit, offset, tag_id, q };
 }
 
 // ========== 后台列表分页 ==========

@@ -25,7 +25,7 @@
           <span class="sort-index">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="sort-info">
             <span class="sort-title">{{ post.title }}</span>
-            <span v-if="post.category" class="sort-category">{{ post.category.name }}</span>
+            <span v-if="post.tags?.length || post.category" class="sort-category">{{ tagNames(post) }}</span>
           </div>
           <span class="sort-date">{{ formatDate(post.createdAt) }}</span>
           <AdminButton variant="danger" @click="onRemove(post)">移出</AdminButton>
@@ -45,7 +45,7 @@
           <label v-for="c in candidates" :key="c.id" class="candidate-item">
             <input v-model="selectedCandidates" type="checkbox" :value="c.id" />
             <span class="candidate-title">{{ c.title }}</span>
-            <span v-if="c.category" class="sort-category">{{ c.category.name }}</span>
+            <span v-if="c.tags?.length || c.category" class="sort-category">{{ tagNames(c) }}</span>
           </label>
           <div v-if="!candidates.length" class="candidate-empty">暂无可添加的文章</div>
         </div>
@@ -72,6 +72,11 @@ const router = useRouter()
 const { toast } = useMessageBox()
 
 const columnId = Number(route.params.id)
+
+function tagNames(post) {
+  const list = post.tags?.length ? post.tags : post.category ? [post.category] : []
+  return list.map((tag) => tag.name).join(' / ')
+}
 const loading = ref(false)
 const column = ref(null)
 const posts = ref([])

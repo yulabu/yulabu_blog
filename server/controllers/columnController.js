@@ -3,11 +3,16 @@ const AppError = require('@errors/AppError');
 const { Column, ColumnPost, Post, Tag } = require('@models');
 const { createColumnDTO, updateColumnDTO, columnIdDTO, addColumnPostDTO, columnPostParamsDTO, columnPostIdsDTO } = require('@dto/column.dto');
 const { columnDetail, columnList, columnPostItem } = require('@vo/column.vo');
+const { tagRefsFromPost } = require('@vo/post.vo');
 const { resolveImageIdByUrl } = require('@services/image/derive');
 const { createImageFromUpload, discardTempFiles } = require('@services/image/upload');
 // 计数聚合与三处多表写（事务）都在 service（判据①②）
 const { countPostsByColumn, deleteWithPosts, movePostToColumn, reorderPosts } = require('@services/column');
 const { uploadedImageVO } = require('@vo/image.vo');
+
+function tagInclude() {
+  return { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } };
+}
 
 // ========== 公开接口 ==========
 
@@ -33,7 +38,7 @@ exports.getColumnById = async (req, res) => {
       model: Post,
       as: 'post',
       where: { post_status: 'published' },
-      include: { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+      include: tagInclude(),
       required: true
     },
     order: [['sort_order', 'ASC'], ['column_post_id', 'ASC']]
@@ -116,7 +121,7 @@ exports.getColumnPosts = async (req, res) => {
     include: {
       model: Post,
       as: 'post',
-      include: { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+      include: tagInclude(),
       required: true
     },
     order: [['sort_order', 'ASC'], ['column_post_id', 'ASC']]
@@ -129,18 +134,22 @@ exports.getColumnPosts = async (req, res) => {
       post_status: 'published',
       post_id: { [Op.notIn]: inColumnIds.length ? inColumnIds : [0] }
     },
-    include: { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+    include: tagInclude(),
     order: [['created_at', 'DESC']]
   });
 
   res.json({
     column: columnDetail(column, columnPosts.length),
     posts: columnPosts.map(cp => columnPostItem(cp.post, cp.sort_order)),
-    candidates: candidates.map(post => ({
-      id: post.post_id,
-      title: post.post_title,
-      category: post.category ? { id: post.category.tag_id, name: post.category.tag_name } : null
-    }))
+    candidates: candidates.map(post => {
+      const tags = tagRefsFromPost(post);
+      return {
+        id: post.post_id,
+        title: post.post_title,
+        category: tags[0] || null,
+        tags
+      };
+    })
   });
 };
 

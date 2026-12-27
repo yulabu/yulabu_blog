@@ -1,6 +1,6 @@
 import { apiGet } from './client'
 
-/** 分类（后端 tag 表；count 是分类下已发布文章数） */
+/** 标签（后端 tag 表；count 是标签下已发布文章数） */
 export interface Tag {
   id: number
   name: string

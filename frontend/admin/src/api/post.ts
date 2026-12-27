@@ -1,9 +1,9 @@
 import http from '@/utils/http'
 import type { PaginatedPosts, Post, PostForm, IdResponse } from '@/types/api'
 
-export function getPosts(page = 1, limit = 10, categoryId?: number, q?: string) {
+export function getPosts(page = 1, limit = 10, tagId?: number, q?: string) {
   return http.get<PaginatedPosts>('/posts', {
-    params: { page, limit, category_id: categoryId, q }
+    params: { page, limit, tag_id: tagId, q }
   })
 }
 
@@ -30,7 +30,7 @@ export function createPost(form: PostForm) {
     post_content: form.content,
     post_summary: form.summary || null,
     post_author: form.author || '匿名',
-    post_category_id: form.categoryId,
+    tag_ids: form.tagIds,
     post_cover: form.cover?.trim() || null,
     post_status: 'draft'
   })
@@ -42,7 +42,7 @@ export function updatePost(id: number, form: PostForm, status?: string) {
     post_content: form.content,
     post_summary: form.summary || null,
     post_author: form.author || '匿名',
-    post_category_id: form.categoryId,
+    tag_ids: form.tagIds,
     post_cover: form.cover?.trim() || null,
     post_status: status
   })

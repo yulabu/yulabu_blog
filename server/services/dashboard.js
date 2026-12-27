@@ -5,7 +5,7 @@
 const { Op, fn, col } = require('sequelize');
 const { Post, Tag, DailyStat } = require('@models');
 const { beijingDateStr, shiftDateStr, beijingDayStart } = require('@utils/date');
-// 标签分布复用分类域的唯一一份聚合（改前这里抄了第二份 GROUP BY，口径要改两处）
+// 标签分布复用标签域的唯一一份聚合（改前这里抄了第二份 GROUP BY，口径要改两处）
 const { listTagsWithPostCounts } = require('@services/tag');
 
 // 卡片：文章总数 / 已发布 / 回收站 / 今日新增 / 最近 5 篇（原始模型行，vo 组装在控制器）
@@ -25,7 +25,7 @@ async function getStats() {
 
   const recentPosts = await Post.findAll({
     where: { post_status: 'published' },
-    include: { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+    include: { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } },
     order: [['created_at', 'DESC']],
     limit: 5
   });

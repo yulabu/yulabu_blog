@@ -1,6 +1,6 @@
 import { apiGet, apiPost, apiTryDetail, type ApiResult } from './client'
 
-/** 分类引用（后端 tag 即分类：vo/post.vo.js 的 category 取自 tag 表，DTO 收 category_id） */
+/** 标签引用（后端 tag 表；一篇文章可有多个标签，category 是第一个标签的兼容字段） */
 export interface CategoryRef {
   id: number
   name: string
@@ -17,6 +17,7 @@ interface PostBase {
   summary: string | null
   author: string
   category: CategoryRef | null
+  tags: CategoryRef[]
   column: ColumnRef | null
   cover: string | null
   status: string
@@ -66,6 +67,7 @@ export interface PrevNextPost {
     cover: string | null
     coverThumb: string | null
     category: CategoryRef | null
+    tags: CategoryRef[]
     createdAt: string | null
   } | null
 }
@@ -80,8 +82,8 @@ export const POSTS_PAGE_SIZE = 8
  * 文章列表。**构建期烘焙与客户端对账必须走同一个函数**：参数切片不一致会让
  * 「烘焙的数据」与「对账的数据」变成两个列表，指纹永不相等 → 每次访问无谓重绘。
  */
-export function getPosts(page = 1, limit = POSTS_PAGE_SIZE, categoryId?: number, q?: string) {
-  return apiGet<PaginatedPosts>('/posts', { page, limit, category_id: categoryId, q })
+export function getPosts(page = 1, limit = POSTS_PAGE_SIZE, tagId?: number, q?: string) {
+  return apiGet<PaginatedPosts>('/posts', { page, limit, tag_id: tagId, q })
 }
 
 export function getPost(id: number) {

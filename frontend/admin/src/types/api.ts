@@ -10,6 +10,7 @@ export interface Post {
   summary: string | null
   author: string
   category: Category | null
+  tags: Category[]
   column: ColumnRef | null
   cover: string | null
   status: 'published' | 'trash' | 'draft'
@@ -34,7 +35,7 @@ export interface PostForm {
   content: string
   summary: string
   author: string
-  categoryId: number | null
+  tagIds: number[]
   cover: string | null
 }
 
@@ -140,6 +141,7 @@ export interface ColumnPostItem {
   title: string
   summary: string | null
   category: Category | null
+  tags: Category[]
   createdAt: string
   sort: number
 }
@@ -148,6 +150,7 @@ export interface ColumnCandidate {
   id: number
   title: string
   category: Category | null
+  tags: Category[]
 }
 
 export interface ColumnPostsData {

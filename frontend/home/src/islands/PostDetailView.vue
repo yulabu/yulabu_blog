@@ -10,7 +10,7 @@
       </nav>
       <h1 class="post-title">{{ post.title }}</h1>
       <div class="article-meta">
-        <CategoryChip v-if="post.category" variant="solid">{{ post.category.name }}</CategoryChip>
+        <CategoryChip v-for="tag in postTags" :key="tag.id" variant="solid">{{ tag.name }}</CategoryChip>
         <span>{{ post.author }}</span>
         <span class="meta-dot" aria-hidden="true">·</span>
         <span>{{ formatDate(post.createdAt) }}</span>
@@ -138,7 +138,7 @@
                 <span class="chapter-label">
                   <AppIcon icon="material-symbols:arrow-back-rounded" class="chapter-arrow" />上一篇
                 </span>
-                <CategoryChip v-if="prevPost.category" size="sm">{{ prevPost.category.name }}</CategoryChip>
+                <CategoryChip v-for="tag in tagsOf(prevPost)" :key="tag.id" size="sm">{{ tag.name }}</CategoryChip>
                 <span v-if="prevPost.createdAt" class="chapter-date">{{ formatDate(prevPost.createdAt) }}</span>
               </span>
               <span class="chapter-title">{{ prevPost.title }}</span>
@@ -167,7 +167,7 @@
                 <span class="chapter-label">
                   下一篇<AppIcon icon="material-symbols:arrow-forward-rounded" class="chapter-arrow" />
                 </span>
-                <CategoryChip v-if="nextPost.category" size="sm">{{ nextPost.category.name }}</CategoryChip>
+                <CategoryChip v-for="tag in tagsOf(nextPost)" :key="tag.id" size="sm">{{ tag.name }}</CategoryChip>
                 <span v-if="nextPost.createdAt" class="chapter-date">{{ formatDate(nextPost.createdAt) }}</span>
               </span>
               <span class="chapter-title">{{ nextPost.title }}</span>
@@ -356,10 +356,19 @@ const post = ref(props.initialPost || {
   title: '',
   content: '',
   category: null,
+  tags: [],
   author: '',
   viewCount: 0,
   createdAt: ''
 })
+
+function tagsOf(p) {
+  if (!p) return []
+  if (Array.isArray(p.tags) && p.tags.length) return p.tags
+  return p.category ? [p.category] : []
+}
+
+const postTags = computed(() => tagsOf(post.value))
 
 // 分享内容由文章域自己拼：SharePanel 只认 poster + shareUrl，不知道文章字段
 const shareUrl = computed(() => new URL(`/post/${props.postId}`, props.siteOrigin).href)

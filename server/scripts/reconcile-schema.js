@@ -31,6 +31,8 @@ const FK_TARGETS = [
   { table: 'visit_log', column: 'post_id', refTable: 'post', refColumn: 'post_id', onDelete: 'SET NULL' },
   { table: 'post_image', column: 'post_id', refTable: 'post', refColumn: 'post_id', onDelete: 'CASCADE' },
   { table: 'post_image', column: 'image_id', refTable: 'image', refColumn: 'image_id', onDelete: 'NO ACTION' },
+  { table: 'post_tag', column: 'post_id', refTable: 'post', refColumn: 'post_id', onDelete: 'CASCADE' },
+  { table: 'post_tag', column: 'tag_id', refTable: 'Tag', refColumn: 'tag_id', onDelete: 'CASCADE' },
 ];
 
 async function tableExists(sequelize, table) {

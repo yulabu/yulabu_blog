@@ -1,13 +1,16 @@
 const { toUploadUrl } = require('@utils/uploadUrl');
 
 function postDetail(post) {
+  const tags = tagRefsFromPost(post);
   return {
     id: post.post_id,
     title: post.post_title,
     content: post.post_content,
     summary: post.post_summary,
     author: post.post_author,
-    category: post.category ? toCategory(post.category) : null,
+    // category 是旧单分类字段的兼容输出（取第一个标签），新代码读 tags
+    category: tags[0] || null,
+    tags,
     column: post.columnPost && post.columnPost.column ? toColumn(post.columnPost.column) : null,
     cover: post.post_cover || null,
     status: post.post_status,
@@ -15,6 +18,15 @@ function postDetail(post) {
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };
+}
+
+// 文章标签列表：按 tag_id 升序保证输出稳定；兼容旧 category include（回滚时仍能出标签）
+function tagRefsFromPost(post) {
+  const rows = Array.isArray(post.tags) ? post.tags : (post.category ? [post.category] : []);
+  return rows
+    .slice()
+    .sort((a, b) => Number(a.tag_id) - Number(b.tag_id))
+    .map(toCategory);
 }
 
 // 文章列表项 VO
@@ -31,7 +43,7 @@ function postSummary(post) {
   };
 }
 
-// 内部：分类字段转换
+// 内部：标签字段转换
 function toCategory(tag) {
   return {
     id: tag.tag_id,
@@ -47,4 +59,4 @@ function toColumn(column) {
   };
 }
 
-module.exports = { postDetail, postSummary };
+module.exports = { postDetail, postSummary, tagRefsFromPost };

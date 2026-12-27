@@ -37,6 +37,32 @@ ALTER TABLE `admin`
 
 回滚需同时回退代码并 `DROP COLUMN token_version, DROP COLUMN admin_role`；只删列会让认证中间件查不到版本号，所有令牌失效。
 
+## 2026-12 多标签：post_tag 关联表
+
+文章与标签从「单分类列」升级为多对多关联表；旧列保留不删、不回写。
+
+| 列 / 结构 | 说明 |
+|---|---|
+| `post_tag_id` | BIGINT UNSIGNED AUTO_INCREMENT 主键 |
+| `post_id` | BIGINT UNSIGNED NOT NULL，文章 id |
+| `tag_id` | BIGINT UNSIGNED NOT NULL，标签 id |
+| `created_at` / `updated_at` | DATETIME NOT NULL |
+| 唯一索引 | `(post_id, tag_id)`（Sequelize belongsToMany 生成） |
+| 索引 | `tag_id` |
+| 外键 | `post_id → post.post_id`、`tag_id → Tag.tag_id`，均 ON DELETE CASCADE ON UPDATE CASCADE |
+
+- **`post.post_category_id` 保留不删**：旧代码回滚时仍能读它；新版代码不再读写这一列。
+- **建表**：`models/PostTag.js` 由 `sequelize.sync()` 建表；上线前手动跑回填脚本时 `PostTag.sync()` 也会建表（含索引与外键）。
+- **回填（幂等）**：启动时 `sync-schema` 会自动执行同一份回填（幂等，重启即完成迁移，不会出现标签计数全 0）；下面的独立脚本用于手动预检/单独执行：
+
+```bash
+cd /var/www/yulabu_blog/server
+node scripts/backfill-post-tags.js
+node scripts/reconcile-schema.js            # dry-run 应为 0 待补；若 post_tag 外键缺失按提示 --apply
+```
+
+`backfill-post-tags.js` 把每条 `post.post_category_id` 非空的文章写成一条 `post_tag`（`INSERT IGNORE`，重复执行新增 0 行，并输出仍缺条数）。回滚：代码回退到旧版即可继续读 `post_category_id`；迁移后新建/改标签的文章在旧版下没有分类（旧列不回写），需要保留时可手工补 `post_category_id`；`post_tag` 表可保留或 DROP。
+
 ## 2026-10-01 实测基线（只读 information_schema）
 
 「全新库」= 空库上跑 `sequelize.sync()` 建出的结构，即**代码当前声明的基准**；
@@ -45,6 +71,7 @@ ALTER TABLE `admin`
 > 对齐进度：**本机开发库 2026-10-01 已补齐**（3 行 `visit_log` 孤儿置 NULL → `--apply` 补 5 项）、
 > **生产 2026-10-02 已补齐**（备份 → dry-run → `--apply` 补 4 项，复核 8/8，见下节）。
 > 下表是首次实测（2026-10-01）时的对照快照，保留以说明漂移是怎么发生的。
+> 2026-12 新增 `post_tag` 表后，全新库为 13 张表 / 10 个外键（上节）。
 
 | 项 | 全新库（基准） | 本机开发库 | 生产 |
 |---|---|---|---|

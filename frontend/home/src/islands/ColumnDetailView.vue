@@ -56,9 +56,9 @@
             </div>
           </dl>
 
-          <ul v-if="categories.length" class="cd-hero__tags" aria-label="涉及分类">
-            <li v-for="name in categories" :key="name">
-              <CategoryChip size="sm">{{ name }}</CategoryChip>
+          <ul v-if="tags.length" class="cd-hero__tags" aria-label="涉及标签">
+            <li v-for="tag in tags" :key="tag.id">
+              <CategoryChip size="sm">{{ tag.name }}</CategoryChip>
             </li>
           </ul>
 
@@ -121,7 +121,7 @@
                 <span class="track__title">{{ item.post.title }}</span>
                 <span class="track__summary">{{ item.post.summary || '暂无摘要' }}</span>
                 <span class="track__meta">
-                  <CategoryChip v-if="item.post.category" size="sm">{{ item.post.category.name }}</CategoryChip>
+                  <CategoryChip v-for="tag in tagsOf(item.post)" :key="tag.id" size="sm">{{ tag.name }}</CategoryChip>
                   <span class="track__date">{{ formatDate(item.post.createdAt) }}</span>
                 </span>
               </span>
@@ -207,14 +207,24 @@ const dateSpan = computed(() => {
   return from === to ? from : `${from} → ${to}`
 })
 
-// 涉及分类：按出现次数降序去重
-const categories = computed(() => {
+function tagsOf(post) {
+  if (Array.isArray(post.tags) && post.tags.length) return post.tags
+  return post.category ? [post.category] : []
+}
+
+// 涉及标签：按标签 id 去重（出现次数多的排前面）
+const tags = computed(() => {
   const counts = new Map()
+  const byId = new Map()
   posts.value.forEach((p) => {
-    const name = p.category?.name
-    if (name) counts.set(name, (counts.get(name) || 0) + 1)
+    tagsOf(p).forEach((tag) => {
+      byId.set(tag.id, tag)
+      counts.set(tag.id, (counts.get(tag.id) || 0) + 1)
+    })
   })
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .map(([id]) => byId.get(id))
 })
 
 async function loadDetail() {

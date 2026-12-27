@@ -244,6 +244,14 @@ async function syncSchema() {
     console.log(infoLine('sync-schema', 'admin.token_version 已添加'));
   }
 
+  // 多标签回填：升级重启时把旧的 post_category_id 幂等迁入 post_tag，
+  // 避免新代码按 post_tag 计数/筛选后旧标签全部显示 0（独立脚本同样可手动跑）
+  const { backfillPostTags } = require('./backfill-post-tags');
+  const backfill = await backfillPostTags();
+  if (backfill.inserted > 0) {
+    console.log(infoLine('sync-schema', `post_tag 已回填 ${backfill.inserted} 行`));
+  }
+
   console.log(infoLine('sync-schema', '结构同步完成'));
 }
 

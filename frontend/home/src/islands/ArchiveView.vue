@@ -34,28 +34,28 @@
           </div>
         </dl>
 
-        <!-- 分类筛选：只在有两个以上分类时出现 -->
-        <div v-if="categories.length > 1" class="archive-filter" role="group" aria-label="按分类筛选">
+        <!-- 标签筛选：只在有两个以上标签时出现 -->
+        <div v-if="tagFilters.length > 1" class="archive-filter" role="group" aria-label="按标签筛选">
           <button
             class="filter-pill"
-            :class="{ 'is-active': activeCategory === null }"
+            :class="{ 'is-active': activeTag === null }"
             type="button"
-            :aria-pressed="activeCategory === null"
-            @click="activeCategory = null"
+            :aria-pressed="activeTag === null"
+            @click="activeTag = null"
           >
             全部
           </button>
           <button
-            v-for="cat in categories"
-            :key="cat.name"
+            v-for="tag in tagFilters"
+            :key="tag.name"
             class="filter-pill"
-            :class="{ 'is-active': activeCategory === cat.name }"
+            :class="{ 'is-active': activeTag === tag.name }"
             type="button"
-            :aria-pressed="activeCategory === cat.name"
-            @click="activeCategory = activeCategory === cat.name ? null : cat.name"
+            :aria-pressed="activeTag === tag.name"
+            @click="activeTag = activeTag === tag.name ? null : tag.name"
           >
-            {{ cat.name }}
-            <span class="filter-pill__count">{{ cat.count }}</span>
+            {{ tag.name }}
+            <span class="filter-pill__count">{{ tag.count }}</span>
           </button>
         </div>
 
@@ -119,8 +119,8 @@
                       <span class="post-title">{{ post.title }}</span>
                       <span v-if="post.summary" class="post-summary">{{ post.summary }}</span>
                       <span class="post-meta">
-                        <CategoryChip v-if="post.category" size="sm">
-                          {{ post.category.name }}
+                        <CategoryChip v-for="tag in tagsOf(post)" :key="tag.id" size="sm">
+                          {{ tag.name }}
                         </CategoryChip>
                         <span class="post-views" :aria-label="`阅读 ${post.viewCount}`">
                           <AppIcon icon="material-symbols:visibility-outline" class="post-views__icon" />
@@ -166,7 +166,7 @@ const archives = ref(props.initialArchives || [])
 const loading = ref(!archives.value.length)
 const error = ref('')
 const expandedYears = ref({})
-const activeCategory = ref(null)
+const activeTag = ref(null)
 if (archives.value.length) markYearsExpanded(archives.value)
 
 function allPosts(list) {
@@ -179,12 +179,19 @@ const totalViews = computed(() =>
   allPosts(archives.value).reduce((sum, p) => sum + (p.viewCount || 0), 0)
 )
 
-// 分类按篇数降序（同篇数按名字），给筛选条用
-const categories = computed(() => {
+// 一篇文章的标签（兼容旧 category；没有 tags 字段时退回到单分类）
+function tagsOf(post) {
+  if (Array.isArray(post.tags) && post.tags.length) return post.tags
+  return post.category ? [post.category] : []
+}
+
+// 标签按篇数降序（同篇数按名字），给筛选条用；一篇文章的多个标签各计一次
+const tagFilters = computed(() => {
   const counts = new Map()
   allPosts(archives.value).forEach((p) => {
-    const name = p.category?.name
-    if (name) counts.set(name, (counts.get(name) || 0) + 1)
+    tagsOf(p).forEach((tag) => {
+      if (tag.name) counts.set(tag.name, (counts.get(tag.name) || 0) + 1)
+    })
   })
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))
@@ -193,13 +200,13 @@ const categories = computed(() => {
 
 // 筛选后重新计数，空月份 / 空年份直接不出现
 const visibleArchives = computed(() => {
-  const cat = activeCategory.value
-  if (!cat) return archives.value
+  const tag = activeTag.value
+  if (!tag) return archives.value
   return archives.value
     .map((year) => {
       const months = year.months
         .map((m) => {
-          const posts = m.posts.filter((p) => p.category?.name === cat)
+          const posts = m.posts.filter((p) => tagsOf(p).some((t) => t.name === tag))
           return { ...m, posts, count: posts.length }
         })
         .filter((m) => m.count > 0)
@@ -327,7 +334,7 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 分类筛选 ---------- */
+/* ---------- 标签筛选 ---------- */
 .archive-filter {
   display: flex;
   flex-wrap: wrap;

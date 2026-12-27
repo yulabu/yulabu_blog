@@ -21,6 +21,7 @@ export interface ColumnPostItem {
   summary: string | null
   cover: string | null
   category: CategoryRef | null
+  tags: CategoryRef[]
   createdAt: string
   sort: number
 }

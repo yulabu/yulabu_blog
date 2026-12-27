@@ -43,17 +43,15 @@
 
         <AdminFormRow inline>
           <AdminFormGroup>
-            <AdminFormField label="分类">
-              <AdminFormSelect
-                v-model="form.categoryId"
-                placeholder="无分类"
-                :options="tagOptions"
-                :disabled="isTrash"
-              >
-                <template #append>
-                  <button type="button" class="btn-add" @click="openTagModal" title="新建分类" :disabled="isTrash">+</button>
-                </template>
-              </AdminFormSelect>
+            <AdminFormField label="标签" hint="可多选，最多 8 个">
+              <div class="tag-field">
+                <AdminTagMultiSelect
+                  v-model="form.tagIds"
+                  :options="tags"
+                  :disabled="isTrash"
+                />
+                <button type="button" class="btn-add" @click="openTagModal" title="新建标签" :disabled="isTrash">+</button>
+              </div>
             </AdminFormField>
           </AdminFormGroup>
           <AdminFormGroup>
@@ -80,19 +78,19 @@
       <div v-if="isTrash" class="trash-tip">该文章在回收站中为只读，需恢复为草稿后方可编辑</div>
     </AdminPageCard>
 
-    <!-- 新建分类弹窗 -->
+    <!-- 新建标签弹窗 -->
     <AdminModal
       v-model:visible="tagModalVisible"
-      title="新建分类"
+      title="新建标签"
       confirm-text="确定"
       :confirm-loading="tagSaving"
       @confirm="onCreateTag"
     >
-      <AdminFormField label="分类名">
+      <AdminFormField label="标签名">
         <AdminFormInput
           ref="tagInputRef"
           v-model="newTagName"
-          placeholder="请输入分类名"
+          placeholder="请输入标签名"
           @keyup.enter="onCreateTag"
         />
       </AdminFormField>
@@ -135,6 +133,7 @@ import AdminFormGroup from '@/components/admin/forms/AdminFormGroup.vue'
 import AdminFormField from '@/components/admin/forms/AdminFormField.vue'
 import AdminFormInput from '@/components/admin/forms/AdminFormInput.vue'
 import AdminFormSelect from '@/components/admin/forms/AdminFormSelect.vue'
+import AdminTagMultiSelect from '@/components/admin/AdminTagMultiSelect.vue'
 import AdminMarkdownField from '@/components/admin/forms/AdminMarkdownField.vue'
 
 const route = useRoute()
@@ -146,7 +145,7 @@ const isEdit = computed(() => !!route.params.id)
 const form = ref({
   title: '',
   summary: '',
-  categoryId: '',
+  tagIds: [],
   author: '匿名',
   content: '',
   columnId: '',
@@ -178,7 +177,7 @@ function snapshotForm() {
   return {
     title: form.value.title,
     summary: form.value.summary,
-    categoryId: form.value.categoryId,
+    tagIds: [...form.value.tagIds],
     author: form.value.author,
     content: form.value.content,
     columnId: form.value.columnId,
@@ -208,7 +207,7 @@ async function ensureDraft() {
         content: form.value.content,
         summary: form.value.summary,
         author: form.value.author || '匿名',
-        categoryId: form.value.categoryId ? Number(form.value.categoryId) : null,
+        tagIds: [...form.value.tagIds],
         cover: form.value.cover?.trim() || null
       })
       draftId.value = res.id
@@ -229,10 +228,6 @@ watch(
       ensureDraft().catch(() => {})
     }
   }
-)
-
-const tagOptions = computed(() =>
-  tags.value.map((tag) => ({ value: tag.id, label: tag.name }))
 )
 
 const columns = ref([])
@@ -323,23 +318,25 @@ function closeImportModal() {
 async function onCreateTag() {
   const name = newTagName.value.trim()
   if (!name) {
-    toast('分类名不能为空', 'error')
+    toast('标签名不能为空', 'error')
     return
   }
 
   const exists = tags.value.some(tag => tag.name.toLowerCase() === name.toLowerCase())
   if (exists) {
-    toast('该分类已存在', 'error')
+    toast('该标签已存在', 'error')
     return
   }
 
   tagSaving.value = true
   try {
     const newTag = await createTag(name)
-    toast('分类创建成功')
+    toast('标签创建成功')
     closeTagModal()
     await fetchTags()
-    form.value.categoryId = String(newTag.id)
+    if (form.value.tagIds.length < 8 && !form.value.tagIds.includes(newTag.id)) {
+      form.value.tagIds = [...form.value.tagIds, newTag.id]
+    }
   } catch (e) {
     toast(e.message || '创建失败', 'error')
   } finally {
@@ -445,7 +442,9 @@ async function fetchPost() {
     form.value = {
       title: post.title || '',
       summary: post.summary || '',
-      categoryId: post.category?.id || '',
+      tagIds: Array.isArray(post.tags) && post.tags.length
+        ? post.tags.map((tag) => tag.id)
+        : post.category ? [post.category.id] : [],
       author: post.author || '匿名',
       content: post.content || '',
       columnId: post.column?.id || '',
@@ -470,7 +469,7 @@ async function onSaveDraft() {
       content: form.value.content,
       summary: form.value.summary.trim(),
       author: form.value.author.trim(),
-      categoryId: form.value.categoryId ? Number(form.value.categoryId) : null,
+      tagIds: [...form.value.tagIds],
       cover: form.value.cover?.trim() || null
     }
 
@@ -512,7 +511,7 @@ async function onSavePublished() {
       content: form.value.content,
       summary: form.value.summary.trim(),
       author: form.value.author.trim(),
-      categoryId: form.value.categoryId ? Number(form.value.categoryId) : null,
+      tagIds: [...form.value.tagIds],
       cover: form.value.cover?.trim() || null
     }
     const postId = isEdit.value ? Number(route.params.id) : await ensureDraft()
@@ -547,7 +546,7 @@ async function onPublish() {
       content: form.value.content,
       summary: form.value.summary.trim(),
       author: form.value.author.trim(),
-      categoryId: form.value.categoryId ? Number(form.value.categoryId) : null,
+      tagIds: [...form.value.tagIds],
       cover: form.value.cover?.trim() || null
     }
 
@@ -659,9 +658,20 @@ onMounted(() => {
   margin-top: 4px;
 }
 
+.tag-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tag-field :deep(.tag-multi-select) {
+  flex: 1;
+  min-width: 0;
+}
+
 .btn-add {
   width: 36px;
-  height: 36px;
+  height: 42px;
   border-radius: 8px;
   border: none;
   background: var(--color-primary);

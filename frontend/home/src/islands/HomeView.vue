@@ -15,7 +15,7 @@
     <div class="home-layout" :class="{ 'is-single': !hasAside }">
       <main class="center">
         <PostList
-          :category-id="activeTagId"
+          :tag-id="activeTagId"
           :layout-mode="layoutMode"
           :initial-data="initialPosts"
           @clear="onClear"

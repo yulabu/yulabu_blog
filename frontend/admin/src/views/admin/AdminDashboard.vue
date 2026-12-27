@@ -72,7 +72,7 @@
           >
             <div class="post-main">
               <span class="post-title">{{ post.title }}</span>
-              <span v-if="post.category" class="post-category">{{ post.category.name }}</span>
+              <span v-if="post.tags?.length || post.category" class="post-category">{{ tagNames(post) }}</span>
             </div>
             <span class="post-date">{{ formatDate(post.createdAt) }}</span>
           </li>
@@ -123,6 +123,11 @@ const authStore = useAuthStore()
 const { toast } = useMessageBox()
 
 const adminName = computed(() => authStore.admin?.name || '管理员')
+
+function tagNames(post) {
+  const list = post.tags?.length ? post.tags : post.category ? [post.category] : []
+  return list.map((tag) => tag.name).join(' / ')
+}
 const loading = ref(false)
 const stats = ref({
   todayCount: 0,

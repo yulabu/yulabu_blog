@@ -7,7 +7,7 @@ const { sequelize, Column, ColumnPost, Post } = require('@models');
 //
 // 口径 = **在专栏里且已发布**（判据④：口径只能有一处）。改前只按 column_id 聚合、不看文章状态，
 // 草稿也计入：前台专栏列表显示「N 篇」、点进详情页显示「共 N-1 篇」——同一专栏两个数字（草稿转回
-// 发布才自动消失）。现在与详情页（只列 published）和分类计数（services/tag.js 同样只算 published）一致。
+// 发布才自动消失）。现在与详情页（只列 published）和标签计数（services/tag.js 同样只算 published）一致。
 async function countPostsByColumn(columns) {
   const ids = columns.map(c => c.column_id);
   if (!ids.length) return {};

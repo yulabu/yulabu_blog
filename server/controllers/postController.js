@@ -1,6 +1,6 @@
 const AppError = require('@errors/AppError');
 const { createPostDTO, updatePostDTO, listPostsDTO, listAdminPostsDTO, postIdDTO } = require('@dto/post.dto');
-const { Post, Tag, ColumnPost, Column, Image } = require('@models');
+const { Post, Tag, PostTag, ColumnPost, Column, Image } = require('@models');
 const { Op } = require('sequelize');
 const { postDetail, postSummary } = require('@vo/post.vo');
 const { prevNextVO } = require('@vo/column.vo');
@@ -9,14 +9,27 @@ const { syncPostImages } = require('@services/image/derive');
 // 写入是「业务行 + 封面派生 + 正文图片关联」一个事务，见 services/post.js 的 createWithRefs
 const { groupByBeijingMonth, findAdjacentPost, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
 
-// 获取文章列表（带分类 + 关键词 + 分页）
+function tagInclude() {
+  return { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } };
+}
+
+// 获取文章列表（带标签 + 关键词 + 分页）；tag_id 与旧的 category_id 参数同义
 exports.getPosts = async (req, res) => {
 
-  const { page, limit, offset, category_id, q } = listPostsDTO(req.query);
+  const { page, limit, offset, tag_id, q } = listPostsDTO(req.query);
 
   const where = { post_status: 'published' };
-  if (category_id) {
-    where.post_category_id = category_id;
+  if (tag_id) {
+    // 先查关联表拿到文章 id，避免多对多 include 在分页计数上产生重复行
+    const rows = await PostTag.findAll({
+      where: { tag_id },
+      attributes: ['post_id'],
+      raw: true
+    });
+    if (!rows.length) {
+      return res.json({ posts: [], total: 0, page, totalPages: 0 });
+    }
+    where.post_id = { [Op.in]: rows.map((row) => row.post_id) };
   }
   if (q) {
     where.post_title = { [Op.like]: `%${q}%` };
@@ -24,7 +37,7 @@ exports.getPosts = async (req, res) => {
   const { rows: posts, count: total } = await Post.findAndCountAll({
     where,
     include: [
-      { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+      tagInclude(),
       // 列表小卡封面用 400px 缩略图（大图卡用 post_cover 原图）
       { model: Image, as: 'coverImage', attributes: ['thumb_path'] },
     ],
@@ -42,7 +55,7 @@ exports.getPostById = async (req, res) => {
   const postId = postIdDTO(req.params);
   const post = await Post.findByPk(postId, {
     include: [
-      { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+      tagInclude(),
       { model: ColumnPost, as: 'columnPost', include: { model: Column, as: 'column', attributes: ['column_id', 'column_name'] } }
     ],
   });
@@ -141,7 +154,7 @@ exports.getAdminPosts = async (req, res) => {
 
   const { rows: posts, count: total } = await Post.findAndCountAll({
     where,
-    include: { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+    include: tagInclude(),
     order: [['created_at', 'DESC']],
     limit,
     offset
@@ -160,7 +173,7 @@ exports.getAdminPostById = async (req, res) => {
   const postId = postIdDTO(req.params);
   const post = await Post.findByPk(postId, {
     include: [
-      { model: Tag, as: 'category', attributes: ['tag_id', 'tag_name'] },
+      tagInclude(),
       { model: ColumnPost, as: 'columnPost', include: { model: Column, as: 'column', attributes: ['column_id', 'column_name'] } }
     ]
   });

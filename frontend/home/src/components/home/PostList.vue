@@ -64,8 +64,8 @@
         <div class="post-body">
           <div class="post-meta">
             <span>{{ formatDate(post.createdAt) }}</span>
-            <template v-if="post.category">
-              <span class="sep">/</span><span>{{ post.category.name }}</span>
+            <template v-for="tag in visibleTags(post)" :key="tag.id">
+              <span class="sep">/</span><span>{{ tag.name }}</span>
             </template>
             <template v-if="post.column">
               <span class="sep">/</span><span>{{ post.column.name }}</span>
@@ -101,7 +101,7 @@ import ProgressiveImage from '@/components/ui/ProgressiveImage.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 
 const props = defineProps({
-  categoryId: {
+  tagId: {
     type: Number,
     default: null
   },
@@ -127,20 +127,28 @@ const totalPages = ref(baked.totalPages ?? 1)
 const panelEl = ref(null)
 let fetchToken = 0
 
-const hasFilter = computed(() => props.categoryId !== null)
+const hasFilter = computed(() => props.tagId !== null)
+
+// 卡片标签最多展示前 3 个，避免一行被标签塞满
+function visibleTags(post) {
+  const list = Array.isArray(post.tags) && post.tags.length
+    ? post.tags
+    : post.category ? [post.category] : []
+  return list.slice(0, 3)
+}
 
 const headerKicker = computed(() => {
-  if (props.categoryId) return 'CATEGORY / NOTES'
+  if (props.tagId) return 'TAG / NOTES'
   return 'YULABU / JOURNAL'
 })
 
 const sectionTitle = computed(() => {
-  if (props.categoryId) return '分类文章'
+  if (props.tagId) return '标签文章'
   return '最新文章'
 })
 
 const emptyText = computed(() => {
-  if (props.categoryId) return '该分类暂无文章'
+  if (props.tagId) return '该标签暂无文章'
   return '暂无文章'
 })
 
@@ -162,7 +170,7 @@ async function fetchPosts() {
   if (!posts.value.length) loading.value = true
   error.value = ''
   try {
-    const data = await getPosts(target, PAGE_SIZE, props.categoryId)
+    const data = await getPosts(target, PAGE_SIZE, props.tagId ?? undefined)
     if (token !== fetchToken) return
     const lastPage = Math.max(1, data.totalPages || 1)
     if (target > lastPage) {
@@ -207,7 +215,7 @@ onMounted(() => {
 
 watch(page, fetchPosts)
 
-watch(() => props.categoryId, () => {
+watch(() => props.tagId, () => {
   if (page.value !== 1) page.value = 1
   else fetchPosts()
 })

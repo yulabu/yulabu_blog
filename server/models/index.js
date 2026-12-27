@@ -11,10 +11,17 @@ const Image = require('./Image')(sequelize, DataTypes);
 const VisitLog = require('./VisitLog')(sequelize, DataTypes);
 const Diary = require('./Diary')(sequelize, DataTypes);
 const PostImage = require('./PostImage')(sequelize, DataTypes);
+const PostTag = require('./PostTag')(sequelize, DataTypes);
 const DailyStat = require('./DailyStat')(sequelize, DataTypes);
 const Setting = require('./Setting')(sequelize, DataTypes);
 
-// 关联：一个 Tag 下有多个 Post（外键 post_category_id → tag_id）
+// 关联：文章 <-> 标签（多对多，post_tag 关联表是唯一真相源）
+Post.belongsToMany(Tag, { through: PostTag, foreignKey: 'post_id', otherKey: 'tag_id', as: 'tags', unique: false });
+Tag.belongsToMany(Post, { through: PostTag, foreignKey: 'tag_id', otherKey: 'post_id', as: 'taggedPosts', unique: false });
+PostTag.belongsTo(Post, { foreignKey: 'post_id', as: 'post' });
+PostTag.belongsTo(Tag, { foreignKey: 'tag_id', as: 'tag' });
+
+// 历史遗留：post_category_id 是旧单分类列，保留列与外键供回滚，新代码不再读写
 Tag.hasMany(Post, { foreignKey: 'post_category_id', as: 'posts' });
 Post.belongsTo(Tag, { foreignKey: 'post_category_id', as: 'category' });
 
@@ -47,4 +54,4 @@ Diary.belongsTo(Image, { foreignKey: 'cover_image_id', as: 'coverImage' });
 
 // Setting 无关联：key/value 单表，键定义见 config/settings.js
 
-module.exports = { sequelize, Post, Tag, Admin, FriendLink, Column, ColumnPost, Image, VisitLog, Diary, PostImage, DailyStat, Setting };
+module.exports = { sequelize, Post, Tag, Admin, FriendLink, Column, ColumnPost, Image, VisitLog, Diary, PostImage, PostTag, DailyStat, Setting };

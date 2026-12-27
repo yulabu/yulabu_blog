@@ -122,8 +122,10 @@
 
                 <div class="search-item__meta">
                   <span>{{ formatDate(post.createdAt) }}</span>
-                  <span v-if="post.category" class="search-item__dot">·</span>
-                  <span v-if="post.category">{{ post.category.name }}</span>
+                  <template v-for="tag in visibleTags(post)" :key="tag.id">
+                    <span class="search-item__dot">·</span>
+                    <span>{{ tag.name }}</span>
+                  </template>
                   <span v-if="post.column" class="search-item__dot">·</span>
                   <span v-if="post.column">{{ post.column.name }}</span>
                 </div>
@@ -210,6 +212,13 @@ const hasQuery = computed(() => trimmedQuery.value.length > 0)
 
 function setItemRef(el, idx) {
   if (el) itemRefs.value[idx] = el
+}
+
+function visibleTags(post) {
+  const list = Array.isArray(post.tags) && post.tags.length
+    ? post.tags
+    : post.category ? [post.category] : []
+  return list.slice(0, 2)
 }
 
 function fallbackChar(title) {

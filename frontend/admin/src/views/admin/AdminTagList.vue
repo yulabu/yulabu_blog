@@ -134,7 +134,7 @@ async function onSave() {
 }
 
 const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(deleteTag, {
-  message: tag => `确定要删除标签「${tag.name}」吗？标签下的文章不会被删除。`,
+  message: tag => `确定要删除标签「${tag.name}」吗？还有文章使用该标签时无法删除。`,
   successMessage: '删除成功',
   onSuccess: refresh
 })
