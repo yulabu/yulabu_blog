@@ -672,10 +672,10 @@ onMounted(() => {
 .btn-add {
   width: 36px;
   height: 42px;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   border: none;
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
   font-size: 20px;
   cursor: pointer;
   transition: background 0.2s ease;
@@ -692,11 +692,11 @@ onMounted(() => {
 .trash-tip {
   margin-top: 16px;
   padding: 12px 16px;
-  background: rgba(255, 107, 107, 0.08);
-  border: 1px solid rgba(255, 107, 107, 0.2);
-  border-radius: 8px;
+  background: var(--color-danger-bg);
+  border: 1px solid rgba(var(--color-danger-rgb), 0.2);
+  border-radius: var(--radius-control);
   font-size: 13px;
-  color: #c0392b;
+  color: var(--color-danger-text);
   text-align: center;
 }
 </style>

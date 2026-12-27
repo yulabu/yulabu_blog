@@ -118,22 +118,22 @@ const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(del
 }
 
 .column-card {
-  border: 1px solid var(--color-border, #e5e6eb);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .column-card:hover {
-  border-color: var(--color-primary, #165dff);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-card);
 }
 
 .card-cover {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #f2f3f5;
+  background: var(--bg-page);
   overflow: hidden;
   display: flex;
   align-items: center;

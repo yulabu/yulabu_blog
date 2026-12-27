@@ -196,23 +196,19 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: 10px;
-  background: linear-gradient(to right bottom,
-      var(--bg-glass-start),
-      var(--bg-glass-mid),
-      var(--bg-glass-end));
-  border-top: 1px solid var(--border-light);
-  border-left: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  border: 1px solid var(--color-border);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .sort-item:hover {
-  box-shadow: 0 4px 12px var(--shadow-color);
+  box-shadow: var(--shadow-sm);
 }
 
 .sort-ghost {
   opacity: 0.4;
-  box-shadow: 0 4px 12px var(--shadow-color);
+  box-shadow: var(--shadow-sm);
 }
 
 .drag-handle {
@@ -221,7 +217,7 @@ onBeforeUnmount(() => {
   cursor: grab;
   color: var(--color-muted);
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   transition: color 0.2s, background 0.2s;
   touch-action: none;
 }
@@ -241,7 +237,6 @@ onBeforeUnmount(() => {
 
 .sort-index {
   flex-shrink: 0;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
   font-size: 14px;
   font-weight: 700;
   color: var(--color-primary);
@@ -267,7 +262,7 @@ onBeforeUnmount(() => {
 .sort-category {
   flex-shrink: 0;
   padding: 2px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-tag);
   background: rgba(var(--color-primary-rgb), 0.12);
   color: var(--color-text);
   font-size: 11px;
@@ -294,7 +289,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: background 0.2s;
 }

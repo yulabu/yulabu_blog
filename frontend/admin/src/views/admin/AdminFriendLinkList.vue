@@ -286,7 +286,7 @@ async function onFetchPreview(id) {
 .avatar-thumb {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   object-fit: cover;
   display: block;
 }
@@ -295,8 +295,8 @@ async function onFetchPreview(id) {
   width: 88px;
   height: 52px;
   object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid rgba(80, 140, 134, 0.25);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
   display: block;
 }
 
