@@ -136,7 +136,7 @@ async function onExport(row) {
 }
 
 .dump-name {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
 }
 </style>

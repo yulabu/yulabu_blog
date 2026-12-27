@@ -262,14 +262,14 @@ async function submitPassword() {
 .avatar {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   object-fit: cover;
   border: 1px solid rgba(var(--color-primary-rgb), 0.2);
 }
 
 .self-badge {
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-tag);
   background: rgba(var(--color-primary-rgb), 0.15);
   color: var(--color-heading);
   font-size: 12px;

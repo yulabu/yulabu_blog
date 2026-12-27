@@ -171,8 +171,8 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
 .filter-tabs {
   display: flex;
   gap: 4px;
-  background: rgba(0, 0, 0, 0.04);
-  border-radius: 10px;
+  background: var(--bg-page);
+  border-radius: var(--radius-control);
   padding: 4px;
 }
 
@@ -180,12 +180,11 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
   border: none;
   background: transparent;
   padding: 6px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 13px;
   color: var(--color-muted);
   cursor: pointer;
   transition: all 0.2s ease;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
 .tab-btn:hover {
@@ -193,9 +192,9 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
 }
 
 .tab-btn.active {
-  background: #ffffff;
+  background: var(--bg-card);
   color: var(--color-heading);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
 }
 
 .card-grid {
@@ -206,22 +205,22 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
 }
 
 .post-card {
-  border: 1px solid var(--color-border, #e5e6eb);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .post-card:hover {
-  border-color: var(--color-primary, #165dff);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-card);
 }
 
 .card-cover {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #f2f3f5;
+  background: var(--bg-page);
   overflow: hidden;
   display: flex;
   align-items: center;
