@@ -1,6 +1,6 @@
 <template>
   <div class="admin-search-bar">
-    <Icon icon="material-symbols:search" class="search-icon" />
+    <AppIcon icon="material-symbols:search" class="search-icon" />
     <input
       v-model="query"
       type="text"
@@ -9,14 +9,14 @@
       @keyup.enter="emitSearch"
     />
     <button v-if="query" class="clear-btn" @click="onClear">
-      <Icon icon="material-symbols:close" />
+      <AppIcon icon="material-symbols:close" />
     </button>
   </div>
 </template>
 
 <script setup>
 import { ref, watch, onUnmounted } from 'vue'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 
 const props = defineProps({
   placeholder: {

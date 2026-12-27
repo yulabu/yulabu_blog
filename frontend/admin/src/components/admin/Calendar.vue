@@ -7,11 +7,11 @@
         <div class="month">{{ monthName }} {{ currentYear }}</div>
         <div class="nav">
           <button class="nav-btn" @click="prevMonth" aria-label="Previous month">
-            <Icon icon="material-symbols:chevron-left" />
+            <AppIcon icon="material-symbols:chevron-left" />
           </button>
           <button class="nav-btn today" @click="goToday">Today</button>
           <button class="nav-btn" @click="nextMonth" aria-label="Next month">
-            <Icon icon="material-symbols:chevron-right" />
+            <AppIcon icon="material-symbols:chevron-right" />
           </button>
         </div>
       </div>
@@ -45,7 +45,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 
 const emit = defineEmits(['select'])
 

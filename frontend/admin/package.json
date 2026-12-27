@@ -5,15 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "build": "run-p type-check check:ui \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build"
+    "type-check": "vue-tsc --build",
+    "check:ui": "node scripts/check-ui-rules.mjs",
+    "icons": "node scripts/build-icons.mjs"
   },
   "dependencies": {
-    "@iconify/vue": "^5.0.1",
-    "axios": "^1.18.1",
     "@vue/devtools-api": "^8.1.5",
+    "axios": "^1.18.1",
     "echarts": "^6.1.0",
     "md-editor-v3": "^6.5.4",
     "pinia": "^4.0.2",
@@ -22,6 +23,7 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@iconify-json/material-symbols": "^1.2.91",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.13.2",
     "@types/sortablejs": "^1.15.9",

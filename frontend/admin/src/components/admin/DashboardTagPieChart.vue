@@ -1,7 +1,7 @@
 <template>
   <div class="tag-pie-card">
     <h3 class="chart-title">
-      <Icon icon="material-symbols:donut-large" class="title-icon" />
+      <AppIcon icon="material-symbols:donut-large" class="title-icon" />
       标签文章占比
     </h3>
     <div ref="chartRef" class="chart-body" />
@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import * as echarts from 'echarts/core'
 import { PieChart } from 'echarts/charts'
 import {

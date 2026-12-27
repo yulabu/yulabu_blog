@@ -4,12 +4,12 @@
       <div class="user-info" @click.stop="toggleDropdown">
         <img :src="avatarUrl" alt="avatar" class="user-avatar" />
         <span class="user-name">{{ currentAdmin.name || '管理员' }}</span>
-        <Icon icon="material-symbols:expand-more" class="dropdown-icon" />
+        <AppIcon icon="material-symbols:expand-more" class="dropdown-icon" />
       </div>
 
       <div v-if="dropdownVisible" class="dropdown-menu" v-click-outside="closeDropdown">
         <button class="dropdown-item" @click="logout">
-          <Icon icon="material-symbols:logout" class="dropdown-icon" />
+          <AppIcon icon="material-symbols:logout" class="dropdown-icon" />
           <span>退出登录</span>
         </button>
       </div>
@@ -20,7 +20,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()

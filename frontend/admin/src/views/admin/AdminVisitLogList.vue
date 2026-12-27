@@ -4,7 +4,7 @@
     <div class="stats-row">
       <div class="stat-card">
         <div class="stat-icon">
-          <Icon icon="material-symbols:visibility-outline" />
+          <AppIcon icon="material-symbols:visibility-outline" />
         </div>
         <div class="stat-info">
           <div class="stat-label">今日浏览量</div>
@@ -13,7 +13,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon uv">
-          <Icon icon="material-symbols:person-outline" />
+          <AppIcon icon="material-symbols:person-outline" />
         </div>
         <div class="stat-info">
           <div class="stat-label">今日独立访客</div>
@@ -22,7 +22,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon total">
-          <Icon icon="material-symbols:bar-chart-outline" />
+          <AppIcon icon="material-symbols:bar-chart-outline" />
         </div>
         <div class="stat-info">
           <div class="stat-label">总浏览量</div>
@@ -31,7 +31,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon total-uv">
-          <Icon icon="material-symbols:group-outline" />
+          <AppIcon icon="material-symbols:group-outline" />
         </div>
         <div class="stat-info">
           <div class="stat-label">总独立访客</div>
@@ -68,12 +68,12 @@
             />
           </div>
           <AdminButton variant="primary" @click="onSearch">
-            <Icon icon="material-symbols:search" style="margin-right: 4px" />
+            <AppIcon icon="material-symbols:search" style="margin-right: 4px" />
             查询
           </AdminButton>
           <div class="toolbar-divider" />
           <AdminButton variant="danger" @click="onClearAll">
-            <Icon icon="material-symbols:delete-sweep-outline" style="margin-right: 4px" />
+            <AppIcon icon="material-symbols:delete-sweep-outline" style="margin-right: 4px" />
             清空日志
           </AdminButton>
         </div>
@@ -137,7 +137,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { useAdminList } from '@/composables/useAdminList'
 import { getAdminVisits, getVisitStats, clearAllVisits } from '@/api/visit'
