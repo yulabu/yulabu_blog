@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { useMessageBox } from '@/composables/useMessageBox';
 
 import LoginView from '@/views/LoginView.vue';
 
@@ -33,14 +34,14 @@ const routes = [
       { path: 'posts/new', component: AdminPostEdit },
       { path: 'posts/:id/edit', component: AdminPostEdit },
       { path: 'tags', component: AdminTagList },
-      { path: 'users', component: AdminUserList },
+      { path: 'users', component: AdminUserList, meta: { requiresSuper: true } },
       { path: 'friendlinks', component: AdminFriendLinkList },
       { path: 'columns', component: AdminColumnList },
       { path: 'columns/new', component: AdminColumnEdit },
       { path: 'columns/:id/edit', component: AdminColumnEdit },
       { path: 'columns/:id/posts', component: AdminColumnPosts },
-      { path: 'settings', component: AdminSettings },
-      { path: 'backups', component: AdminBackupList },
+      { path: 'settings', component: AdminSettings, meta: { requiresSuper: true } },
+      { path: 'backups', component: AdminBackupList, meta: { requiresSuper: true } },
       { path: 'visits', component: AdminVisitLogList },
       { path: 'diaries', component: AdminDiaryList },
       { path: 'diaries/new', component: AdminDiaryEdit },
@@ -66,7 +67,13 @@ router.beforeEach((to, from, next) => {
   authStore.hydrate();
 
   if (to.meta.requiresAuth && !authStore.isLoggedIn) {
-    next('/login');
+    next({ path: '/login', query: { redirect: to.fullPath } });
+    return;
+  }
+
+  if (to.meta.requiresSuper && !authStore.isSuper) {
+    useMessageBox().toast('需要超级管理员权限', 'warning');
+    next({ path: '/admin/dashboard', replace: true });
     return;
   }
 

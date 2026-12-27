@@ -13,6 +13,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isReady = ref(false)
 
   const isLoggedIn = computed(() => !!token.value)
+  // 旧缓存或未知角色一律按普通管理员处理，只有明确为 super 才放行
+  const isSuper = computed(() => admin.value?.role === 'super')
 
   function readStoredAdmin() {
     try {
@@ -61,6 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
     admin,
     isReady,
     isLoggedIn,
+    isSuper,
     hydrate,
     login,
     refreshProfile,

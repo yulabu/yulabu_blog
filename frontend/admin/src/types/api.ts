@@ -49,6 +49,7 @@ export interface Admin {
   id: number
   name: string
   avatar: string | null
+  role: 'admin' | 'super'
   created_at: string
   updated_at: string
 }
