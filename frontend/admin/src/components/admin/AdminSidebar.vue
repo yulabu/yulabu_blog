@@ -6,30 +6,30 @@
 
     <nav class="menu">
       <router-link to="/admin/dashboard" class="menu-item" active-class="active">
-        <Icon icon="material-symbols:dashboard-outline" class="menu-icon" />
+        <AppIcon icon="material-symbols:dashboard-outline" class="menu-icon" />
         <span>工作台</span>
       </router-link>
 
       <div class="menu-group">
         <span class="group-title">内容管理</span>
         <router-link to="/admin/posts" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:article-outline" class="menu-icon" />
+          <AppIcon icon="material-symbols:article-outline" class="menu-icon" />
           <span>文章管理</span>
         </router-link>
         <router-link to="/admin/tags" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:label-outline" class="menu-icon" />
+          <AppIcon icon="material-symbols:label-outline" class="menu-icon" />
           <span>标签管理</span>
         </router-link>
         <router-link to="/admin/friendlinks" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:link" class="menu-icon" />
+          <AppIcon icon="material-symbols:link" class="menu-icon" />
           <span>友链管理</span>
         </router-link>
         <router-link to="/admin/columns" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:bookmarks-outline" class="menu-icon" />
+          <AppIcon icon="material-symbols:bookmarks-outline" class="menu-icon" />
           <span>专栏管理</span>
         </router-link>
         <router-link to="/admin/diaries" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:edit-note" class="menu-icon" />
+          <AppIcon icon="material-symbols:edit-note" class="menu-icon" />
           <span>日记管理</span>
         </router-link>
       </div>
@@ -37,23 +37,23 @@
       <div class="menu-group">
         <span class="group-title">数据分析</span>
         <router-link to="/admin/visits" class="menu-item" active-class="active">
-          <Icon icon="material-symbols:history-outline" class="menu-icon" />
+          <AppIcon icon="material-symbols:history-outline" class="menu-icon" />
           <span>访问日志</span>
         </router-link>
       </div>
 
       <router-link to="/admin/users" class="menu-item" active-class="active">
-        <Icon icon="material-symbols:shield-person-outline" class="menu-icon" />
+        <AppIcon icon="material-symbols:shield-person-outline" class="menu-icon" />
         <span>用户与权限</span>
       </router-link>
 
       <router-link to="/admin/settings" class="menu-item" active-class="active">
-        <Icon icon="material-symbols:settings-outline" class="menu-icon" />
+        <AppIcon icon="material-symbols:settings-outline" class="menu-icon" />
         <span>系统设置</span>
       </router-link>
 
       <router-link to="/admin/backups" class="menu-item" active-class="active">
-        <Icon icon="material-symbols:backup" class="menu-icon" />
+        <AppIcon icon="material-symbols:backup" class="menu-icon" />
         <span>备份管理</span>
       </router-link>
     </nav>
@@ -62,7 +62,7 @@
 </template>
 
 <script setup>
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 </script>
 
 <style scoped>

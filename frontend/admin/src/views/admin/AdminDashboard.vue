@@ -6,7 +6,7 @@
       <div class="stats-grid-compact">
         <div class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
-            <Icon icon="material-symbols:today-outline" />
+            <AppIcon icon="material-symbols:today-outline" />
           </div>
           <div class="stat-info">
             <div class="stat-label">今日新增</div>
@@ -16,7 +16,7 @@
 
         <div class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
-            <Icon icon="material-symbols:article-outline" />
+            <AppIcon icon="material-symbols:article-outline" />
           </div>
           <div class="stat-info">
             <div class="stat-label">文章总数</div>
@@ -26,7 +26,7 @@
 
         <div class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
-            <Icon icon="material-symbols:check-circle-outline" />
+            <AppIcon icon="material-symbols:check-circle-outline" />
           </div>
           <div class="stat-info">
             <div class="stat-label">已发布</div>
@@ -36,7 +36,7 @@
 
         <div class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
-            <Icon icon="material-symbols:delete-outline" />
+            <AppIcon icon="material-symbols:delete-outline" />
           </div>
           <div class="stat-info">
             <div class="stat-label">回收站</div>
@@ -55,7 +55,7 @@
       <div class="card recent-posts">
         <div class="card-header">
           <h2 class="card-title">
-            <Icon icon="material-symbols:schedule-outline" class="title-icon" />
+            <AppIcon icon="material-symbols:schedule-outline" class="title-icon" />
             最近文章
           </h2>
           <AdminButton variant="text" @click="router.push('/admin/posts')">查看全部</AdminButton>
@@ -86,11 +86,11 @@
           <h2 class="card-title">快捷操作</h2>
           <div class="action-buttons">
             <button class="action-btn" @click="router.push('/admin/posts/new')">
-              <Icon icon="material-symbols:edit-square-outline" />
+              <AppIcon icon="material-symbols:edit-square-outline" />
               <span>新建文章</span>
             </button>
             <button class="action-btn" @click="router.push('/admin/users')">
-              <Icon icon="material-symbols:shield-person-outline" />
+              <AppIcon icon="material-symbols:shield-person-outline" />
               <span>用户权限</span>
             </button>
           </div>
@@ -107,7 +107,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { getDashboard, getDashboardCharts } from '@/api/admin'

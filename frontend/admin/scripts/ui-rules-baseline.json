@@ -1,0 +1,123 @@
+{
+  "src/components/admin/AdminButton.vue": {
+    "font-family": 1,
+    "hardcoded-color": 1
+  },
+  "src/components/admin/AdminDataTable.vue": {
+    "hardcoded-color": 1
+  },
+  "src/components/admin/AdminHeader.vue": {
+    "font-family": 1,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminImageUpload.vue": {
+    "hardcoded-color": 11
+  },
+  "src/components/admin/AdminLayout.vue": {
+    "hardcoded-color": 1
+  },
+  "src/components/admin/AdminModal.vue": {
+    "font-family": 1,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminPageCard.vue": {
+    "font-family": 1,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminSearchBar.vue": {
+    "font-family": 1,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminSidebar.vue": {
+    "font-family": 1,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminStatusBadge.vue": {
+    "hardcoded-color": 6
+  },
+  "src/components/admin/AdminTagMultiSelect.vue": {
+    "font-family": 1,
+    "hardcoded-color": 3
+  },
+  "src/components/admin/Calendar.vue": {
+    "hardcoded-color": 12
+  },
+  "src/components/admin/DashboardTagPieChart.vue": {
+    "font-family": 1,
+    "hardcoded-color": 20
+  },
+  "src/components/admin/DashboardTrendChart.vue": {
+    "font-family": 2,
+    "hardcoded-color": 20
+  },
+  "src/components/admin/DashboardWelcomeCard.vue": {
+    "font-family": 2,
+    "hardcoded-color": 6
+  },
+  "src/components/admin/forms/AdminFormField.vue": {
+    "hardcoded-color": 2
+  },
+  "src/components/admin/forms/AdminFormFile.vue": {
+    "font-family": 1,
+    "hardcoded-color": 2
+  },
+  "src/components/admin/forms/AdminFormInput.vue": {
+    "font-family": 1,
+    "hardcoded-color": 3
+  },
+  "src/components/admin/forms/AdminFormSelect.vue": {
+    "font-family": 1,
+    "hardcoded-color": 2
+  },
+  "src/components/common/AdminTooltip.vue": {
+    "hardcoded-color": 3
+  },
+  "src/components/common/BaseModal.vue": {
+    "font-family": 2,
+    "hardcoded-color": 10
+  },
+  "src/components/common/LoadingOverlay.vue": {
+    "hardcoded-color": 1
+  },
+  "src/components/common/MessageBox.vue": {
+    "font-family": 3,
+    "hardcoded-color": 10
+  },
+  "src/components/common/Pagination.vue": {
+    "font-family": 1,
+    "hardcoded-color": 4
+  },
+  "src/views/LoginView.vue": {
+    "hardcoded-color": 29
+  },
+  "src/views/admin/AdminBackupList.vue": {
+    "font-family": 1
+  },
+  "src/views/admin/AdminColumnList.vue": {
+    "hardcoded-color": 5
+  },
+  "src/views/admin/AdminColumnPosts.vue": {
+    "font-family": 1
+  },
+  "src/views/admin/AdminDashboard.vue": {
+    "font-family": 2,
+    "hardcoded-color": 17
+  },
+  "src/views/admin/AdminDiaryList.vue": {
+    "hardcoded-color": 5
+  },
+  "src/views/admin/AdminFriendLinkList.vue": {
+    "hardcoded-color": 1
+  },
+  "src/views/admin/AdminPostEdit.vue": {
+    "hardcoded-color": 4
+  },
+  "src/views/admin/AdminPostList.vue": {
+    "font-family": 1,
+    "hardcoded-color": 8
+  },
+  "src/views/admin/AdminVisitLogList.vue": {
+    "font-family": 2,
+    "hardcoded-color": 15
+  }
+}

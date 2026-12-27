@@ -20,7 +20,7 @@
           class="sort-item"
         >
           <span class="drag-handle">
-            <Icon icon="material-symbols:drag-indicator" class="handle-icon" />
+            <AppIcon icon="material-symbols:drag-indicator" class="handle-icon" />
           </span>
           <span class="sort-index">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="sort-info">
@@ -58,7 +58,7 @@
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Sortable from 'sortablejs'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { formatDate } from '@/utils/date'
 import { getColumnPosts, addColumnPost, removeColumnPost, updateColumnPostOrder } from '@/api/column'

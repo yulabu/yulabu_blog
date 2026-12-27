@@ -2,7 +2,7 @@
   <div class="trend-chart-card">
     <div class="chart-header">
       <h3 class="chart-title">
-        <Icon icon="material-symbols:trending-up" class="title-icon" />
+        <AppIcon icon="material-symbols:trending-up" class="title-icon" />
         发文与访问趋势
       </h3>      <div class="range-tabs">
         <button
@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
-import { Icon } from '@iconify/vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import {

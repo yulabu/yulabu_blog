@@ -1,74 +1,142 @@
+/* 后台唯一的设计令牌与全局基础样式。所有后台页面和组件只从这里取颜色、字体、圆角、阴影与间距，不再写死字面量。 */
+
 :root {
-  --color-primary: rgb(99, 149, 86);
-  --color-primary-rgb: 99, 149, 86;
-  --color-primary-hover: rgb(79, 129, 66);
-  --color-heading: rgb(45, 90, 65);
-  --color-text: rgb(65, 110, 105);
-  --color-muted: rgb(120, 140, 125);
-  --color-accent: rgb(80, 140, 134);
-  --color-accent-rgb: 80, 140, 134;
+  /* ---- 品牌色板（新芽绿） ---- */
+  --color-primary: rgb(32, 114, 62);
+  --color-primary-rgb: 32, 114, 62;
+  --color-primary-hover: rgb(22, 92, 49);
+  --color-primary-soft: rgb(232, 244, 237);
+  --color-primary-soft-strong: rgb(220, 239, 228);
+  --color-on-primary: rgb(255, 255, 255);
+  --color-accent: rgb(48, 136, 99);
+  --color-accent-rgb: 48, 136, 99;
+  --color-heading: rgb(18, 74, 43);
+  --color-text: rgb(32, 56, 44);
+  --color-muted: rgb(60, 92, 72);
   --color-danger: rgb(200, 80, 80);
   --color-danger-rgb: 200, 80, 80;
-  --color-danger-hover: rgb(220, 90, 90);
+  --color-danger-hover: rgb(176, 62, 62);
 
-  --bg-page: rgb(202, 242, 203);
-  --bg-card: rgba(255, 255, 255, 0.5);
-  --bg-card-strong: rgba(255, 255, 255, 0.75);
-  --bg-glass-start: rgba(255, 255, 255, 0.6);
-  --bg-glass-mid: rgba(255, 255, 255, 0.3);
-  --bg-glass-end: rgba(255, 255, 255, 0.2);
-  --bg-personal-top: rgba(167, 233, 186, 0.85);
-  --border-light: rgba(255, 255, 255, 0.8);
-  --border-divider: rgba(80, 140, 134, 0.25);
-  --shadow-color: rgba(0, 0, 0, 0.1);
-  --image-border: rgb(139, 194, 155);
-  --overlay-bg: rgba(202, 242, 203, 0.6);
-  --navbar-bg: rgba(255, 255, 255, 0.3);
-  --navbar-border: rgba(255, 255, 255, 0.5);
+  /* ---- 语义色（成功/警告/危险/信息：主色 + 浅底 + 深字） ---- */
+  --color-success: var(--color-primary);
+  --color-success-bg: rgb(232, 244, 237);
+  --color-success-text: rgb(18, 74, 43);
+  --color-warning: rgb(196, 138, 36);
+  --color-warning-bg: rgb(251, 243, 226);
+  --color-warning-text: rgb(138, 90, 18);
+  --color-danger-bg: rgb(252, 235, 235);
+  --color-danger-text: rgb(168, 50, 50);
+  --color-info: var(--color-accent);
+  --color-info-bg: rgb(232, 244, 240);
+  --color-info-text: rgb(31, 106, 77);
 
-  --wave-1-color: #2d5a27;
-  --wave-2-color: #4a8b3c;
-  --wave-3-color: #76c06a;
-  --wave-4-color: #caf2cb;
+  /* ---- 面与线 ---- */
+  --bg-page: rgb(247, 250, 248);
+  --bg-card: rgb(255, 255, 255);
+  --bg-card-strong: rgb(255, 255, 255);
+  --bg-glass-start: rgb(255, 255, 255);
+  --bg-glass-mid: rgb(255, 255, 255);
+  --bg-glass-end: rgb(255, 255, 255);
+  --bg-personal-top: rgb(238, 246, 240);
+  --bg-hover: var(--color-primary-soft);
+  --bg-selected: var(--color-primary-soft-strong);
+  --color-border: rgb(222, 233, 226);
+  --color-border-strong: rgb(203, 220, 210);
+  --border-light: rgb(226, 236, 230);
+  --border-divider: rgb(222, 233, 226);
+  --image-border: rgb(203, 220, 210);
+  --navbar-bg: rgb(255, 255, 255);
+  --navbar-border: rgb(222, 233, 226);
+  --overlay-bg: rgba(18, 40, 28, 0.38);
+  --shadow-color: rgba(18, 74, 43, 0.08);
+
+  /* 旧波浪变量保留映射，避免旧代码引用失效 */
+  --wave-1-color: var(--color-heading);
+  --wave-2-color: var(--color-primary);
+  --wave-3-color: var(--color-accent);
+  --wave-4-color: var(--color-primary-soft);
+
+  /* ---- 阴影（极轻，无玻璃模糊） ---- */
+  --shadow-xs: 0 1px 2px rgba(18, 74, 43, 0.04);
+  --shadow-sm: 0 1px 2px rgba(18, 74, 43, 0.04), 0 2px 8px rgba(18, 74, 43, 0.05);
+  --shadow-card: 0 1px 2px rgba(18, 74, 43, 0.04), 0 6px 16px rgba(18, 74, 43, 0.05);
+  --shadow-overlay: 0 8px 24px rgba(18, 40, 28, 0.14);
+  --shadow-modal: 0 16px 48px rgba(18, 40, 28, 0.18);
+
+  /* ---- 字体与字号 ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size-xs: 12px;   /* 辅助提示 */
+  --font-size-sm: 13px;   /* 表格与密集数据 */
+  --font-size-base: 14px; /* 正文与控件 */
+  --font-size-lg: 16px;
+  --font-size-xl: 18px;
+  --font-size-title: 20px;
+  --line-height-base: 1.6;
+
+  /* ---- 圆角（卡片 12 / 控件与按钮 6 / 小标签 4 / 弹窗 12） ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-tag: 4px;
+  --radius-control: 6px;
+  --radius-button: 6px;
+  --radius-card: 12px;
+  --radius-modal: 12px;
+  --radius-pill: 999px;
+
+  /* ---- 间距（4px 基准） ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ---- 焦点环 ---- */
+  --focus-ring-color: rgba(32, 114, 62, 0.28);
+  --focus-ring: 0 0 0 3px var(--focus-ring-color);
 }
 
-[data-theme="dark"] {
-  --color-primary: rgb(120, 180, 105);
-  --color-primary-rgb: 120, 180, 105;
-  --color-primary-hover: rgb(140, 200, 125);
-  --color-heading: rgb(180, 220, 190);
-  --color-text: rgb(160, 200, 175);
-  --color-muted: rgb(130, 170, 155);
-  --color-accent: rgb(100, 170, 160);
-  --color-accent-rgb: 100, 170, 160;
-
-  --bg-page: rgb(25, 35, 30);
-  --bg-card: rgba(40, 55, 50, 0.6);
-  --bg-card-strong: rgba(50, 65, 60, 0.85);
-  --bg-glass-start: rgba(50, 65, 60, 0.7);
-  --bg-glass-mid: rgba(40, 55, 50, 0.5);
-  --bg-glass-end: rgba(35, 45, 42, 0.4);
-  --bg-personal-top: rgba(60, 100, 80, 0.85);
-  --border-light: rgba(255, 255, 255, 0.12);
-  --border-divider: rgba(120, 160, 140, 0.25);
-  --shadow-color: rgba(0, 0, 0, 0.3);
-  --image-border: rgb(90, 140, 110);
-  --overlay-bg: rgba(25, 35, 30, 0.85);
-  --navbar-bg: rgba(40, 55, 50, 0.7);
-  --navbar-border: rgba(255, 255, 255, 0.12);
-
-  --wave-1-color: #142018;
-  --wave-2-color: #1f3025;
-  --wave-3-color: #2d4535;
-  --wave-4-color: rgb(25, 35, 30);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-*{
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Poppins', sans-serif;
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-body{
-    background-size: cover;
+
+body {
+  min-height: 100vh;
+  background-color: var(--bg-page);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
