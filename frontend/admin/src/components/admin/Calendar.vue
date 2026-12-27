@@ -175,8 +175,8 @@ function nextMonth() {
 
 <style scoped>
 .calendar-shell {
-  border-radius: 0 0 30px 30px;
-  background-color: rgb(218, 228, 222);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background-color: var(--color-primary-soft);
   overflow: hidden;
 }
 
@@ -186,22 +186,22 @@ function nextMonth() {
   flex-direction: column;
   width: 100%;
   height: auto;
-  background-color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
-  border-radius: 0 0 30px 30px;
 }
 
 header {
   position: relative;
   width: 100%;
   min-height: 140px;
-  background-color: rgb(167, 233, 186);
-  color: var(--color-accent);
+  background-color: var(--color-primary-soft);
+  color: var(--color-heading);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px;
+  padding: var(--space-6);
   background-size: cover;
   background-image: url('@/assets/img/calender.jpg');
 }
@@ -209,7 +209,7 @@ header {
 .day {
   font-size: clamp(36px, 8vw, 56px);
   font-weight: bold;
-  margin-right: 16px;
+  margin-right: var(--space-4);
   text-transform: uppercase;
   line-height: 1;
 }
@@ -218,7 +218,7 @@ header {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .month {
@@ -229,7 +229,7 @@ header {
 .nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .nav-btn {
@@ -238,26 +238,26 @@ header {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
   color: var(--color-heading);
   font-size: 18px;
   cursor: pointer;
-  transition: background 0.2s ease;
-  padding: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .nav-btn.today {
   width: auto;
-  padding: 0 10px;
-  border-radius: 14px;
-  font-size: 12px;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-xs);
   font-weight: 500;
 }
 
 .nav-btn:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
 }
 
 .calendar {
@@ -266,12 +266,12 @@ header {
   width: 100%;
   text-align: center;
   border-collapse: collapse;
-  padding: 10px;
+  padding: var(--space-2);
 }
 
 .calendar thead {
   font-size: clamp(12px, 2.5vw, 14px);
-  color: var(--color-accent);
+  color: var(--color-muted);
 }
 
 .calendar th,
@@ -283,41 +283,42 @@ header {
 .calendar th {
   font-weight: 600;
   padding-top: clamp(16px, 4vw, 24px);
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 
 .calendar td {
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   font-size: clamp(14px, 3vw, 18px);
   font-weight: 500;
   color: var(--color-heading);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   aspect-ratio: 1 / 1;
 }
 
 .calendar td:hover {
-  color: var(--color-accent);
-  background-color: rgb(181, 199, 186);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
 }
 
-.today {
-  color: var(--color-accent);
+.calendar td.today {
+  color: var(--color-primary);
   font-weight: 700;
-  background-color: rgba(130, 226, 216, 0.3);
+  background-color: var(--color-primary-soft);
 }
 
-.selected {
-  color: #fff;
+.calendar td.selected {
+  color: var(--color-on-primary);
   background-color: var(--color-primary);
 }
 
-.selected:hover {
+.calendar td.selected:hover {
   background-color: var(--color-primary-hover);
 }
 
 .calendar td.other-month {
-  color: #aaa;
+  color: var(--color-muted);
+  opacity: 0.55;
 }
 
 .ring-left,
@@ -328,11 +329,11 @@ header {
 }
 
 .ring-left {
-  left: 12px;
+  left: var(--space-3);
 }
 
 .ring-right {
-  right: 12px;
+  right: var(--space-3);
 }
 
 .ring-left::before,
@@ -341,8 +342,8 @@ header {
   display: inline-block;
   width: 10px;
   height: 28px;
-  border-radius: 5px;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-tag);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-xs);
 }
 </style>

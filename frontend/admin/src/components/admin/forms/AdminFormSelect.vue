@@ -3,6 +3,7 @@
     <select
       :value="modelValue"
       class="admin-form-select__control"
+      :class="{ 'is-disabled': disabled }"
       :disabled="disabled"
       @change="onChange"
     >
@@ -20,7 +21,7 @@
 </template>
 
 <script setup>
-defineProps({
+const props = defineProps({
   modelValue: {
     type: [String, Number],
     default: ''
@@ -42,6 +43,7 @@ defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 function onChange(e) {
+  if (props.disabled) return
   const value = e.target.value
   emit('update:modelValue', value === '' ? '' : isNumberLike(value) ? Number(value) : value)
 }
@@ -55,25 +57,36 @@ function isNumberLike(value) {
 .admin-form-select {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .admin-form-select__control {
   flex: 1;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(80, 140, 134, 0.25);
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--color-heading);
-  font-size: 14px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
   outline: none;
-  transition: border-color 0.2s ease;
+  cursor: pointer;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .admin-form-select__control:focus {
   border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.admin-form-select__control.is-disabled,
+.admin-form-select__control:disabled {
+  background: var(--bg-page);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.75;
 }
 </style>

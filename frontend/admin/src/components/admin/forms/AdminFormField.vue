@@ -2,13 +2,13 @@
   <div class="admin-form-field">
     <label v-if="label" class="admin-form-field__label">
       {{ label }}
-      <span v-if="required" class="admin-form-field__required">*</span>
+      <span v-if="required" class="admin-form-field__required" aria-hidden="true">*</span>
     </label>
     <div class="admin-form-field__control">
       <slot />
     </div>
+    <p v-if="error" class="admin-form-field__error" role="alert">{{ error }}</p>
     <p v-if="hint" class="admin-form-field__hint">{{ hint }}</p>
-    <p v-if="error" class="admin-form-field__error">{{ error }}</p>
   </div>
 </template>
 
@@ -37,29 +37,31 @@ defineProps({
 .admin-form-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .admin-form-field__label {
-  font-size: 13px;
-  color: var(--color-text);
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-heading);
 }
 
 .admin-form-field__required {
-  color: #e74c3c;
   margin-left: 2px;
+  color: var(--color-danger);
 }
 
 .admin-form-field__hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
   color: var(--color-muted);
 }
 
 .admin-form-field__error {
   margin: 0;
-  font-size: 12px;
-  color: #e74c3c;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-danger-text);
 }
 </style>

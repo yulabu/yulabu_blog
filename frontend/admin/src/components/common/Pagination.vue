@@ -1,7 +1,9 @@
 <template>
   <div class="pagination">
     <button
+      type="button"
       class="page-btn arrow"
+      aria-label="上一页"
       :disabled="page <= 1"
       @click="goTo(page - 1)"
     >
@@ -11,15 +13,19 @@
     <button
       v-for="p in pages"
       :key="p"
+      type="button"
       class="page-btn"
       :class="{ active: p === page }"
+      :aria-current="p === page ? 'page' : undefined"
       @click="goTo(p)"
     >
       {{ p }}
     </button>
 
     <button
+      type="button"
       class="page-btn arrow"
+      aria-label="下一页"
       :disabled="page >= totalPages"
       @click="goTo(page + 1)"
     >
@@ -58,41 +64,48 @@ function goTo(p) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 16px 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
 }
 
 .page-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.6);
-  color: var(--color-text);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: rgba(var(--color-primary-rgb), 0.15);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
   color: var(--color-heading);
 }
 
 .page-btn.active {
   background: var(--color-primary);
-  color: white;
-  box-shadow: 0 2px 8px rgba(99, 149, 86, 0.3);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.page-btn.active:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  color: var(--color-on-primary);
 }
 
 .page-btn:disabled {
-  opacity: 0.4;
   cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .arrow-icon {

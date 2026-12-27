@@ -10,28 +10,30 @@
     @confirm="onConfirm"
     @cancel="onCancel"
   >
-    <AdminFormField
-      label="Markdown 正文"
-      hint="支持标准 Markdown、![[...]] 双链和 HTML <img> 三种图片引用"
-    >
-      <AdminFormInput
-        v-model="markdown"
-        type="textarea"
-        placeholder="把 Markdown 全文粘贴到这里"
-        :rows="8"
-      />
-    </AdminFormField>
+    <div class="import-markdown-body">
+      <AdminFormField
+        label="Markdown 正文"
+        hint="支持标准 Markdown、![[...]] 双链和 HTML <img> 三种图片引用"
+      >
+        <AdminFormInput
+          v-model="markdown"
+          type="textarea"
+          placeholder="把 Markdown 全文粘贴到这里"
+          :rows="8"
+        />
+      </AdminFormField>
 
-    <AdminFormField
-      label="选择图片文件夹"
-      hint="请选择笔记所在的文件夹，asset / assets 子目录会递归包含（Chrome / Edge 支持文件夹选择）"
-    >
-      <AdminFormFile
-        ref="fileInputRef"
-        v-model="files"
-        directory
-      />
-    </AdminFormField>
+      <AdminFormField
+        label="选择图片文件夹"
+        hint="请选择笔记所在的文件夹，asset / assets 子目录会递归包含（Chrome / Edge 支持文件夹选择）"
+      >
+        <AdminFormFile
+          ref="fileInputRef"
+          v-model="files"
+          directory
+        />
+      </AdminFormField>
+    </div>
   </AdminModal>
 </template>
 
@@ -79,4 +81,9 @@ defineExpose({ reset })
 </script>
 
 <style scoped>
+.import-markdown-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 </style>

@@ -32,32 +32,34 @@ const badgeClass = computed(() => badge.value.class)
 <style scoped>
 .admin-status-badge {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.4;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-tag);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .admin-status-badge.published,
 .admin-status-badge.show {
-  background: rgba(var(--color-primary-rgb), 0.15);
-  color: var(--color-heading);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .admin-status-badge.trash,
 .admin-status-badge.hide,
 .admin-status-badge.normal {
-  background: rgba(120, 120, 120, 0.15);
-  color: rgb(100, 100, 100);
+  background: var(--bg-page);
+  color: var(--color-muted);
 }
 
 .admin-status-badge.pinned {
-  background: rgba(230, 160, 80, 0.2);
-  color: rgb(180, 120, 40);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .admin-status-badge.draft {
-  background: rgba(80, 140, 230, 0.15);
-  color: rgb(60, 110, 200);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
 }
 </style>

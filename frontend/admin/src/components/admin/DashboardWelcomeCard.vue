@@ -67,26 +67,20 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .6),
-      rgba(255, 255, 255, .3),
-      rgba(255, 255, 255, .2));
-  backdrop-filter: blur(16px);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .left {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .greeting {
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
   font-size: 24px;
   font-weight: 600;
   color: var(--color-heading);
@@ -95,35 +89,33 @@ onUnmounted(() => {
 .user {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .user-name {
-  font-size: 16px;
-  color: var(--color-primary);
+  font-size: var(--font-size-lg);
   font-weight: 500;
+  color: var(--color-primary);
 }
-
-
 
 .right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .time {
-  font-family: 'Courier New', 'Microsoft YaHei', monospace;
   font-size: 36px;
   font-weight: 600;
-  color: var(--color-primary);
   line-height: 1;
   letter-spacing: 2px;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .date {
-  font-size: 14px;
+  font-size: var(--font-size-base);
   color: var(--color-muted);
 }
 
@@ -131,7 +123,7 @@ onUnmounted(() => {
   .welcome-card {
     flex-direction: column;
     align-items: flex-start;
-    gap: 16px;
+    gap: var(--space-4);
   }
 
   .right {
