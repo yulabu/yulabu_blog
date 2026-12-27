@@ -20,8 +20,8 @@ const RULE_INFO = {
     fix: '改用 src/main.css 的颜色令牌（var(--color-*)、var(--bg-*) 或 rgba(var(--color-*-rgb), alpha)）；无法令牌化的语义色请登记基线并在交付说明中列明',
   },
   'font-family': {
-    label: '组件内字体声明',
-    fix: '删除 font-family，全局字体由 src/main.css 的 --font-sans 提供；等宽文本用 var(--font-mono)',
+    label: '组件内字面量字体声明',
+    fix: '删除字面量字体栈，全局字体由 src/main.css 的 --font-sans 提供；等宽文本只能用 font-family: var(--font-mono)（仅接受 var(--font-*) 令牌）',
   },
   'external-resource': {
     label: '外链字体/脚本/样式资源',
@@ -315,8 +315,13 @@ function scan() {
         }
       }
 
-      // 4) 组件内 font-family（仅允许出现在 main.css）
-      for (const m of clean.matchAll(/font-family\s*:/gi)) {
+      // 4) 组件内 font-family：只允许 var(--font-*) 令牌（main.css 本身在文件白名单内）
+      for (const m of clean.matchAll(/font-family\s*:\s*([^;{}]*)/gi)) {
+        const value = m[1]
+          .replace(/["']?\s*$/, '')
+          .replace(/\s*!important\s*$/i, '')
+          .trim()
+        if (/^var\(\s*--font-[\w-]+\s*\)$/i.test(value)) continue
         add('font-family', m.index)
       }
     }
