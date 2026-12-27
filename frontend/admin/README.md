@@ -1,177 +1,173 @@
 # 管理后台
 
-博客管理后台前端，基于 Vue 3 + Vite + TypeScript。
+博客管理后台前端（admin.yulabu.cn）：Vue 3 + Vite 8 + TypeScript，只保留浅色主题（纸白底 + 新芽绿），不依赖外网字体与图标服务。
 
 ## 技术栈
 
 - Vue 3.5（Composition API + `<script setup>`）
+- Vite 8 + TypeScript（`vue-tsc`）
 - Vue Router 4（History 模式）
-- Vite 8
-- TypeScript
-- Pinia（认证状态管理）
-- md-editor-v3（Markdown 编辑器）
-- @iconify/vue（图标）
+- Pinia（仅认证状态 `stores/auth.ts`）
+- axios（统一封装在 `utils/http.ts`）
+- md-editor-v3（Markdown 编辑器，`utils/mdEditorSetup.ts` 全局关闭原始 HTML 与 mermaid 渲染）
+- ECharts（工作台趋势图与标签分布饼图）
+- SortableJS（专栏内文章拖拽排序）
+- 本地离线图标：`components/common/AppIcon.vue` + 入库的 `assets/icons.json`（由 `scripts/build-icons.mjs` 从 `@iconify-json/material-symbols` 抽取子集）；不引入 `@iconify/vue`，无外链字体、脚本或样式
 
 ## 功能
 
-- 工作台：今日新增 / 文章总数 / 已发布 / 回收站统计、最近文章、日历、快捷操作
-- 文章管理：新建 / 编辑 / 删除（软删除）、分页列表
-  - Markdown 编辑器支持粘贴/上传图片
-  - 支持导入本地 Markdown 文章及其引用的图片（标准 `![]()`、`![[...]]` 双链、HTML `<img>` 三种写法）
-- 标签管理：新建 / 编辑 / 删除，显示各标签下文章数量
-- 公告管理：新建 / 编辑 / 删除、显示/隐藏、置顶/取消置顶
-- 回收站：查看已删除文章、恢复、彻底删除
-- 用户与权限：管理员列表、新建管理员、编辑资料、修改密码
-- 系统设置（占位页）
+- 工作台：欢迎卡、今日新增 / 文章总数 / 已发布 / 回收站统计、最近 7/30 天文章与访问趋势图、标签分布饼图、最近文章、快捷操作与日历
+- 文章管理：全部 / 已发布 / 草稿 / 回收站标签页（与地址栏 `status` 同步）与搜索、分页；编辑器支持封面上传、摘要（≤128 字）、多标签（≤8 个，可现场新建）、作者、所属专栏、Markdown 正文与图片粘贴/上传；按状态分流保存草稿 / 发布 / 移至回收站 / 恢复为草稿 / 彻底删除；回收站内只读；支持导入本地 Markdown 及其引用图片（标准 `![]()`、双链 `![[...]]`、HTML `<img>`）
+- 标签管理：新建 / 编辑 / 删除，显示各标签文章数量
+- 专栏管理：新建 / 编辑 / 删除、封面上传、排序与显示状态；专栏文章排序页可拖拽调整顺序（松手自动保存）、添加或移出文章
+- 日记管理：日记列表分页；新建 / 编辑（内容 ≤3000 字、单图封面）/ 删除
+- 友链管理：新建 / 编辑 / 删除、排序与显示状态；头像与背景图为外链 URL，可用「抓图」让后端抓取站点图片回填（背景图覆盖，头像仅空时填）
+- 访问日志：今日浏览量 / 独立访客与总浏览量 / 总独立访客统计；按时间范围与 IP 筛选查询；分页列表；清空日志（需确认）
+- 系统设置：文章页评论区总开关（保存后立即生效）
+- 备份管理：数据库备份列表与上传镜像统计、立即备份、导出完整包下载、删除备份
+- 用户与权限：管理员列表、新建 / 编辑 / 删除管理员、当前登录者修改密码
 
 ## 目录结构
 
 ```
 frontend/admin/
-├── public/
-├── src/
-│   ├── api/
-│   │   ├── admin.ts
-│   │   ├── auth.ts
-│   │   ├── notice.ts
-│   │   ├── post.ts
-│   │   ├── tag.ts
-│   │   └── upload.ts
-│   ├── assets/                 # 图片等静态资源
-│   ├── components/
-│   │   ├── common/             # 通用行为组件
-│   │   │   ├── BaseModal.vue
-│   │   │   ├── MessageBox.vue
-│   │   │   └── Pagination.vue
-│   │   └── admin/              # 后台 UI 组件
-│   │       ├── AdminButton.vue
-│   │       ├── AdminDataTable.vue
-│   │       ├── AdminHeader.vue
-│   │       ├── AdminLayout.vue
-│   │       ├── AdminModal.vue
-│   │       ├── AdminPageCard.vue
-│   │       ├── AdminSearchBar.vue
-│   │       ├── AdminSidebar.vue
-│   │       ├── AdminStatusBadge.vue
-│   │       ├── Calendar.vue
-│   │       ├── DashboardWelcomeCard.vue
-│   │       ├── ImportMarkdownModal.vue
-│   │       ├── forms/          # 表单原子组件
-│   │       │   ├── AdminForm.vue
-│   │       │   ├── AdminFormCheckbox.vue
-│   │       │   ├── AdminFormField.vue
-│   │       │   ├── AdminFormFile.vue
-│   │       │   ├── AdminFormGroup.vue
-│   │       │   ├── AdminFormInput.vue
-│   │       │   ├── AdminFormRow.vue
-│   │       │   ├── AdminFormSelect.vue
-│   │       │   └── AdminMarkdownField.vue
-│   │       └── data-table/     # 表格单元格组件
-│   │           ├── AdminDataTableCellActions.vue
-│   │           ├── AdminDataTableCellCategory.vue
-│   │           ├── AdminDataTableCellText.vue
-│   │           └── AdminDataTableCellTitle.vue
-│   ├── composables/
-│   │   ├── useAdminList.ts
-│   │   ├── useAsyncAction.ts
-│   │   ├── useConfirmDelete.ts
-│   │   └── useMessageBox.ts
-│   ├── router/
-│   │   └── index.ts            # 路由配置与登录守卫
-│   ├── stores/
-│   │   └── auth.ts             # Pinia 认证状态管理
-│   ├── types/
-│   │   └── api.ts              # 接口类型定义
-│   ├── utils/
-│   │   ├── date.ts             # 日期格式化
-│   │   ├── http.ts             # 带 token 的请求封装
-│   │   └── importMarkdown.ts   # 本地 Markdown 导入
-│   ├── views/
-│   │   ├── LoginView.vue
-│   │   └── admin/
-│   │       ├── AdminDashboard.vue
-│   │       ├── AdminNoticeEdit.vue
-│   │       ├── AdminNoticeList.vue
-│   │       ├── AdminPostEdit.vue
-│   │       ├── AdminPostList.vue
-│   │       ├── AdminSettings.vue
-│   │       ├── AdminTagList.vue
-│   │       ├── AdminTrash.vue
-│   │       └── AdminUserList.vue
-│   ├── App.vue
-│   ├── main.ts
-│   └── main.css                # 全局样式与 CSS 主题变量
 ├── index.html
-├── vite.config.ts
-└── package.json
+├── vite.config.ts              # 端口 5175，/api、/uploads 代理；@ → src
+├── package.json
+├── public/favicon.ico
+├── scripts/
+│   ├── build-icons.mjs         # 图标清单 → src/assets/icons.json
+│   ├── check-ui-rules.mjs      # 零依赖 UI 规则检查
+│   └── ui-rules-baseline.json  # UI 规则存量基线（只减不增）
+└── src/
+    ├── api/                    # 接口封装（admin/auth/backup/column/diary/friendLink/image/post/setting/tag/visit）
+    ├── assets/
+    │   ├── icons.json          # 本地图标子集（入库）
+    │   ├── ico/ img/           # 登录页、工作台与默认头像等图片
+    ├── components/
+    │   ├── admin/
+    │   │   ├── AdminButton.vue / AdminDataTable.vue / AdminHeader.vue
+    │   │   ├── AdminImageUpload.vue / AdminLayout.vue / AdminModal.vue
+    │   │   ├── AdminPageCard.vue / AdminSearchBar.vue / AdminSidebar.vue
+    │   │   ├── AdminStatusBadge.vue / AdminTagMultiSelect.vue
+    │   │   ├── Calendar.vue / DashboardTagPieChart.vue / DashboardTrendChart.vue
+    │   │   ├── DashboardWelcomeCard.vue / ImportMarkdownModal.vue
+    │   │   ├── forms/          # AdminForm / Field / Input / Select / Checkbox / File / Group / Row / MarkdownField
+    │   │   └── data-table/     # 单元格：Actions / Text / Title
+    │   └── common/             # AppIcon / BaseModal / MessageBox / Pagination / AdminTooltip / LoadingOverlay
+    ├── composables/            # useAdminList / useAsyncAction / useConfirmDelete / useMessageBox
+    ├── router/index.ts         # 路由表与认证/角色守卫
+    ├── stores/auth.ts          # Pinia 认证状态（token / admin）
+    ├── types/api.ts            # 接口与业务类型
+    ├── utils/
+    │   ├── date.ts             # 日期格式化
+    │   ├── http.ts             # axios 实例、令牌注入、ApiError 与 401 处理
+    │   ├── importMarkdown.ts   # 本地 Markdown 图片引用解析
+    │   └── mdEditorSetup.ts    # md-editor-v3 全局安全配置
+    ├── views/
+    │   ├── LoginView.vue
+    │   └── admin/              # AdminDashboard / AdminPostList / AdminPostEdit / AdminTagList
+    │                           # AdminColumnList / AdminColumnEdit / AdminColumnPosts
+    │                           # AdminDiaryList / AdminDiaryEdit / AdminFriendLinkList
+    │                           # AdminVisitLogList / AdminSettings / AdminBackupList / AdminUserList
+    ├── App.vue                 # router-view + MessageBox，无切页全屏遮罩
+    ├── main.ts
+    └── main.css                # 唯一设计令牌与全局基础样式
 ```
 
-## 组件化说明
+## 路由
 
-后台页面按"行为组件 + 皮肤组件"分层，避免重复样式和逻辑：
+| 路径 | 页面 | 权限 |
+|------|------|------|
+| `/login` | 登录页 | 公开 |
+| `/` | 重定向 `/admin` | — |
+| `/admin` | 后台外壳（重定向 `/admin/dashboard`） | 需登录 |
+| `/admin/dashboard` | 工作台 | 需登录 |
+| `/admin/posts` | 文章列表 | 需登录 |
+| `/admin/posts/new` | 新建文章 | 需登录 |
+| `/admin/posts/:id/edit` | 编辑文章 | 需登录 |
+| `/admin/tags` | 标签管理 | 需登录 |
+| `/admin/columns` | 专栏列表 | 需登录 |
+| `/admin/columns/new` | 新建专栏 | 需登录 |
+| `/admin/columns/:id/edit` | 编辑专栏 | 需登录 |
+| `/admin/columns/:id/posts` | 专栏文章排序 | 需登录 |
+| `/admin/diaries` | 日记列表 | 需登录 |
+| `/admin/diaries/new` | 写日记 | 需登录 |
+| `/admin/diaries/:id/edit` | 编辑日记 | 需登录 |
+| `/admin/friendlinks` | 友链管理 | 需登录 |
+| `/admin/visits` | 访问日志 | 需登录 |
+| `/admin/users` | 用户与权限 | 仅超级管理员（`requiresSuper`） |
+| `/admin/settings` | 系统设置 | 仅超级管理员（`requiresSuper`） |
+| `/admin/backups` | 备份管理 | 仅超级管理员（`requiresSuper`） |
+| 其它路径 | 重定向 `/admin` | — |
 
-- **通用行为组件**（`common/`）：`BaseModal`、`Pagination`、`MessageBox` 等只负责交互行为。
-- **后台皮肤组件**（`admin/`）：`AdminButton`、`AdminDataTable`、`AdminPageCard`、`AdminModal`、`AdminStatusBadge`、`AdminForm*` 等统一后台视觉风格。
-- **列表逻辑复用**：`useAdminList`、`useConfirmDelete`、`useAsyncAction` 封装了后台列表的加载、分页、删除、异步操作。
-- **表单原子组件**：`admin/forms/` 提供统一的输入、选择、复选、文件、Markdown 编辑器封装，编辑页和弹窗共用。
-- **表格单元格组件**：`admin/data-table/` 提供标题、分类、操作按钮、普通文字等单元格封装，各列表页共用。
-- **主题色变量**：`main.css` 中以 `--color-*` 定义统一主题色，所有组件通过 `var()` 引用，避免硬编码色值。
+未登录访问受保护路由会跳转 `/login?redirect=<原路径>`；普通管理员访问仅超级管理员路由会被重定向到工作台并弹出警告提示，侧栏也会隐藏系统组的三项菜单。权限的最终校验始终在后端 `requireSuper`，前端只负责可见性与引导。
 
-## 开发环境要求
+## 开发与构建
 
-- Node.js `^22.18.0 || >=24.12.0`
-- 后端服务已启动并监听 `http://localhost:3000`
-
-## 安装与启动
+要求 Node.js `^22.18.0 || >=24.12.0`，后端已启动并监听 `http://localhost:3000`。
 
 ```bash
 cd frontend/admin
 npm install
-npm run dev
-```
-
-默认端口 `5175`。`vite.config.ts` 已将 `/api` 与 `/uploads` 代理到后端。
-
-## 构建
-
-```bash
-npm run build        # 类型检查 + 生产构建
-npm run build-only   # 仅构建
-npm run type-check   # 仅类型检查
+npm run dev          # 开发服务器，默认端口 5175，/api 与 /uploads 代理到 VITE_API_TARGET
+npm run build        # 并行执行类型检查 + UI 规则检查 + Vite 生产构建（任一失败即构建失败）
+npm run build-only   # 仅 Vite 生产构建
+npm run type-check   # 仅 vue-tsc 类型检查
+npm run check:ui     # 单独运行 UI 规则检查（零依赖、不连库、不占端口）
+npm run icons        # 按 scripts/build-icons.mjs 清单重新生成 src/assets/icons.json
 npm run preview      # 预览生产包
 ```
 
-## 认证说明
+环境变量见 `.env.example` / `.env.development`：`VITE_API_BASE_URL`（默认 `/api`）、`VITE_API_TARGET`（开发代理目标，默认 `http://localhost:3000`）。
 
-通过 `localStorage` 中的 `token` 与 `admin` 信息鉴权。登录由后端 `/api/auth/login` 处理，`http.ts` 自动在请求头附加：
+图标变更流程：在 `scripts/build-icons.mjs` 的 `ICONS` 清单中增删图标名 → 运行 `npm run icons` → 提交更新后的 `src/assets/icons.json`。脚本只抽取 24×24 图标、解析别名，清单里有找不到的图标会直接报错。
 
-```
-Authorization: Bearer <token>
-```
+## 认证与角色
 
-收到 401 响应时自动清理 token 并跳转登录页。未登录用户访问任何 `/admin/*` 页面将被路由守卫跳转到 `/login`。
+- 登录调用 `POST /api/auth/login`，返回 `{ token, admin }`（`admin.role` 为 `admin` 或 `super`）。`stores/auth.ts` 将 `token` 与 `admin` 写入 `localStorage`；路由守卫与 `App.vue` 启动时调用 `hydrate()`。
+- `utils/http.ts` 的 axios 实例自动附加 `Authorization: Bearer <token>`；错误统一抛出 `ApiError`（含 `status`、`data` 与服务端 `message`），优先展示后端文案，兼容下载接口的 blob / 字符串 JSON 错误体；超时、断网与 5xx 转为中文提示。
+- 401 处理：登录接口带 `skipAuthRedirect`，登录页直接展示服务端文案、不跳转不刷新；其它接口 401 时清除 `token` / `admin` 并跳转 `/login?redirect=<当前路径+查询>`（已在登录页或并发 401 不重复跳转）。
+- 路由守卫：`requiresAuth` 未登录 → `/login?redirect=<fullPath>`；`requiresSuper` 且 `isSuper` 为假 → 警告轻提示 + `/admin/dashboard`（replace）。`isSuper` 仅当 `admin.role === 'super'` 时为真，缺省或未知角色按普通管理员处理。
+- 登录页消费 `redirect` 留到第二批，目前登录成功进入 `/admin`。
 
-## 图片上传说明
+## 图片上传
 
-- 编辑器中粘贴/上传的图片调用 `/api/upload/batch`
-- 新建文章时图片先进入临时目录 `uploads/temp/<tempId>/`
-- 保存文章后，后端只把正文引用到的图片迁移到 `uploads/<postId>/`
-- 编辑文章时直接上传到 `uploads/<postId>/`，保存后自动清理未被引用的图片
+- 统一入口：`api/image.ts` 的 `uploadImages()` → `POST /api/images/upload`，`FormData` 字段名 `images`；返回 `{ images: [{ image_id, url, thumb_url }] }`。
+- 限制与分片：单张 ≤25MB；按「≤10 张且 ≤8MB」分片串行上传（单个超大文件独占一片），超时 120s，多片时通过回调汇报进度。
+- 上传请求只带文件本身，不带文章/专栏/日记等业务 id 或类型；图片归属由保存业务数据时的 URL 引用在后端派生。
+- 正文粘贴/上传图片（含 Markdown 导入附图片）、专栏封面、日记单图封面都走上述接口；`AdminImageUpload` 与 `AdminMarkdownField` 均支持 `disabled` 只读态。
+- 友链头像与背景图是外链 URL，不进入本站图片系统；「抓图」调用 `PUT /api/admin/friendlinks/:id/preview` 由后端抓取站点 `og:image` / favicon 回填。
 
-## 路由
+## 视觉与兜底规则
 
-| 路径 | 页面 | 认证 |
-|------|------|------|
-| `/login` | 登录页 | 否 |
-| `/admin` | 重定向到仪表盘 | 是 |
-| `/admin/dashboard` | 工作台 | 是 |
-| `/admin/posts` | 文章列表 | 是 |
-| `/admin/posts/new` | 新建文章 | 是 |
-| `/admin/posts/:id/edit` | 编辑文章 | 是 |
-| `/admin/tags` | 标签管理 | 是 |
-| `/admin/trash` | 回收站 | 是 |
-| `/admin/notices` | 公告列表 | 是 |
-| `/admin/notices/new` | 新建公告 | 是 |
-| `/admin/notices/:id/edit` | 编辑公告 | 是 |
-| `/admin/users` | 用户管理 | 是 |
-| `/admin/settings` | 系统设置 | 是 |
+### 视觉规则（`npm run check:ui` 把守）
+
+- 设计令牌唯一出处是 `src/main.css`：只保留浅色一套，包含品牌色、语义色、面与线、阴影、圆角、间距、字号与焦点环；全局系统中文界面字体（`--font-sans`）与等宽字体（`--font-mono`）也在其中定义。
+- 除 `src/main.css` 外的 `.vue` / `.ts` / `.js` / `.css` 与 `index.html` 不允许写死颜色（十六进制、`rgb/rgba/hsl/hsla` 字面量、CSS 具名颜色）；颜色一律用令牌（含 `rgba(var(--color-*-rgb), alpha)` 派生）。
+- 不允许字面量字体栈；只允许 `font-family: var(--font-*)` 令牌（如等宽文本的 `var(--font-mono)`），全局字体由 `src/main.css` 的 `--font-sans` 提供。
+- 不允许外链字体、脚本、样式资源（CSS `url()` / `@import`、HTML `<link>` / `<script>`、动态 `src` / `href` 赋值）。
+- 不允许 `@iconify/vue` 或 `iconify.design` 运行时图标；图标用本地 `AppIcon`，新增图标走 `scripts/build-icons.mjs` 清单 + `npm run icons`。
+- 存量违规记入 `scripts/ui-rules-baseline.json`（按文件 → 规则 → 数量），只许减少不许增加；新增违规或超出基线会令 `check:ui` 与 `build` 失败并打印修复指引。确属无法令牌化的语义色（如 ECharts 扩展色板）才允许用 `npm run check:ui -- --update-baseline` 登记并说明理由。
+- 当前基线剩余：`src/views/LoginView.vue` 的 29 处写死颜色（登录页第一批保持原样，第二批重做时清理）、`src/components/admin/DashboardTagPieChart.vue` 的 10 处图表扩展色板（ECharts 语义配色，暂不令牌化）。
+
+### 公共组件与兜底规则
+
+- `AdminPageCard`：统一页面卡片与加载 / 空 / 失败三态；失败态展示错误文案与重试按钮（触发 `retry` 事件），支持 `loading`、`error`、`empty` 插槽与标题、搜索、操作区插槽。
+- `AdminDataTable`：窄屏横向滚动容器、浅色表头与行悬停；单元格通过插槽渲染，另有 `Actions` / `Text` / `Title` 单元格组件。
+- `AdminButton`：`primary` / `secondary` / `text` / `danger` 四种样式；`loading` 时禁用并显示转圈，提交型动作配合 `useAsyncAction` 防重复触发。
+- `BaseModal` / `AdminModal`：打开后焦点进入弹窗、Tab 焦点循环、Esc 只关最上层、遮罩关闭、关闭后恢复焦点；多弹窗共享打开栈并计数锁定页面滚动，全部关闭才解锁。
+- 表单组件：`AdminFormField` 统一标签、必填星号、提示与错误文案；`AdminFormInput` 支持 `disabled` / `readonly` / `maxlength`；上传与 Markdown 编辑器真实响应 `disabled`。
+- `http`：统一的 `ApiError` 与 401 清理/跳转，见「认证与角色」。
+- `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失；`confirm` / `alert` 对话框状态独立，不会互相顶掉；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
+- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示，同时兼容旧页面弹出错误轻提示。
+- `useAsyncAction`：内置 loading 互斥防止重复提交，捕获异常转为轻提示；`useConfirmDelete` 封装确认框与删除动作。
+- `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；仅登录页保留图片预加载遮罩 `LoadingOverlay`。
+- 角色菜单与路由拦截只是体验收敛，接口权限以后端为准。
+- 上述底座机制已落在公共组件与工具层；登录、工作台、文章列表、文章编辑四页的页面级重做与兜底接入留到第二批。
+
+## 部署注意事项
+
+- 仅涉及后台前端构建：`cd frontend/admin && npm install && npm run build`，将 `dist/` 发布到 `admin.yulabu.cn`；不涉及数据库迁移、后端接口与认证方式变更，也不影响前台站点。
+- 构建门槛已包含类型检查、UI 规则检查与 Vite 构建，任何一项失败都不会产出可发布的包。
+- 生产环境前端默认以同源 `/api` 访问后端，由 Nginx 反代到 `127.0.0.1:3000`；无需在后台产物中配置外链域名。

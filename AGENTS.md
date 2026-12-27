@@ -50,7 +50,9 @@ yulabu 站点 server_name 须含 yulabu.cn www.yulabu.cn blog.yulabu.cn，root �
 # 更新代码并重启
 cd /var/www/yulabu_blog && git pull
 cd frontend/home && npm install && npm run build   # 前台有变更时；SSR 包变更后需 pm2 restart blog-web
-cd frontend/admin && npm install && npm run build  # 后台有变更时
+cd frontend/admin && npm install && npm run build  # 后台有变更时（含类型检查 + UI 规则检查 + 构建）
+cd frontend/admin && npm run check:ui              # 单独跑后台 UI 规则检查
+cd frontend/admin && npm run icons                 # 改 scripts/build-icons.mjs 清单后生成图标子集
 cd server && npm install                            # 后端新增依赖时（如 icojs）
 pm2 restart blog-server                            # 后端有变更时
 pm2 restart blog-web                               # 前台 SSR 有变更时
@@ -151,6 +153,8 @@ certbot renew --dry-run
 - 列表返回保留 tab：列表 activeTab ↔ route.query.status 双向同步
 - 加载体验：admin 登录页预加载遮罩；home 的加载体验见第 10 节（文章过渡卡片）
 - API 调用统一走 src/api/*（唯一传输在 src/api/client.ts）；异步动作包 useAsyncAction
+- 后台（frontend/admin）底座约定见 `frontend/admin/README.md`：设计令牌唯一出处 `src/main.css`（系统字体、仅浅色）；禁止写死颜色、字面量字体、外链资源、运行时图标与 `@iconify/vue`，由 `scripts/check-ui-rules.mjs` 把守（`scripts/ui-rules-baseline.json` 基线只减不增，新代码不许新增），图标走本地 `AppIcon` + `scripts/build-icons.mjs` 清单 + `npm run icons`
+- 后台兜底集中在公共层：`AdminPageCard` 三态（加载/空/失败可重试）、`useAdminList` 的 error/请求序号防竞态/同 tick 合并、`useMessageBox` 的 toast 队列与 confirm 分离、`useAsyncAction` 防重复提交、`http` 的 `ApiError` 与 401 清理并带 `redirect` 跳登录页、`BaseModal` 焦点回收/Esc/滚动锁、`App` 无切页全屏遮罩；角色可见性与路由拦截只做体验收敛，权限以后端 `requireSuper` 为准
 
 ### 7. 本地环境坑
 - PowerShell/bash 中 $Code 须反引号转义：E:\`$Code\...，否则路径展开为空
@@ -162,7 +166,7 @@ certbot renew --dry-run
 ### 8. 验证方式
 - 后端 DTO 可直接：node -e "require('module-alias/register'); require('dotenv').config(); const {...}=require('@dto/...')" 验证
 - 后端四条常驻护栏（零依赖、不连库、不占端口）：`node scripts/check-errors.js`（错误翻译表 25 条断言：原 23 条 + 2026-10 新增「回环免限流 / 访客按 XFF 命中 429 并记 warn」2 条）、`node scripts/check-layers.js`（12 类：env 唯一出口 + 依赖只能向下 + @config/env 白名单 + utils 纯度 + 时间口径白名单 + 日志经 utils/log + 上传前缀 + controller 入参经 DTO + 口令哈希 + dto/vo 依赖白名单 + 别名表一致 + controller 不自己开事务）、`node scripts/check-refs.js`（引用图四向一致：账本 ↔ 模型关联 ↔ FK_TARGETS，有意分歧须登记在 EXCEPTIONS）、`node scripts/check-ssrf.js`（抓图出站 SSRF 27 条断言：地址段判定 + 连接器 lookup 钉 IP 且保留 Host、不得再解析 DNS + 抓图模块不得再出现裸 fetch）；动了错误层/依赖边/配置读法/任务分层/限流桶挂载/持图业务/出站抓取或地址段就该跑
-- home 以 npm run build 通过 + npm run check（astro check）0 error + `npm run check:layers`（8 条分层断言，零依赖）通过为门槛；admin 仍以 npm run build（含 vue-tsc）为门槛
+- home 以 npm run build 通过 + npm run check（astro check）0 error + `npm run check:layers`（8 条分层断言，零依赖）通过为门槛；admin 以 `npm run build`（含 vue-tsc 类型检查 + `check:ui` UI 规则检查 + Vite 构建）通过为门槛，`npm run check:ui` 可单独跑检查、`npm run icons` 改清单后生成图标子集，UI 规则基线（`frontend/admin/scripts/ui-rules-baseline.json`）只减不增，新增违规构建失败，`npm run check:ui -- --update-baseline` 仅用于确认无法令牌化的语义色
 - SSR 链路验证：本地起 server（npm run dev）后 `curl -s localhost:4321/post/<id> | grep -E 'og:title|og:image'`
 - 业务改动建议生产实跑：curl -I https://blog.yulabu.cn/og-image.jpg、pm2 logs --err
 
