@@ -7,7 +7,7 @@
       :empty="!loading && posts.length === 0"
     >
       <template #search>
-        <AdminSearchBar placeholder="搜索文章标题..." @search="onSearch" />
+        <AdminSearchBar placeholder="搜索标题、摘要或正文…" @search="onSearch" />
       </template>
       <template #actions>
         <div class="filter-tabs">
