@@ -204,29 +204,24 @@ onMounted(() => {
   align-items: center;
   gap: 14px;
   padding: 16px;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .6),
-      rgba(255, 255, 255, .3),
-      rgba(255, 255, 255, .2));
-  backdrop-filter: blur(16px);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border);
+  background: var(--bg-card);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-overlay);
 }
 
 .stat-icon {
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: rgba(var(--color-primary-rgb), 0.15);
   display: flex;
   align-items: center;
@@ -264,15 +259,10 @@ onMounted(() => {
 
 .card {
   padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .6),
-      rgba(255, 255, 255, .3),
-      rgba(255, 255, 255, .2));
-  backdrop-filter: blur(16px);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border);
+  background: var(--bg-card);
 }
 
 .card-header {
@@ -286,10 +276,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
   font-size: 18px;
   font-weight: 600;
-  color: rgb(45, 90, 65);
+  color: var(--color-heading);
   margin: 0;
 }
 
@@ -317,7 +306,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px dashed rgba(80, 140, 134, 0.2);
+  border-bottom: 1px dashed var(--border-divider);
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -339,7 +328,7 @@ onMounted(() => {
 
 .post-title {
   font-size: 14px;
-  color: rgb(45, 90, 65);
+  color: var(--color-heading);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -350,9 +339,9 @@ onMounted(() => {
 .post-category {
   flex-shrink: 0;
   padding: 2px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-tag);
   background: rgba(var(--color-primary-rgb), 0.85);
-  color: white;
+  color: var(--color-on-primary);
   font-size: 12px;
 }
 
@@ -369,7 +358,7 @@ onMounted(() => {
 }
 
 .calendar-wrapper {
-  border-radius: 0 0 30px 30px;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   overflow: hidden;
 }
 
@@ -387,13 +376,12 @@ onMounted(() => {
   width: 100%;
   padding: 12px 16px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-button);
   background: rgba(var(--color-primary-rgb), 0.1);
   color: var(--color-heading);
   font-size: 14px;
   cursor: pointer;
   transition: background 0.2s ease;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
 .action-btn:hover {
