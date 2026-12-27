@@ -14,7 +14,7 @@
           <div class="search-panel__title-wrap">
             <span class="search-panel__title">搜索</span>
             <span v-if="hasQuery && !loading && !error && total > 0" class="search-panel__count">
-              {{ total }} 篇
+              共 {{ total }} 篇
             </span>
           </div>
           <button
@@ -34,9 +34,9 @@
             v-model="query"
             type="text"
             class="search-panel__input"
-            placeholder="输入关键词搜索文章标题…"
+            placeholder="搜索标题、摘要或正文…"
             aria-label="搜索文章关键词"
-            maxlength="32"
+            maxlength="64"
             autocomplete="off"
           />
           <button
@@ -107,14 +107,14 @@
 
               <div class="search-item__info">
                 <h3 class="search-item__title">
-                  <template v-for="(part, i) in highlightParts(post.title, trimmedQuery)" :key="i">
+                  <template v-for="(part, i) in highlightParts(post.title, keywords)" :key="i">
                     <mark v-if="part.match" class="search-mark">{{ part.text }}</mark>
                     <template v-else>{{ part.text }}</template>
                   </template>
                 </h3>
 
-                <p v-if="post.summary" class="search-item__excerpt">
-                  <template v-for="(part, i) in highlightParts(post.summary, trimmedQuery)" :key="i">
+                <p v-if="postExcerpt(post)" class="search-item__excerpt">
+                  <template v-for="(part, i) in highlightParts(postExcerpt(post), keywords)" :key="i">
                     <mark v-if="part.match" class="search-mark">{{ part.text }}</mark>
                     <template v-else>{{ part.text }}</template>
                   </template>
@@ -172,11 +172,11 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import ContentState from '@/components/ui/ContentState.vue'
 import CoverFallback from '@/components/ui/CoverFallback.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
-import { getPosts } from '@/api/post'
+import { searchPosts } from '@/api/search'
 import { formatDate } from '@/utils/date'
 import { markPostSplash } from '@/utils/postSplash'
 
-const SEARCH_PAGE_SIZE = 5
+const MAX_QUERY_LENGTH = 64
 const DEBOUNCE_MS = 240
 
 const props = defineProps({
@@ -207,8 +207,20 @@ let locked = false
 let savedOverflow = ''
 let prevFocusEl = null
 
-const trimmedQuery = computed(() => query.value.trim().slice(0, 32))
+const trimmedQuery = computed(() => query.value.trim().slice(0, MAX_QUERY_LENGTH))
 const hasQuery = computed(() => trimmedQuery.value.length > 0)
+const keywords = computed(() => {
+  const seen = new Set()
+  const list = []
+  for (const word of trimmedQuery.value.split(/\s+/)) {
+    if (!word) continue
+    const key = word.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    list.push(word)
+  }
+  return list
+})
 
 function setItemRef(el, idx) {
   if (el) itemRefs.value[idx] = el
@@ -225,26 +237,41 @@ function fallbackChar(title) {
   return (title || '文').trim().slice(0, 1)
 }
 
-function highlightParts(text, keyword) {
+function postExcerpt(post) {
+  return post.snippet || post.summary || ''
+}
+
+function highlightParts(text, words) {
   if (!text) return []
-  const q = (keyword || '').trim()
-  if (!q) return [{ text, match: false }]
+  const terms = (Array.isArray(words) ? words : String(words || '').split(/\s+/))
+    .map((word) => String(word).trim())
+    .filter(Boolean)
+  if (!terms.length) return [{ text, match: false }]
+
   const lowerText = text.toLowerCase()
-  const lowerQ = q.toLowerCase()
-  const parts = []
-  let start = 0
-  while (start < text.length) {
-    const idx = lowerText.indexOf(lowerQ, start)
-    if (idx === -1) {
-      parts.push({ text: text.slice(start), match: false })
-      break
+  const ranges = []
+  for (const term of terms) {
+    const lowerTerm = term.toLowerCase()
+    let from = 0
+    while (from < lowerText.length) {
+      const idx = lowerText.indexOf(lowerTerm, from)
+      if (idx === -1) break
+      ranges.push({ start: idx, end: idx + term.length })
+      from = idx + lowerTerm.length
     }
-    if (idx > start) {
-      parts.push({ text: text.slice(start, idx), match: false })
-    }
-    parts.push({ text: text.slice(idx, idx + q.length), match: true })
-    start = idx + q.length
   }
+  if (!ranges.length) return [{ text, match: false }]
+
+  ranges.sort((a, b) => a.start - b.start || b.end - a.end)
+  const parts = []
+  let cursor = 0
+  for (const range of ranges) {
+    if (range.start < cursor) continue
+    if (range.start > cursor) parts.push({ text: text.slice(cursor, range.start), match: false })
+    parts.push({ text: text.slice(range.start, range.end), match: true })
+    cursor = range.end
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor), match: false })
   return parts
 }
 
@@ -287,7 +314,7 @@ async function fetchResults(targetPage = 1) {
   itemRefs.value = []
 
   try {
-    const data = await getPosts(targetPage, SEARCH_PAGE_SIZE, undefined, q)
+    const data = await searchPosts(q, targetPage)
     if (token !== fetchToken) return
     const list = Array.isArray(data?.posts) ? data.posts : []
     posts.value = list
