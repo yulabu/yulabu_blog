@@ -1,4 +1,6 @@
-import { ref, watch, onMounted } from 'vue'
+// 后台列表通用状态：三态数据、错误文案与重试、请求序号防竞态、同 tick 重复调用合并。
+// 只有最新一次请求的响应或错误能更新列表状态，旧响应和旧错误一律丢弃。
+import { ref, watch, onMounted, getCurrentScope, onScopeDispose } from 'vue'
 import { useMessageBox } from './useMessageBox'
 
 export interface UseAdminListOptions<T> {
@@ -28,18 +30,58 @@ export function useAdminList<T = any>(
   const loading = ref(false)
   const page = ref(1)
   const totalPages = ref(1)
+  const error = ref('')
 
-  async function fetch() {
-    loading.value = true
+  let latestSeq = 0
+  let scheduled: { seq: number; promise: Promise<void> } | null = null
+
+  function readError(e: unknown): string {
+    if (e && typeof e === 'object' && 'message' in e) {
+      const message = (e as { message?: unknown }).message
+      if (typeof message === 'string' && message.trim()) return message
+    }
+    return errorMessage
+  }
+
+  async function runRequest(seq: number) {
+    if (seq !== latestSeq) return
+    const requestPage = page.value
     try {
-      const data = await fetchFn(page.value, pageSize)
+      const data = await fetchFn(requestPage, pageSize)
+      if (seq !== latestSeq) return
       items.value = extractList(data) ?? []
       totalPages.value = paginated ? extractTotalPages(data) : 1
     } catch (e) {
-      toast(errorMessage, 'error')
+      if (seq !== latestSeq) return
+      error.value = readError(e)
+      // 兼容尚未接入 error 状态的旧页面：失败仍然弹出轻提示，不静默
+      toast(error.value, 'error')
     } finally {
-      loading.value = false
+      if (seq === latestSeq) loading.value = false
     }
+  }
+
+  // 同一事件循环内的重复调用（如先设 page.value = 1 再手动 fetch()）合并为一次请求；
+  // 请求在微任务里读取最新的 page 与筛选值，已发出的旧请求靠递增序号作废
+  function fetch(): Promise<void> {
+    if (scheduled) return scheduled.promise
+
+    const seq = ++latestSeq
+    loading.value = true
+    error.value = ''
+
+    let release!: () => void
+    const promise = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    scheduled = { seq, promise }
+
+    queueMicrotask(() => {
+      if (scheduled?.seq === seq) scheduled = null
+      runRequest(seq).then(release, release)
+    })
+
+    return promise
   }
 
   function refresh() {
@@ -54,5 +96,12 @@ export function useAdminList<T = any>(
     }
   }
 
-  return { items, loading, page, totalPages, fetch, refresh }
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      latestSeq += 1
+      scheduled = null
+    })
+  }
+
+  return { items, loading, page, totalPages, error, fetch, refresh }
 }
