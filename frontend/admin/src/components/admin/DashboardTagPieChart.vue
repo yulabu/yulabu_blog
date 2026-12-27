@@ -33,7 +33,7 @@ const empty = computed(() => props.data.tagsDistribution.length === 0)
 const chartRef = ref<HTMLDivElement>()
 let chartInstance: echarts.ECharts | null = null
 
-// canvas 不解析 CSS 变量，这里必须写死与 main.css 主题同源的色值
+// 图表分类语义色：画布不解析 CSS 变量，扩展色板无法从令牌派生，已在 scripts/ui-rules-baseline.json 登记
 const palette = [
   '#639556', // 主绿 --color-primary
   '#508c86', // 青绿 --color-accent
@@ -46,6 +46,10 @@ const palette = [
   '#b5c99a', // 浅豆绿
   '#8c6a4f' // 山棕
 ]
+
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
 
 function initChart() {
   if (!chartRef.value) return
@@ -61,16 +65,26 @@ function updateOption() {
   if (!chartInstance) return
   const data = props.data.tagsDistribution.length ? props.data.tagsDistribution : [{ name: '无数据', value: 1 }]
 
+  // 画布不解析 CSS 变量，运行时从设计令牌取解析后的色值
+  const muted = token('--color-muted')
+  const heading = token('--color-heading')
+  const text = token('--color-text')
+  const card = token('--bg-card')
+  const border = token('--color-border')
+
   chartInstance.setOption({
     tooltip: {
       trigger: 'item',
-      formatter: '{b}: {c} 篇 ({d}%)'
+      formatter: '{b}: {c} 篇 ({d}%)',
+      backgroundColor: card,
+      borderColor: border,
+      textStyle: { color: text }
     },
     legend: {
       type: 'scroll',
       orient: 'horizontal',
       bottom: 0,
-      textStyle: { color: 'rgb(120, 140, 125)' }
+      textStyle: { color: muted }
     },
     color: palette,
     series: [
@@ -84,13 +98,13 @@ function updateOption() {
         minShowLabelAngle: 5,
         itemStyle: {
           borderRadius: 6,
-          borderColor: '#fff',
+          borderColor: card,
           borderWidth: 2
         },
         label: {
           show: true,
           formatter: '{b}\n{d}%',
-          color: 'rgb(45, 90, 65)',
+          color: heading,
           fontSize: 12
         },
         labelLine: {
@@ -125,29 +139,23 @@ onUnmounted(() => {
 <style scoped>
 .tag-pie-card {
   position: relative;
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border-top: 1px solid white;
-  border-left: 1px solid white;
-  background: linear-gradient(to right bottom,
-      rgba(255, 255, 255, .6),
-      rgba(255, 255, 255, .3),
-      rgba(255, 255, 255, .2));
-  backdrop-filter: blur(16px);
   height: 100%;
   box-sizing: border-box;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .chart-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  font-size: 18px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xl);
   font-weight: 600;
-  color: rgb(45, 90, 65);
-  margin: 0 0 16px;
+  color: var(--color-heading);
 }
 
 .title-icon {
@@ -166,7 +174,7 @@ onUnmounted(() => {
   left: 50%;
   transform: translate(-50%, -50%);
   color: var(--color-muted);
-  font-size: 14px;
+  font-size: var(--font-size-base);
 }
 
 @media (max-width: 480px) {

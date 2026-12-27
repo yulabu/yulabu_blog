@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-markdown-field" :style="{ minHeight }">
+  <div class="admin-markdown-field" :class="{ 'is-disabled': disabled }" :style="{ minHeight }">
     <MdEditor
       v-model="value"
       theme="light"
@@ -7,6 +7,7 @@
       codeTheme="github"
       :showCodeRowNumber="true"
       :toolbars="toolbars"
+      :disabled="disabled"
       class="admin-markdown-field__editor"
       @onUploadImg="handleUpload"
     />
@@ -33,6 +34,10 @@ const props = defineProps({
   minHeight: {
     type: String,
     default: '500px'
+  },
+  disabled: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -40,7 +45,10 @@ const emit = defineEmits(['update:modelValue'])
 
 const value = computed({
   get: () => props.modelValue,
-  set: (v) => emit('update:modelValue', v)
+  set: (v) => {
+    if (props.disabled) return
+    emit('update:modelValue', v)
+  }
 })
 
 const { toast } = useMessageBox()
@@ -72,7 +80,7 @@ const toolbars = [
 ]
 
 async function handleUpload(files, callback) {
-  if (!props.uploadImages) return
+  if (props.disabled || !props.uploadImages) return
   try {
     const urls = await props.uploadImages(files)
     callback(urls)
@@ -85,12 +93,19 @@ async function handleUpload(files, callback) {
 
 <style scoped>
 .admin-markdown-field {
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
+  background: var(--bg-card);
 }
 
 .admin-markdown-field__editor {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
+}
+
+.admin-markdown-field.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.85;
 }
 </style>

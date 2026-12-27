@@ -106,21 +106,21 @@ onUnmounted(() => {
 .tooltip-trigger {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .admin-tooltip {
   position: fixed;
   z-index: 9999;
   max-width: 320px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 12px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: var(--color-heading);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  color: var(--color-on-primary);
+  background: var(--color-heading);
+  box-shadow: var(--shadow-overlay);
   pointer-events: none;
   word-break: break-all;
 }

@@ -2,9 +2,10 @@
   <div class="admin-image-upload">
     <div
       class="upload-area"
-      :class="{ 'dragging': dragging, 'uploading': uploading }"
+      :class="{ dragging: dragging && !disabled, uploading, 'is-disabled': disabled }"
+      :aria-disabled="disabled || undefined"
       @click="pickFile"
-      @dragover.prevent="dragging = true"
+      @dragover.prevent="onDragOver"
       @dragleave.prevent="dragging = false"
       @drop.prevent="onDrop"
     >
@@ -15,10 +16,11 @@
       <template v-else-if="modelValue">
         <img :src="modelValue" class="area-preview" alt="预览图" />
         <button
+          v-if="!disabled"
           type="button"
           class="area-remove"
           title="移除图片"
-          @click.stop="emit('update:modelValue', '')"
+          @click.stop="onRemove"
         >
           ✕
         </button>
@@ -26,7 +28,7 @@
 
       <template v-else>
         <span class="area-plus">+</span>
-        <span class="area-text">请上传封面</span>
+        <span class="area-text">{{ disabled ? '暂无封面' : '请上传封面' }}</span>
       </template>
     </div>
 
@@ -35,6 +37,7 @@
       type="file"
       class="hidden-input"
       :accept="accept"
+      :disabled="disabled"
       @change="onFileChange"
     />
 
@@ -51,7 +54,8 @@ const props = defineProps({
   modelValue: { type: String, default: null },
   upload: { type: Function, required: true },
   accept: { type: String, default: 'image/jpeg,image/png' },
-  tip: { type: String, default: '' }
+  tip: { type: String, default: '' },
+  disabled: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -62,24 +66,36 @@ const dragging = ref(false)
 const uploading = ref(false)
 
 function pickFile() {
-  if (uploading.value) return
+  if (props.disabled || uploading.value) return
   inputRef.value?.click()
+}
+
+function onDragOver() {
+  if (props.disabled || uploading.value) return
+  dragging.value = true
 }
 
 function onDrop(e) {
   dragging.value = false
-  if (uploading.value) return
+  if (props.disabled || uploading.value) return
   const file = e.dataTransfer?.files?.[0]
   if (file) handleFile(file)
 }
 
+function onRemove() {
+  if (props.disabled) return
+  emit('update:modelValue', '')
+}
+
 function onFileChange() {
+  if (props.disabled) return
   const file = inputRef.value?.files?.[0]
   if (file) handleFile(file)
   inputRef.value.value = ''
 }
 
 async function handleFile(file) {
+  if (props.disabled) return
   if (!file.type || !file.type.startsWith('image/')) {
     toast('仅支持图片文件', 'error')
     return
@@ -111,67 +127,77 @@ async function handleFile(file) {
   width: 400px;
   max-width: 100%;
   height: 150px;
-  border: 1px dashed #d0d3d9;
-  border-radius: 8px;
-  background: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  gap: var(--space-2);
   overflow: hidden;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.upload-area:hover {
-  border-color: var(--color-primary, #165dff);
+.upload-area:hover:not(.is-disabled) {
+  border-color: var(--color-primary);
 }
 
 .upload-area.dragging {
-  border-color: var(--color-primary, #165dff);
-  background: rgba(22, 93, 255, 0.03);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .upload-area.uploading {
   cursor: default;
-  border-color: var(--color-primary, #165dff);
+  border-color: var(--color-primary);
+}
+
+.upload-area.is-disabled {
+  cursor: not-allowed;
+  border-color: var(--color-border);
+  background: var(--bg-page);
+}
+
+.upload-area.is-disabled .area-preview {
+  opacity: 0.7;
 }
 
 .area-plus {
   font-size: 28px;
   font-weight: 300;
-  color: #a9adba;
   line-height: 1;
+  color: var(--color-muted);
 }
 
 .area-text {
-  font-size: 13px;
-  color: var(--color-muted, #86909c);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
 }
 
 .area-preview {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 
 .area-remove {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: var(--space-2);
+  right: var(--space-2);
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
+  border-radius: var(--radius-pill);
+  background: var(--overlay-bg);
+  color: var(--color-on-primary);
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.15s ease;
 }
 
 .upload-area:hover .area-remove {
@@ -183,8 +209,8 @@ async function handleFile(file) {
 }
 
 .upload-tip {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--color-muted, #86909c);
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted);
 }
 </style>

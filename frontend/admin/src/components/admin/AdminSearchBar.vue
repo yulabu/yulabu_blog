@@ -8,7 +8,7 @@
       class="search-input"
       @keyup.enter="emitSearch"
     />
-    <button v-if="query" class="clear-btn" @click="onClear">
+    <button v-if="query" type="button" class="clear-btn" aria-label="清空搜索" @click="onClear">
       <AppIcon icon="material-symbols:close" />
     </button>
   </div>
@@ -59,17 +59,17 @@ onUnmounted(() => {
 .admin-search-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.03);
-  transition: border-color 0.2s ease, background 0.2s ease;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .admin-search-bar:focus-within {
-  border-color: rgba(99, 149, 86, 0.4);
-  background: rgba(99, 149, 86, 0.04);
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 
 .search-icon {
@@ -84,9 +84,8 @@ onUnmounted(() => {
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13px;
+  font-size: var(--font-size-base);
   color: var(--color-text);
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
 }
 
 .search-input::placeholder {
@@ -98,19 +97,20 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.1);
-  color: var(--color-muted);
-  cursor: pointer;
+  width: 20px;
+  height: 20px;
   padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--bg-page);
+  color: var(--color-muted);
   font-size: 12px;
-  transition: background 0.2s ease;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .clear-btn:hover {
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--color-border);
+  color: var(--color-heading);
 }
 </style>

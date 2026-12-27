@@ -6,8 +6,11 @@
     :value="modelValue"
     :placeholder="placeholder"
     :disabled="disabled"
+    :readonly="readonly"
+    :maxlength="maxlength ?? undefined"
     :autofocus="autofocus"
     class="admin-form-input"
+    :class="{ 'is-disabled': disabled, 'is-readonly': readonly && !disabled }"
     @input="onInput"
     @blur="emit('blur', $event)"
     @keyup.enter="emit('keyup.enter', $event)"
@@ -18,9 +21,12 @@
     :value="modelValue"
     :placeholder="placeholder"
     :disabled="disabled"
+    :readonly="readonly"
+    :maxlength="maxlength ?? undefined"
     :autofocus="autofocus"
     :rows="rows"
     class="admin-form-input admin-form-input--textarea"
+    :class="{ 'is-disabled': disabled, 'is-readonly': readonly && !disabled }"
     @input="onInput"
     @blur="emit('blur', $event)"
     @keyup.enter="emit('keyup.enter', $event)"
@@ -46,6 +52,14 @@ defineProps({
   disabled: {
     type: Boolean,
     default: false
+  },
+  readonly: {
+    type: Boolean,
+    default: false
+  },
+  maxlength: {
+    type: Number,
+    default: null
   },
   autofocus: {
     type: Boolean,
@@ -75,24 +89,39 @@ defineExpose({ focus, inputRef })
 <style scoped>
 .admin-form-input {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(80, 140, 134, 0.25);
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--color-heading);
-  font-size: 14px;
-  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
   outline: none;
-  transition: border-color 0.2s ease;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .admin-form-input:focus {
   border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 
 .admin-form-input::placeholder {
-  color: rgba(65, 110, 105, 0.5);
+  color: var(--color-muted);
+}
+
+.admin-form-input.is-readonly {
+  background: var(--bg-page);
+  color: var(--color-text);
+  cursor: default;
+}
+
+.admin-form-input.is-disabled {
+  background: var(--bg-page);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.75;
 }
 
 .admin-form-input--textarea {

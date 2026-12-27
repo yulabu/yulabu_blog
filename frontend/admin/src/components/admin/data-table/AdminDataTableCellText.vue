@@ -31,6 +31,17 @@ defineProps({
 </script>
 
 <style scoped>
+.cell-text {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  line-height: 1.5;
+}
+
 .cell-text.is-muted {
   color: var(--color-muted);
 }
