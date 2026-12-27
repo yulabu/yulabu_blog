@@ -193,6 +193,7 @@ async function forceRemove(postId) {
 }
 
 module.exports = {
+  tagInclude,
   groupByBeijingMonth,
   findAdjacentPost,
   createWithRefs,

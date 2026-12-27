@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const AppError = require('@errors/AppError');
-const { Column, ColumnPost, Post, Tag } = require('@models');
+const { Column, ColumnPost, Post } = require('@models');
 const { createColumnDTO, updateColumnDTO, columnIdDTO, addColumnPostDTO, columnPostParamsDTO, columnPostIdsDTO } = require('@dto/column.dto');
 const { columnDetail, columnList, columnPostItem } = require('@vo/column.vo');
 const { tagRefsFromPost } = require('@vo/post.vo');
@@ -8,11 +8,8 @@ const { resolveImageIdByUrl } = require('@services/image/derive');
 const { createImageFromUpload, discardTempFiles } = require('@services/image/upload');
 // 计数聚合与三处多表写（事务）都在 service（判据①②）
 const { countPostsByColumn, deleteWithPosts, movePostToColumn, reorderPosts } = require('@services/column');
+const { tagInclude } = require('@services/post');
 const { uploadedImageVO } = require('@vo/image.vo');
-
-function tagInclude() {
-  return { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } };
-}
 
 // ========== 公开接口 ==========
 

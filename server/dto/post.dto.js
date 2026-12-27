@@ -1,6 +1,6 @@
 const AppError = require('@errors/AppError');
 const { parseId, paginate } = require('./common.dto');
-const { tokenizeKeywords } = require('./search.dto');
+const { tokenizeKeywords } = require('@utils/searchKeywords');
 
 // ========== 创建文章 ==========
 // draft 状态下允许空标题/正文（ensureDraft 延迟建草稿），发布必须完整

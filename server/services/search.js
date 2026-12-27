@@ -1,7 +1,8 @@
 // 文章搜索领域能力：三字段匹配条件、相关度打分、确定性排序与纯文本片段生成。
 // 公开搜索、旧文章列表与后台文章列表的搜索都从这里取匹配规则，换全文检索时只改本文件。
 const { Op } = require('sequelize');
-const { Post, Tag, Image } = require('@models');
+const { Post, Image } = require('@models');
+const { tagInclude } = require('@services/post');
 
 const SNIPPET_MAX_CHARS = 100;
 const SNIPPET_LEAD_CHARS = 30;
@@ -73,15 +74,35 @@ function stripMarkdownAndHtml(raw) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+// 与数据库 utf8mb4_unicode_ci 对齐的匹配归一化：NFD 去变音符号 + 小写；中文/英文不受影响
+function normalizeForMatch(text) {
+  return String(text == null ? '' : text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// 在原文中定位最早出现的关键词（按归一化口径匹配），返回原文下标；找不到返回 -1
 function findFirstKeywordIndex(text, keywords) {
-  const lowerText = text.toLowerCase();
+  let normalized = '';
+  const indexMap = [];
+  let offset = 0;
+  for (const ch of text) {
+    const norm = normalizeForMatch(ch);
+    normalized += norm;
+    for (let i = 0; i < norm.length; i++) indexMap.push(offset);
+    offset += ch.length;
+  }
+
   let best = -1;
   for (const keyword of keywords) {
     if (!keyword) continue;
-    const index = lowerText.indexOf(keyword.toLowerCase());
+    const needle = normalizeForMatch(keyword);
+    if (!needle) continue;
+    const index = normalized.indexOf(needle);
     if (index !== -1 && (best === -1 || index < best)) best = index;
   }
-  return best;
+  return best === -1 ? -1 : indexMap[best];
 }
 
 function truncatePlainText(text, maxChars = SNIPPET_MAX_CHARS) {
@@ -90,29 +111,35 @@ function truncatePlainText(text, maxChars = SNIPPET_MAX_CHARS) {
   return `${chars.slice(0, maxChars).join('')}${ELLIPSIS}`;
 }
 
-// 生成约 100 字的纯文本片段：优先取正文里关键词附近，其次摘要，最后正文开头
+// 围绕第一个命中关键词截取约 100 字，前后不足时贴边并加省略号；无命中返回空串
+function extractAroundKeywords(text, keywords) {
+  if (!text || !keywords.length) return '';
+  const hitIndex = findFirstKeywordIndex(text, keywords);
+  if (hitIndex === -1) return '';
+
+  const chars = Array.from(text);
+  const hitCharIndex = Array.from(text.slice(0, hitIndex)).length;
+  const total = chars.length;
+  let start = Math.max(0, hitCharIndex - SNIPPET_LEAD_CHARS);
+  let end = Math.min(total, start + SNIPPET_MAX_CHARS);
+  if (end - start < SNIPPET_MAX_CHARS) {
+    start = Math.max(0, end - SNIPPET_MAX_CHARS);
+  }
+  const body = chars.slice(start, end).join('').trim();
+  if (!body) return '';
+  return `${start > 0 ? ELLIPSIS : ''}${body}${end < total ? ELLIPSIS : ''}`;
+}
+
+// 生成约 100 字的纯文本片段：优先正文关键词附近，其次摘要关键词附近，最后摘要/正文开头
 function buildSnippet({ content, summary, keywords }) {
   const cleanContent = stripMarkdownAndHtml(content);
   const cleanSummary = stripMarkdownAndHtml(summary);
   const terms = Array.isArray(keywords) ? keywords.filter(Boolean) : [];
 
-  if (cleanContent && terms.length) {
-    const hitIndex = findFirstKeywordIndex(cleanContent, terms);
-    if (hitIndex !== -1) {
-      const chars = Array.from(cleanContent);
-      const hitCharIndex = Array.from(cleanContent.slice(0, hitIndex)).length;
-      const total = chars.length;
-      let start = Math.max(0, hitCharIndex - SNIPPET_LEAD_CHARS);
-      let end = Math.min(total, start + SNIPPET_MAX_CHARS);
-      if (end - start < SNIPPET_MAX_CHARS) {
-        start = Math.max(0, end - SNIPPET_MAX_CHARS);
-      }
-      const body = chars.slice(start, end).join('').trim();
-      if (body) {
-        return `${start > 0 ? ELLIPSIS : ''}${body}${end < total ? ELLIPSIS : ''}`;
-      }
-    }
-  }
+  const contentHit = extractAroundKeywords(cleanContent, terms);
+  if (contentHit) return contentHit;
+  const summaryHit = extractAroundKeywords(cleanSummary, terms);
+  if (summaryHit) return summaryHit;
 
   if (cleanSummary) return truncatePlainText(cleanSummary);
   if (cleanContent) return truncatePlainText(cleanContent);
@@ -122,13 +149,14 @@ function buildSnippet({ content, summary, keywords }) {
 // 每个关键词在标题计 3、摘要计 2、正文计 1；同一关键词同一字段只计一次
 function scorePost(post, keywords) {
   const fields = [
-    { text: (post.post_title || '').toLowerCase(), weight: KEYWORD_WEIGHTS.title },
-    { text: (post.post_summary || '').toLowerCase(), weight: KEYWORD_WEIGHTS.summary },
-    { text: (post.post_content || '').toLowerCase(), weight: KEYWORD_WEIGHTS.content }
+    { text: normalizeForMatch(post.post_title), weight: KEYWORD_WEIGHTS.title },
+    { text: normalizeForMatch(post.post_summary), weight: KEYWORD_WEIGHTS.summary },
+    { text: normalizeForMatch(post.post_content), weight: KEYWORD_WEIGHTS.content }
   ];
   let score = 0;
   for (const keyword of keywords) {
-    const needle = keyword.toLowerCase();
+    const needle = normalizeForMatch(keyword);
+    if (!needle) continue;
     for (const field of fields) {
       if (field.text.includes(needle)) score += field.weight;
     }
@@ -146,7 +174,7 @@ function compareRankedPosts(a, b) {
 
 function postIncludes() {
   return [
-    { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } },
+    tagInclude(),
     { model: Image, as: 'coverImage', attributes: ['thumb_path'] }
   ];
 }
@@ -181,9 +209,5 @@ async function searchPublishedPosts({ keywords, page, limit, offset }) {
 
 module.exports = {
   buildKeywordCondition,
-  escapeLikePattern,
-  stripMarkdownAndHtml,
-  buildSnippet,
-  scorePost,
   searchPublishedPosts
 };

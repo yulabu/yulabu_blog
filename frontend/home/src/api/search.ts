@@ -14,9 +14,6 @@ export interface SearchResults {
   totalPages: number
 }
 
-/** 服务端固定的搜索页大小；前端不传 pageSize，只传关键词与页码 */
-export const SEARCH_PAGE_SIZE = 5
-
 /** 公开搜索：只查已发布文章，关键词匹配标题 / 摘要 / 正文 */
 export function searchPosts(q: string, page = 1) {
   return apiGet<SearchResults>('/search', { q, page })

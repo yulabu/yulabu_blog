@@ -1,18 +1,14 @@
 const AppError = require('@errors/AppError');
 const { createPostDTO, updatePostDTO, listPostsDTO, listAdminPostsDTO, postIdDTO } = require('@dto/post.dto');
-const { Post, Tag, PostTag, ColumnPost, Column, Image } = require('@models');
+const { Post, PostTag, ColumnPost, Column, Image } = require('@models');
 const { Op } = require('sequelize');
 const { postDetail, postSummary } = require('@vo/post.vo');
 const { prevNextVO } = require('@vo/column.vo');
 const { syncPostImages } = require('@services/image/derive');
 // 归档分组（领域派生）与文章写入/删除（多表事务）都在 service（判据②④）：
 // 写入是「业务行 + 封面派生 + 正文图片关联」一个事务，见 services/post.js 的 createWithRefs
-const { groupByBeijingMonth, findAdjacentPost, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
+const { tagInclude, groupByBeijingMonth, findAdjacentPost, createWithRefs, updateWithRefs, softRemove, forceRemove } = require('@services/post');
 const { buildKeywordCondition } = require('@services/search');
-
-function tagInclude() {
-  return { model: Tag, as: 'tags', attributes: ['tag_id', 'tag_name'], through: { attributes: [] } };
-}
 
 // 获取文章列表（带标签 + 关键词 + 分页）；tag_id 与旧的 category_id 参数同义
 exports.getPosts = async (req, res) => {

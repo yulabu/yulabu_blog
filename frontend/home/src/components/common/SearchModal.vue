@@ -173,6 +173,7 @@ import ContentState from '@/components/ui/ContentState.vue'
 import CoverFallback from '@/components/ui/CoverFallback.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { searchPosts } from '@/api/search'
+import { ApiError } from '@/api/client'
 import { formatDate } from '@/utils/date'
 import { markPostSplash } from '@/utils/postSplash'
 
@@ -243,7 +244,7 @@ function postExcerpt(post) {
 
 function highlightParts(text, words) {
   if (!text) return []
-  const terms = (Array.isArray(words) ? words : String(words || '').split(/\s+/))
+  const terms = (words || [])
     .map((word) => String(word).trim())
     .filter(Boolean)
   if (!terms.length) return [{ text, match: false }]
@@ -323,13 +324,15 @@ async function fetchResults(targetPage = 1) {
     totalPages.value = Math.max(1, Number(data?.totalPages) || 1)
     activeIndex.value = list.length ? 0 : -1
     if (resultsRef.value) resultsRef.value.scrollTop = 0
-  } catch {
+  } catch (err) {
     if (token !== fetchToken) return
     posts.value = []
     total.value = 0
     totalPages.value = 1
     activeIndex.value = -1
-    error.value = '搜索暂时不可用，请稍后重试'
+    error.value = err instanceof ApiError && err.status === 400
+      ? err.message
+      : '搜索暂时不可用，请稍后重试'
   } finally {
     if (token === fetchToken) loading.value = false
   }

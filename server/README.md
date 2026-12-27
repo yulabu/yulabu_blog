@@ -147,7 +147,7 @@ HTTP 请求
 
 - **成功响应**：**写操作一律 `{ id?, message }`**——对具体资源操作时带 `id`；**批量 → `{ count, message }`**；读接口回 `vo/*` 组装的对象（命名以各 vo 为准：文章 / 图片 / 访问日志是驼峰，专栏 / 友链 / 日记沿用 snake_case）。例外只有四类：登录回 `{ token, admin }`、上传回 `{ images: […] }`、导出回二进制、`PUT /settings` 与友链 `preview` 回结果对象——它们都不是「可定位资源的写」。入参统一 snake_case 且只取白名单字段
 - **错误响应**：恒为 `{ "message": "人话" }`，HTTP 状态码表意；形状只在 `errors/contract.js` 定义
-- **分页**：文章 / 图片等用 `page` + `limit`（`limit` 上限 50），返回 `{ page, total, totalPages }`；日记用 `page` + `pageSize`（默认 20）
+- **分页**：统一走 `dto/common.dto.js` 的 `paginate` / `paginateBySize`。文章 / 图片等用 `page` + `limit`（`limit` 上限 50），返回 `{ page, total, totalPages }`；日记用 `page` + `pageSize`（默认 20）；公开搜索用严格模式 `paginate(query, { strict: true, pageSize: 5 })`（`page` 缺省 1、非法直接 400，页大小固定、不读 `query.limit`），DTO 不另写页码解析
 
 ### 分层与依赖方向
 
@@ -157,7 +157,7 @@ HTTP 请求
 |---|---|---|
 | `config/` | 外部输入边界（见下） | **不依赖任何项目模块**（共享内核） |
 | `errors/` | `AppError` + 错误翻译表 + 响应形状 | 仅额外允许 `@config` |
-| `utils/` | 纯函数 / 纯常量：`date.js`（北京时间日界）、`log.js`（日志行格式）、`uploadUrl.js`（`/uploads/` 契约）、`imageRefTypes.js`（图片引用类型名） | node 内置 + `@config` / `@errors` |
+| `utils/` | 纯函数 / 纯常量：`date.js`（北京时间日界）、`log.js`（日志行格式）、`uploadUrl.js`（`/uploads/` 契约）、`imageRefTypes.js`（图片引用类型名）、`searchKeywords.js`（搜索关键词拆词去重） | node 内置 + `@config` / `@errors` |
 | `models/` | 表定义与关联 | `@config` / `@errors` |
 | `dto/` `vo/` | 入参校验 / 出参格式化 | 共享内核 `@errors` / `@utils` / `@config`（护栏断言⑩ 钉成白名单；utils 已保证是纯函数：vo 取 URL 前缀、dto 取图片类型白名单与设置 schema） |
 | `services/` | 领域能力：碰 I/O/DB、被 ≥2 个调用方共用、**不认识 req/res**（可用 `AppError` 表达状态，见下） | `models` / `config` / `errors` / `utils` |
@@ -270,11 +270,11 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 ### 文章搜索
 
-- 公开接口 `GET /api/search` 只收 `q` 与 `page`，不接收 `pageSize` / `limit`（未知参数忽略）；每页固定 5 条。`q` 必须是非空单个字符串（≤64 字符），按空白拆词去重后最多 5 个；`page` 默认 1，必须是 1–1000 的整数，否则 400
-- 匹配范围是标题、摘要、正文三字段（**不匹配标签名**），多词 AND，`%` / `_` / `\` 按字面转义；相关度标题 3 / 摘要 2 / 正文 1 累加，同分按创建时间倒序、文章 id 倒序；公开接口只查 `published`
-- 片段在服务端剥掉 Markdown 与 HTML 标签为纯文本、压缩空白，优先截取正文关键词附近约 100 字符（前后截断加省略号），正文无命中时回退摘要或正文开头，空时返回空串；不返回可执行 HTML
-- 旧 `GET /api/posts?q=` 与后台 `GET /api/admin/posts?q=` 复用同一套三字段匹配（`dto/search.dto.js` 拆词、`services/search.js` 构造条件），但保留各自原有排序、分页与 `tag_id` / `status` 筛选
-- 分层：`dto/search.dto.js`（入参严格校验与拆词）→ `controllers/searchController.js` → `services/search.js`（匹配 / 打分 / 片段 / 查询）→ `vo/search.vo.js`（列表项 + `snippet`）
+- 公开接口 `GET /api/search` 只收 `q` 与 `page`，不接收 `pageSize` / `limit`（未知参数忽略）；每页固定 5 条。`q` 必须是非空单个字符串（≤64 字符），按空白拆词去重后最多 5 个；`page` 默认 1，必须是 1–1000 的整数，否则 400（走 `dto/common.dto.js` 的 `paginate(query, { strict: true, pageSize: 5 })`）
+- 匹配范围是标题、摘要、正文三字段（**不匹配标签名**），多词 AND，`%` / `_` / `\` 按字面转义；相关度标题 3 / 摘要 2 / 正文 1 累加（打分与关键词定位用 NFD 去变音 + 小写归一化，与数据库 `utf8mb4_unicode_ci` 口径对齐），同分按创建时间倒序、文章 id 倒序；公开接口只查 `published`
+- 片段在服务端剥掉 Markdown 与 HTML 标签为纯文本、压缩空白，优先截取正文关键词附近约 100 字符（前后截断加省略号）；正文无命中时同样围绕摘要中的关键词截取，再回退摘要或正文开头，空时返回空串；不返回可执行 HTML
+- 旧 `GET /api/posts?q=` 与后台 `GET /api/admin/posts?q=` 复用同一套三字段匹配（`utils/searchKeywords.js` 拆词、`services/search.js` 构造条件），但保留各自原有排序、分页与 `tag_id` / `status` 筛选
+- 分层：`dto/search.dto.js`（入参严格校验，分页走 `common.dto` 的严格模式，拆词走 `utils/searchKeywords.js`）→ `controllers/searchController.js` → `services/search.js`（匹配 / 打分 / 片段 / 查询）→ `vo/search.vo.js`（列表项 + `snippet`）；文章标签 include 统一用 `services/post.js` 的 `tagInclude`
 
 ### 备份
 
@@ -416,7 +416,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 ## 常见改动指引
 
-**新增一个接口**：`routes/` 挂路径（写操作挂 `auth`）→ `controllers/` 编排 → 入参走 `dto/`（分页用 `dto/common.dto.js` 的 `paginate`）→ 出参走 `vo/` → 需要碰 DB / 磁盘的领域逻辑放 `services/`。错误一律 `throw new AppError(status, message)`，不要在控制器里写错误响应。
+**新增一个接口**：`routes/` 挂路径（写操作挂 `auth`）→ `controllers/` 编排 → 入参走 `dto/`（分页用 `dto/common.dto.js` 的 `paginate`；需要严格页码和固定页大小时传 `{ strict: true, pageSize }`）→ 出参走 `vo/` → 需要碰 DB / 磁盘的领域逻辑放 `services/`。错误一律 `throw new AppError(status, message)`，不要在控制器里写错误响应。
 
 **归属判据（2026-10-02 第四次收口，与「分层与依赖方向」的 controller 判据配套；此前「守卫一律在 services」的绝对表述已废——它盖住了三类性质不同的守卫，其中一类被复制到了没有兜底的场景）**：
 
