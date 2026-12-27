@@ -9,7 +9,6 @@
   --color-primary-soft-strong: rgb(220, 239, 228);
   --color-on-primary: rgb(255, 255, 255);
   --color-accent: rgb(48, 136, 99);
-  --color-accent-rgb: 48, 136, 99;
   --color-heading: rgb(18, 74, 43);
   --color-text: rgb(32, 56, 44);
   --color-muted: rgb(60, 92, 72);
@@ -33,28 +32,13 @@
   /* ---- 面与线 ---- */
   --bg-page: rgb(247, 250, 248);
   --bg-card: rgb(255, 255, 255);
-  --bg-card-strong: rgb(255, 255, 255);
-  --bg-glass-start: rgb(255, 255, 255);
-  --bg-glass-mid: rgb(255, 255, 255);
-  --bg-glass-end: rgb(255, 255, 255);
-  --bg-personal-top: rgb(238, 246, 240);
   --bg-hover: var(--color-primary-soft);
   --bg-selected: var(--color-primary-soft-strong);
   --color-border: rgb(222, 233, 226);
   --color-border-strong: rgb(203, 220, 210);
   --border-light: rgb(226, 236, 230);
   --border-divider: rgb(222, 233, 226);
-  --image-border: rgb(203, 220, 210);
-  --navbar-bg: rgb(255, 255, 255);
-  --navbar-border: rgb(222, 233, 226);
   --overlay-bg: rgba(18, 40, 28, 0.38);
-  --shadow-color: rgba(18, 74, 43, 0.08);
-
-  /* 旧波浪变量保留映射，避免旧代码引用失效 */
-  --wave-1-color: var(--color-heading);
-  --wave-2-color: var(--color-primary);
-  --wave-3-color: var(--color-accent);
-  --wave-4-color: var(--color-primary-soft);
 
   /* ---- 阴影（极轻，无玻璃模糊） ---- */
   --shadow-xs: 0 1px 2px rgba(18, 74, 43, 0.04);

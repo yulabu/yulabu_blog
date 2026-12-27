@@ -89,7 +89,7 @@
               <AppIcon icon="material-symbols:edit-square-outline" />
               <span>新建文章</span>
             </button>
-            <button class="action-btn" @click="router.push('/admin/users')">
+            <button v-if="authStore.isSuper" class="action-btn" @click="router.push('/admin/users')">
               <AppIcon icon="material-symbols:shield-person-outline" />
               <span>用户权限</span>
             </button>

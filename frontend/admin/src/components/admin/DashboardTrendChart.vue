@@ -25,6 +25,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import { readCssToken } from '@/utils/cssToken'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import {
@@ -54,10 +55,6 @@ const rangeTabs = [
 const chartRef = ref<HTMLDivElement>()
 let chartInstance: echarts.ECharts | null = null
 
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
-
 function formatDateLabel(dateStr: string) {
   const [, month, day] = dateStr.split('-')
   return `${month}-${day}`
@@ -79,12 +76,12 @@ function updateOption() {
   const xLabels = postsByDate.map(item => formatDateLabel(item.date))
 
   // 画布不解析 CSS 变量，运行时从设计令牌取解析后的色值
-  const border = token('--color-border')
-  const muted = token('--color-muted')
-  const text = token('--color-text')
-  const primary = token('--color-primary')
-  const accent = token('--color-accent')
-  const card = token('--bg-card')
+  const border = readCssToken('--color-border')
+  const muted = readCssToken('--color-muted')
+  const text = readCssToken('--color-text')
+  const primary = readCssToken('--color-primary')
+  const accent = readCssToken('--color-accent')
+  const card = readCssToken('--bg-card')
 
   chartInstance.setOption({
     tooltip: {

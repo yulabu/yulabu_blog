@@ -37,10 +37,10 @@
 </template>
 
 <script setup>
-// 后台导航侧栏：按「内容 / 数据 / 系统」分组展示菜单，并按管理员角色隐藏系统组。
+// 后台导航侧栏：按「内容 / 数据 / 系统」分组展示菜单，按路由元信息 requiresSuper 与管理员角色隐藏系统组。
 // 桌面固定显示，窄屏以抽屉形式覆盖页面，顶部菜单按钮或遮罩负责开关。
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -54,6 +54,7 @@ defineProps({
 const emit = defineEmits(['close'])
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 
 const menuGroups = [
@@ -76,18 +77,21 @@ const menuGroups = [
   {
     title: '系统',
     items: [
-      { label: '用户与权限', path: '/admin/users', icon: 'material-symbols:shield-person-outline', superOnly: true },
-      { label: '系统设置', path: '/admin/settings', icon: 'material-symbols:settings-outline', superOnly: true },
-      { label: '备份管理', path: '/admin/backups', icon: 'material-symbols:backup', superOnly: true }
+      { label: '用户与权限', path: '/admin/users', icon: 'material-symbols:shield-person-outline' },
+      { label: '系统设置', path: '/admin/settings', icon: 'material-symbols:settings-outline' },
+      { label: '备份管理', path: '/admin/backups', icon: 'material-symbols:backup' }
     ]
   }
 ]
 
+// 超级管理员专属菜单的唯一出处是路由元信息 requiresSuper，这里不再维护第二份标记
 const visibleGroups = computed(() =>
   menuGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.superOnly || authStore.isSuper)
+      items: group.items.filter(
+        (item) => !router.resolve(item.path).meta.requiresSuper || authStore.isSuper
+      )
     }))
     .filter((group) => group.items.length > 0)
 )

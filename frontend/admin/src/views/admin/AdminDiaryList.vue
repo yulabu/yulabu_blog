@@ -4,8 +4,10 @@
       title="日记管理"
       subtitle="管理你的日记"
       :loading="loading"
+      :error="error"
       :empty="!loading && diaries.length === 0"
       empty-text="暂无日记"
+      @retry="refresh"
     >
       <template #actions>
         <AdminButton variant="primary" @click="goNew">写日记</AdminButton>
@@ -57,7 +59,7 @@ import Pagination from '@/components/common/Pagination.vue'
 const router = useRouter()
 const { toast } = useMessageBox()
 
-const { items: diaries, loading, page, totalPages, refresh } = useAdminList(
+const { items: diaries, loading, page, totalPages, error, refresh } = useAdminList(
   (pageNum, pageSize) => getDiaries(pageNum, pageSize),
   {
     errorMessage: '获取日记列表失败',

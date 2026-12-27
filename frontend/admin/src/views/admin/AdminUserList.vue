@@ -3,7 +3,9 @@
     <AdminPageCard
       title="用户与权限"
       :loading="loading"
+      :error="error"
       :empty="!loading && admins.length === 0"
+      @retry="refresh"
     >
       <template #actions>
         <AdminButton variant="primary" @click="openCreate">新建管理员</AdminButton>
@@ -108,7 +110,7 @@ import Pagination from '@/components/common/Pagination.vue'
 const { toast } = useMessageBox()
 const authStore = useAuthStore()
 
-const { items: admins, loading, page, totalPages, refresh } = useAdminList(getAdmins, {
+const { items: admins, loading, page, totalPages, error, refresh } = useAdminList(getAdmins, {
   errorMessage: '获取管理员列表失败',
   extractList: data => data.admins || [],
   extractTotalPages: data => data.totalPages || 1

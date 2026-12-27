@@ -2,6 +2,7 @@
 // 登录接口 401 交给登录页展示文案；其它 401 清登录态并带原地址跳登录页。
 import axios from 'axios'
 import type { AxiosError, AxiosRequestConfig } from 'axios'
+import { getStoredToken, clearStoredSession } from '@/utils/authStorage'
 
 export interface ApiRequestConfig extends AxiosRequestConfig {
   /** 跳过 401 自动清理登录态与跳转（登录接口自己把 401 文案交给登录页） */
@@ -27,7 +28,7 @@ const instance = axios.create({
 
 // 请求拦截器：注入 token，处理 JSON 请求头
 instance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  const token = getStoredToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -90,8 +91,7 @@ function fallbackMessage(error: AxiosError): string {
 let redirectingToLogin = false
 
 function handleUnauthorized() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('admin')
+  clearStoredSession()
 
   if (typeof window === 'undefined') return
   if (window.location.pathname === '/login' || redirectingToLogin) return

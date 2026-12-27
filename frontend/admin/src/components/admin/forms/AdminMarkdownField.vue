@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-markdown-field" :class="{ 'is-disabled': disabled }" :style="{ minHeight }">
+  <div class="admin-markdown-field" :class="{ 'is-disabled': locked }" :style="{ minHeight }">
     <MdEditor
       v-model="value"
       theme="light"
@@ -7,7 +7,7 @@
       codeTheme="github"
       :showCodeRowNumber="true"
       :toolbars="toolbars"
-      :disabled="disabled"
+      :disabled="locked"
       class="admin-markdown-field__editor"
       @onUploadImg="handleUpload"
     />
@@ -38,15 +38,22 @@ const props = defineProps({
   disabled: {
     type: Boolean,
     default: false
+  },
+  readonly: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
+// disabled 与 readonly 对外语义不同，对编辑器行为一致：都真正阻止输入与图片上传
+const locked = computed(() => props.disabled || props.readonly)
+
 const value = computed({
   get: () => props.modelValue,
   set: (v) => {
-    if (props.disabled) return
+    if (locked.value) return
     emit('update:modelValue', v)
   }
 })
@@ -80,7 +87,7 @@ const toolbars = [
 ]
 
 async function handleUpload(files, callback) {
-  if (props.disabled || !props.uploadImages) return
+  if (locked.value || !props.uploadImages) return
   try {
     const urls = await props.uploadImages(files)
     callback(urls)

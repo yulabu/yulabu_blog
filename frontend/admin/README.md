@@ -60,6 +60,8 @@ frontend/admin/
     ├── stores/auth.ts          # Pinia 认证状态（token / admin）
     ├── types/api.ts            # 接口与业务类型
     ├── utils/
+    │   ├── authStorage.ts      # 登录态 localStorage 读写（token / admin）
+    │   ├── cssToken.ts         # 读取运行时 CSS 令牌值（图表用）
     │   ├── date.ts             # 日期格式化
     │   ├── http.ts             # axios 实例、令牌注入、ApiError 与 401 处理
     │   ├── importMarkdown.ts   # 本地 Markdown 图片引用解析
@@ -125,10 +127,10 @@ npm run preview      # 预览生产包
 
 ## 认证与角色
 
-- 登录调用 `POST /api/auth/login`，返回 `{ token, admin }`（`admin.role` 为 `admin` 或 `super`）。`stores/auth.ts` 将 `token` 与 `admin` 写入 `localStorage`；路由守卫与 `App.vue` 启动时调用 `hydrate()`。
+- 登录调用 `POST /api/auth/login`，返回 `{ token, admin }`（`admin.role` 为 `admin` 或 `super`）。`stores/auth.ts` 经 `utils/authStorage.ts` 将 `token` 与 `admin` 写入 `localStorage`；路由守卫与 `App.vue` 启动时调用 `hydrate()`。
 - `utils/http.ts` 的 axios 实例自动附加 `Authorization: Bearer <token>`；错误统一抛出 `ApiError`（含 `status`、`data` 与服务端 `message`），优先展示后端文案，兼容下载接口的 blob / 字符串 JSON 错误体；超时、断网与 5xx 转为中文提示。
 - 401 处理：登录接口带 `skipAuthRedirect`，登录页直接展示服务端文案、不跳转不刷新；其它接口 401 时清除 `token` / `admin` 并跳转 `/login?redirect=<当前路径+查询>`（已在登录页或并发 401 不重复跳转）。
-- 路由守卫：`requiresAuth` 未登录 → `/login?redirect=<fullPath>`；`requiresSuper` 且 `isSuper` 为假 → 警告轻提示 + `/admin/dashboard`（replace）。`isSuper` 仅当 `admin.role === 'super'` 时为真，缺省或未知角色按普通管理员处理。
+- 路由守卫：`requiresAuth` 未登录 → `/login?redirect=<fullPath>`；访问 `requiresSuper` 路由时若已登录但本地缓存的管理员资料缺少 `role`，先 `refreshProfile()` 拉取最新资料再判断，仍非 super → 警告轻提示 + `/admin/dashboard`（replace）。`isSuper` 仅当 `admin.role === 'super'` 时为真，缺省或未知角色按普通管理员处理。
 - 登录页消费 `redirect` 留到第二批，目前登录成功进入 `/admin`。
 
 ## 图片上传
@@ -136,19 +138,19 @@ npm run preview      # 预览生产包
 - 统一入口：`api/image.ts` 的 `uploadImages()` → `POST /api/images/upload`，`FormData` 字段名 `images`；返回 `{ images: [{ image_id, url, thumb_url }] }`。
 - 限制与分片：单张 ≤25MB；按「≤10 张且 ≤8MB」分片串行上传（单个超大文件独占一片），超时 120s，多片时通过回调汇报进度。
 - 上传请求只带文件本身，不带文章/专栏/日记等业务 id 或类型；图片归属由保存业务数据时的 URL 引用在后端派生。
-- 正文粘贴/上传图片（含 Markdown 导入附图片）、专栏封面、日记单图封面都走上述接口；`AdminImageUpload` 与 `AdminMarkdownField` 均支持 `disabled` 只读态。
+- 正文粘贴/上传图片（含 Markdown 导入附图片）、专栏封面、日记单图封面都走上述接口；`AdminImageUpload` 与 `AdminMarkdownField` 均支持 `disabled` / `readonly`，两者都阻止编辑、上传与移除。
 - 友链头像与背景图是外链 URL，不进入本站图片系统；「抓图」调用 `PUT /api/admin/friendlinks/:id/preview` 由后端抓取站点 `og:image` / favicon 回填。
 
 ## 视觉与兜底规则
 
 ### 视觉规则（`npm run check:ui` 把守）
 
-- 设计令牌唯一出处是 `src/main.css`：只保留浅色一套，包含品牌色、语义色、面与线、阴影、圆角、间距、字号与焦点环；全局系统中文界面字体（`--font-sans`）与等宽字体（`--font-mono`）也在其中定义。
+- 设计令牌唯一出处是 `src/main.css`：只保留浅色一套，包含品牌色、语义色、面与线、阴影、圆角、间距、字号与焦点环；全局系统中文界面字体（`--font-sans`）与等宽字体（`--font-mono`）也在其中定义。颜色、字面量字体栈、圆角与阴影必须走令牌；间距（`--space-*`）与字号（`--font-size-*`）令牌供新组件使用，历史页面不强制替换间距/字号字面量。
 - 除 `src/main.css` 外的 `.vue` / `.ts` / `.js` / `.css` 与 `index.html` 不允许写死颜色（十六进制、`rgb/rgba/hsl/hsla` 字面量、CSS 具名颜色）；颜色一律用令牌（含 `rgba(var(--color-*-rgb), alpha)` 派生）。
-- 不允许字面量字体栈；只允许 `font-family: var(--font-*)` 令牌（如等宽文本的 `var(--font-mono)`），全局字体由 `src/main.css` 的 `--font-sans` 提供。
+- 不允许字面量字体栈，也不允许组件 CSS 里的 `font:` 简写声明；只允许 `font-family: var(--font-*)` 令牌（如等宽文本的 `var(--font-mono)`），全局字体由 `src/main.css` 的 `--font-sans` 提供。
 - 不允许外链字体、脚本、样式资源（CSS `url()` / `@import`、HTML `<link>` / `<script>`、动态 `src` / `href` 赋值）。
-- 不允许 `@iconify/vue` 或 `iconify.design` 运行时图标；图标用本地 `AppIcon`，新增图标走 `scripts/build-icons.mjs` 清单 + `npm run icons`。
-- 存量违规记入 `scripts/ui-rules-baseline.json`（按文件 → 规则 → 数量），只许减少不许增加；新增违规或超出基线会令 `check:ui` 与 `build` 失败并打印修复指引。确属无法令牌化的语义色（如 ECharts 扩展色板）才允许用 `npm run check:ui -- --update-baseline` 登记并说明理由。
+- 不允许 `@iconify/vue`（含 `package.json` 依赖）或 `iconify.design` 运行时图标；图标用本地 `AppIcon`，新增图标走 `scripts/build-icons.mjs` 清单 + `npm run icons`。源码中字面量 `material-symbols:<name>` 必须都能在 `src/assets/icons.json` 的 icons / aliases 中解析到。
+- 存量违规记入 `scripts/ui-rules-baseline.json`（按文件 → 规则 → 数量），只许减少不许增加；新增违规或超出基线会令 `check:ui` 与 `build` 失败并打印修复指引。`npm run check:ui -- --update-baseline` 只允许收紧/减少基线（任何文件或规则的计数增加都会被拒绝并退出非 0），不能把新增违规写进基线；仅在基线文件缺失时允许首次生成。
 - 当前基线剩余：`src/views/LoginView.vue` 的 29 处写死颜色（登录页第一批保持原样，第二批重做时清理）、`src/components/admin/DashboardTagPieChart.vue` 的 10 处图表扩展色板（ECharts 语义配色，暂不令牌化）。
 
 ### 公共组件与兜底规则
@@ -157,10 +159,10 @@ npm run preview      # 预览生产包
 - `AdminDataTable`：窄屏横向滚动容器、浅色表头与行悬停；单元格通过插槽渲染，另有 `Actions` / `Text` / `Title` 单元格组件。
 - `AdminButton`：`primary` / `secondary` / `text` / `danger` 四种样式；`loading` 时禁用并显示转圈，提交型动作配合 `useAsyncAction` 防重复触发。
 - `BaseModal` / `AdminModal`：打开后焦点进入弹窗、Tab 焦点循环、Esc 只关最上层、遮罩关闭、关闭后恢复焦点；多弹窗共享打开栈并计数锁定页面滚动，全部关闭才解锁。
-- 表单组件：`AdminFormField` 统一标签、必填星号、提示与错误文案；`AdminFormInput` 支持 `disabled` / `readonly` / `maxlength`；上传与 Markdown 编辑器真实响应 `disabled`。
-- `http`：统一的 `ApiError` 与 401 清理/跳转，见「认证与角色」。
-- `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失；`confirm` / `alert` 对话框状态独立，不会互相顶掉；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
-- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示，同时兼容旧页面弹出错误轻提示。
+- 表单组件：`AdminFormField` 统一标签、必填星号、提示与错误文案；`AdminFormInput` 支持 `disabled` / `readonly` / `maxlength`；上传与 Markdown 编辑器真实响应 `disabled` / `readonly`（均阻止编辑、上传与移除）。
+- `http`：统一的 `ApiError` 与 401 清理/跳转，见「认证与角色」；登录态 localStorage 键（`token` / `admin`）读写统一走 `utils/authStorage.ts`。
+- `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失，与对话框相互独立、不会顶掉对话框；`confirm` / `alert` 共用一个对话框槽位，新的 confirm / alert 会替换旧对话框并让旧 confirm 立即 resolve(false)（不悬空）；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
+- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示。
 - `useAsyncAction`：内置 loading 互斥防止重复提交，捕获异常转为轻提示；`useConfirmDelete` 封装确认框与删除动作。
 - `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；仅登录页保留图片预加载遮罩 `LoadingOverlay`。
 - 角色菜单与路由拦截只是体验收敛，接口权限以后端为准。

@@ -3,8 +3,10 @@
     <AdminPageCard
       title="专栏管理"
       :loading="loading"
+      :error="error"
       :empty="!loading && columns.length === 0"
       empty-text="暂无专栏"
+      @retry="refresh"
     >
       <template #search>
         <AdminSearchBar placeholder="搜索专栏..." @search="onSearch" />
@@ -64,7 +66,7 @@ const router = useRouter()
 const { toast } = useMessageBox()
 const searchQuery = ref('')
 
-const { items: columns, loading, refresh } = useAdminList(getAdminColumns, {
+const { items: columns, loading, error, refresh } = useAdminList(getAdminColumns, {
   paginated: false,
   errorMessage: '获取专栏列表失败'
 })

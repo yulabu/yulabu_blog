@@ -2,8 +2,8 @@
   <div class="admin-image-upload">
     <div
       class="upload-area"
-      :class="{ dragging: dragging && !disabled, uploading, 'is-disabled': disabled }"
-      :aria-disabled="disabled || undefined"
+      :class="{ dragging: dragging && !locked, uploading, 'is-disabled': locked }"
+      :aria-disabled="locked || undefined"
       @click="pickFile"
       @dragover.prevent="onDragOver"
       @dragleave.prevent="dragging = false"
@@ -16,7 +16,7 @@
       <template v-else-if="modelValue">
         <img :src="modelValue" class="area-preview" alt="预览图" />
         <button
-          v-if="!disabled"
+          v-if="!locked"
           type="button"
           class="area-remove"
           title="移除图片"
@@ -28,7 +28,7 @@
 
       <template v-else>
         <span class="area-plus">+</span>
-        <span class="area-text">{{ disabled ? '暂无封面' : '请上传封面' }}</span>
+        <span class="area-text">{{ locked ? '暂无封面' : '请上传封面' }}</span>
       </template>
     </div>
 
@@ -37,7 +37,7 @@
       type="file"
       class="hidden-input"
       :accept="accept"
-      :disabled="disabled"
+      :disabled="locked"
       @change="onFileChange"
     />
 
@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { MAX_IMAGE_SIZE } from '@/api/image'
 import { useMessageBox } from '@/composables/useMessageBox'
 
@@ -55,7 +55,8 @@ const props = defineProps({
   upload: { type: Function, required: true },
   accept: { type: String, default: 'image/jpeg,image/png' },
   tip: { type: String, default: '' },
-  disabled: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false },
+  readonly: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -64,38 +65,40 @@ const { toast } = useMessageBox()
 const inputRef = ref(null)
 const dragging = ref(false)
 const uploading = ref(false)
+// disabled 与 readonly 对外语义不同，对上传区行为与样式一致：都阻止点击、拖拽、上传与移除
+const locked = computed(() => props.disabled || props.readonly)
 
 function pickFile() {
-  if (props.disabled || uploading.value) return
+  if (locked.value || uploading.value) return
   inputRef.value?.click()
 }
 
 function onDragOver() {
-  if (props.disabled || uploading.value) return
+  if (locked.value || uploading.value) return
   dragging.value = true
 }
 
 function onDrop(e) {
   dragging.value = false
-  if (props.disabled || uploading.value) return
+  if (locked.value || uploading.value) return
   const file = e.dataTransfer?.files?.[0]
   if (file) handleFile(file)
 }
 
 function onRemove() {
-  if (props.disabled) return
+  if (locked.value) return
   emit('update:modelValue', '')
 }
 
 function onFileChange() {
-  if (props.disabled) return
+  if (locked.value) return
   const file = inputRef.value?.files?.[0]
   if (file) handleFile(file)
   inputRef.value.value = ''
 }
 
 async function handleFile(file) {
-  if (props.disabled) return
+  if (locked.value) return
   if (!file.type || !file.type.startsWith('image/')) {
     toast('仅支持图片文件', 'error')
     return
