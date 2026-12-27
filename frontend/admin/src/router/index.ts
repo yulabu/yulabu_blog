@@ -62,7 +62,7 @@ const router = createRouter({
   }
 });
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore();
   authStore.hydrate();
 
@@ -71,10 +71,20 @@ router.beforeEach((to, from, next) => {
     return;
   }
 
-  if (to.meta.requiresSuper && !authStore.isSuper) {
-    useMessageBox().toast('需要超级管理员权限', 'warning');
-    next({ path: '/admin/dashboard', replace: true });
-    return;
+  if (to.meta.requiresSuper) {
+    // 旧 localStorage 缓存的 admin 可能缺少 role，先拉最新资料再判断，避免误判普通管理员
+    if (!authStore.admin?.role) {
+      try {
+        await authStore.refreshProfile();
+      } catch {
+        // 刷新失败保持现有缓存，按非 super 处理
+      }
+    }
+    if (!authStore.isSuper) {
+      useMessageBox().toast('需要超级管理员权限', 'warning');
+      next({ path: '/admin/dashboard', replace: true });
+      return;
+    }
   }
 
   document.title = (to.meta.title as string) || '后台管理';

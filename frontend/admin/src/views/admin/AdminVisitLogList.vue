@@ -43,8 +43,10 @@
     <AdminPageCard
       title="访问日志"
       :loading="loading"
+      :error="error"
       :empty="!loading && visits.length === 0"
       empty-text="暂无访问记录"
+      @retry="refresh"
     >
       <template #actions>
         <div class="toolbar">
@@ -155,7 +157,7 @@ const dateRange = ref('all')
 const ipFilter = ref('')
 
 // 列表数据
-const { items: visits, loading, page, totalPages, fetch: fetchVisits, refresh } = useAdminList(
+const { items: visits, loading, page, totalPages, error, fetch: fetchVisits, refresh } = useAdminList(
   (pageNum, pageSize) => getAdminVisits(pageNum, pageSize, dateRange.value, ipFilter.value || undefined),
   {
     extractList: data => data.visits || [],

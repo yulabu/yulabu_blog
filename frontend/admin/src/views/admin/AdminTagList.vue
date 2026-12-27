@@ -3,7 +3,9 @@
     <AdminPageCard
       title="标签管理"
       :loading="loading"
+      :error="error"
       :empty="!loading && tags.length === 0"
+      @retry="refresh"
     >
       <template #search>
         <AdminSearchBar placeholder="搜索标签..." @search="onSearch" />
@@ -65,7 +67,7 @@ const { toast } = useMessageBox()
 
 const searchQuery = ref('')
 
-const { items: allTags, loading, refresh } = useAdminList(getTags, {
+const { items: allTags, loading, error, refresh } = useAdminList(getTags, {
   paginated: false,
   errorMessage: '获取标签失败'
 })

@@ -3,8 +3,10 @@
     <AdminPageCard
       title="友链管理"
       :loading="loading"
+      :error="error"
       :empty="!loading && links.length === 0"
       empty-text="暂无友链"
+      @retry="refresh"
     >
       <template #search>
         <AdminSearchBar placeholder="搜索友链..." @search="onSearch" />
@@ -145,7 +147,7 @@ function onSearch(query) {
   searchQuery.value = query
 }
 
-const { items: allLinks, loading, refresh } = useAdminList(getAdminFriendLinks, {
+const { items: allLinks, loading, error, refresh } = useAdminList(getAdminFriendLinks, {
   paginated: false,
   errorMessage: '获取友链列表失败'
 })

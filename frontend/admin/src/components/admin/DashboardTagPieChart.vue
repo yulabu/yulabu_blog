@@ -12,6 +12,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import { readCssToken } from '@/utils/cssToken'
 import * as echarts from 'echarts/core'
 import { PieChart } from 'echarts/charts'
 import {
@@ -47,10 +48,6 @@ const palette = [
   '#8c6a4f' // 山棕
 ]
 
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
-
 function initChart() {
   if (!chartRef.value) return
   chartInstance = echarts.init(chartRef.value)
@@ -66,11 +63,11 @@ function updateOption() {
   const data = props.data.tagsDistribution.length ? props.data.tagsDistribution : [{ name: '无数据', value: 1 }]
 
   // 画布不解析 CSS 变量，运行时从设计令牌取解析后的色值
-  const muted = token('--color-muted')
-  const heading = token('--color-heading')
-  const text = token('--color-text')
-  const card = token('--bg-card')
-  const border = token('--color-border')
+  const muted = readCssToken('--color-muted')
+  const heading = readCssToken('--color-heading')
+  const text = readCssToken('--color-text')
+  const card = readCssToken('--bg-card')
+  const border = readCssToken('--color-border')
 
   chartInstance.setOption({
     tooltip: {

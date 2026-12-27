@@ -1,6 +1,6 @@
-// 后台 UI 规则检查（零依赖、不连库、不占端口）：拦住写死颜色、组件内字体、外链资源与运行时图标依赖。
+// 后台 UI 规则检查（零依赖、不连库、不占端口）：拦住写死颜色、组件内字体、外链资源、运行时图标依赖与缺失的本地图标。
 // 存量违规按「文件 → 规则 → 数量」记入 scripts/ui-rules-baseline.json，只许减少不许增加；
-// 需要登记基线时显式运行：npm run check:ui -- --update-baseline。
+// --update-baseline 只用于收紧/减少既有基线（任何计数增加都会被拒绝），基线文件缺失时才允许首次生成。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,11 +17,11 @@ const SOURCE_EXTS = new Set(['.vue', '.ts', '.js', '.css'])
 const RULE_INFO = {
   'hardcoded-color': {
     label: '写死颜色',
-    fix: '改用 src/main.css 的颜色令牌（var(--color-*)、var(--bg-*) 或 rgba(var(--color-*-rgb), alpha)）；无法令牌化的语义色请登记基线并在交付说明中列明',
+    fix: '改用 src/main.css 的颜色令牌（var(--color-*)、var(--bg-*) 或 rgba(var(--color-*-rgb), alpha)）；图表等无法令牌化的语义色同样不得新增，基线只减不增',
   },
   'font-family': {
     label: '组件内字面量字体声明',
-    fix: '删除字面量字体栈，全局字体由 src/main.css 的 --font-sans 提供；等宽文本只能用 font-family: var(--font-mono)（仅接受 var(--font-*) 令牌）',
+    fix: '删除字面量字体栈与 font 简写声明，全局字体由 src/main.css 的 --font-sans 提供；等宽文本只能用 font-family: var(--font-mono)（仅接受 var(--font-*) 令牌）',
   },
   'external-resource': {
     label: '外链字体/脚本/样式资源',
@@ -29,7 +29,11 @@ const RULE_INFO = {
   },
   'iconify-runtime': {
     label: '运行时图标依赖/请求',
-    fix: "改用本地组件 @/components/common/AppIcon.vue；新增图标更新 scripts/build-icons.mjs 清单后运行 npm run icons，禁止 @iconify/vue 与 iconify.design",
+    fix: "改用本地组件 @/components/common/AppIcon.vue；新增图标更新 scripts/build-icons.mjs 清单后运行 npm run icons，禁止 @iconify/vue（含 package.json 依赖）与 iconify.design",
+  },
+  'icon-missing': {
+    label: '本地图标子集中缺少源码引用的图标',
+    fix: '在 scripts/build-icons.mjs 的 ICONS 清单登记该图标名后运行 npm run icons，或修正源码里的图标名',
   },
 }
 
@@ -227,10 +231,36 @@ function snippetAt(text, index) {
   return text.slice(index, Math.min(end, index + 120)).trim()
 }
 
+function loadIconCollections() {
+  const iconsPath = path.join(root, 'src/assets/icons.json')
+  try {
+    return JSON.parse(fs.readFileSync(iconsPath, 'utf8'))
+  } catch (err) {
+    console.error(`[check-ui] 本地图标子集读取失败（src/assets/icons.json）：${err.message}`)
+    process.exit(2)
+  }
+}
+
+// 与 AppIcon.vue 的解析规则一致：沿别名链向上找最多 8 层，必须落到有 body 的图标
+function resolveLocalIcon(collections, prefix, name) {
+  const collection = collections[prefix]
+  if (!collection) return false
+  let key = name
+  for (let depth = 0; depth < 8; depth += 1) {
+    const icon = collection.icons && collection.icons[key]
+    if (icon && icon.body) return true
+    const parent = collection.aliases && collection.aliases[key] && collection.aliases[key].parent
+    if (!parent) return false
+    key = parent
+  }
+  return false
+}
+
 function scan() {
   const entries = walk(srcDir).map((p) => path.relative(root, p).split(path.sep).join('/'))
   entries.push('index.html')
   entries.sort()
+  const iconCollections = loadIconCollections()
 
   const buckets = new Map()
 
@@ -266,6 +296,9 @@ function scan() {
       for (const block of styleBlocks) {
         for (const m of block.text.matchAll(/([-\w]+)\s*:\s*([^;{}]+)/g)) {
           const [, prop, value] = m
+          if (prop.toLowerCase() === 'font') {
+            add('font-family', block.start + m.index)
+          }
           if (!isColorProp(prop)) continue
           const scrubbed = scrubCssValue(value)
           for (const w of scrubbed.matchAll(/[a-zA-Z]+/g)) {
@@ -280,6 +313,9 @@ function scan() {
         const valueStart = m.index + m[0].indexOf('"') + 1
         for (const d of value.matchAll(/([-\w]+)\s*:\s*([^;{}]+)/g)) {
           const [, prop, val] = d
+          if (prop.toLowerCase() === 'font') {
+            add('font-family', valueStart + d.index)
+          }
           if (!isColorProp(prop)) continue
           const scrubbed = scrubCssValue(val)
           for (const w of scrubbed.matchAll(/[a-zA-Z]+/g)) {
@@ -294,6 +330,9 @@ function scan() {
         const valueStart = m.index + m[0].indexOf("'") + 1
         for (const d of value.matchAll(/([-\w]+)\s*:\s*([^;{}]+)/g)) {
           const [, prop, val] = d
+          if (prop.toLowerCase() === 'font') {
+            add('font-family', valueStart + d.index)
+          }
           if (!isColorProp(prop)) continue
           const scrubbed = scrubCssValue(val)
           for (const w of scrubbed.matchAll(/[a-zA-Z]+/g)) {
@@ -349,6 +388,38 @@ function scan() {
     for (const m of clean.matchAll(/iconify\.design/gi)) {
       add('iconify-runtime', m.index)
     }
+
+    // 7) 字面量图标名必须能在本地图标子集中解析到（src/assets/icons.json 本身不参与扫描）
+    if (rel !== 'src/assets/icons.json') {
+      for (const m of clean.matchAll(/\bmaterial-symbols:([a-z0-9][a-z0-9-]*)\b/g)) {
+        if (!resolveLocalIcon(iconCollections, 'material-symbols', m[1])) {
+          add('icon-missing', m.index)
+        }
+      }
+    }
+  }
+
+  // 8) package.json 的 dependencies / devDependencies 不允许再包含 @iconify/vue
+  const pkgPath = path.join(root, 'package.json')
+  if (fs.existsSync(pkgPath)) {
+    const raw = fs.readFileSync(pkgPath, 'utf8')
+    let pkg = null
+    try {
+      pkg = JSON.parse(raw)
+    } catch {
+      pkg = null
+    }
+    const deps = { ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}) }
+    if ('@iconify/vue' in deps) {
+      const marker = raw.includes('"@iconify/vue"') ? '"@iconify/vue"' : "'@iconify/vue'"
+      const index = Math.max(0, raw.indexOf(marker))
+      const key = 'package.json\u0000iconify-runtime'
+      if (!buckets.has(key)) buckets.set(key, { file: 'package.json', rule: 'iconify-runtime', occurrences: [] })
+      buckets.get(key).occurrences.push({
+        line: lineOf(lineStarts(raw), index),
+        snippet: snippetAt(raw, index),
+      })
+    }
   }
 
   // 汇总成「文件 → 规则 → 数量」并保留明细
@@ -396,6 +467,42 @@ function summarize(current) {
   return { files, total }
 }
 
+// 找出当前计数超过基线的项（基线里没有的文件/规则按 0 计）
+function collectIncreases(baseline, current, details) {
+  const increases = []
+  for (const [file, rules] of Object.entries(current)) {
+    for (const [rule, count] of Object.entries(rules)) {
+      const allowed = typeof baseline[file]?.[rule] === 'number' ? baseline[file][rule] : 0
+      if (count > allowed) {
+        increases.push({
+          file,
+          rule,
+          count,
+          allowed,
+          occurrences: details[`${file}\u0000${rule}`] || [],
+        })
+      }
+    }
+  }
+  return increases
+}
+
+function printViolations(items, heading) {
+  console.error(`\n✗ ${heading}（${items.length} 项）\n`)
+  for (const item of items) {
+    const info = RULE_INFO[item.rule] || { label: item.rule, fix: '按后台视觉规则修改' }
+    console.error(`  ${item.file} · ${info.label}（${item.rule}）：当前 ${item.count} 处，基线 ${item.allowed} 处，新增 ${item.count - item.allowed} 处`)
+    for (const occ of item.occurrences.slice(0, 8)) {
+      console.error(`    第 ${occ.line} 行：${occ.snippet}`)
+    }
+    if (item.occurrences.length > 8) {
+      console.error(`    …… 其余 ${item.occurrences.length - 8} 处略`)
+    }
+    console.error(`    修复：${info.fix}`)
+    console.error('')
+  }
+}
+
 function main() {
   const args = process.argv.slice(2)
   const unknown = args.filter((a) => a !== '--update-baseline')
@@ -409,9 +516,26 @@ function main() {
   const { current, details } = scan()
 
   if (updateBaseline) {
+    const baselineExists = fs.existsSync(baselinePath)
+    if (baselineExists) {
+      let existing
+      try {
+        existing = loadBaseline()
+      } catch (err) {
+        console.error(`[check-ui] 基线文件读取失败：${err.message}`)
+        process.exit(1)
+      }
+      // 基线只允许收紧/减少：任何文件或规则计数增加都拒绝写入
+      const increases = collectIncreases(existing, current, details)
+      if (increases.length) {
+        printViolations(increases, '拒绝更新基线：基线只允许收紧/减少，不能写入新增违规')
+        console.error('请先修掉上面的新增违规，再运行 npm run check:ui -- --update-baseline 收紧基线。')
+        process.exit(1)
+      }
+    }
     writeBaseline(current)
     const { files, total } = summarize(current)
-    console.log(`[check-ui] 已更新基线 ${path.relative(root, baselinePath)}：${files} 个文件，${total} 处存量违规`)
+    console.log(`[check-ui] ${baselineExists ? '已更新基线' : '已生成基线'} ${path.relative(root, baselinePath)}：${files} 个文件，${total} 处存量违规`)
     process.exit(0)
   }
 
@@ -423,19 +547,8 @@ function main() {
     process.exit(1)
   }
 
-  const exceeded = []
+  const exceeded = collectIncreases(baseline, current, details)
   let baselineTotal = 0
-  let currentWithin = 0
-  for (const [file, rules] of Object.entries(current)) {
-    for (const [rule, count] of Object.entries(rules)) {
-      const allowed = typeof baseline[file]?.[rule] === 'number' ? baseline[file][rule] : 0
-      if (count > allowed) {
-        exceeded.push({ file, rule, count, allowed, occurrences: details[`${file}\u0000${rule}`] || [] })
-      } else {
-        currentWithin += count
-      }
-    }
-  }
   for (const rules of Object.values(baseline)) {
     for (const count of Object.values(rules)) {
       if (typeof count === 'number') baselineTotal += count
@@ -443,21 +556,9 @@ function main() {
   }
 
   if (exceeded.length) {
-    console.error(`\n✗ UI 规则检查未通过：${exceeded.length} 项超出基线（新增违规）\n`)
-    for (const item of exceeded) {
-      const info = RULE_INFO[item.rule] || { label: item.rule, fix: '按后台视觉规则修改' }
-      console.error(`  ${item.file} · ${info.label}（${item.rule}）：当前 ${item.count} 处，基线 ${item.allowed} 处，新增 ${item.count - item.allowed} 处`)
-      for (const occ of item.occurrences.slice(0, 8)) {
-        console.error(`    第 ${occ.line} 行：${occ.snippet}`)
-      }
-      if (item.occurrences.length > 8) {
-        console.error(`    …… 其余 ${item.occurrences.length - 8} 处略`)
-      }
-      console.error(`    修复：${info.fix}`)
-      console.error('')
-    }
+    printViolations(exceeded, 'UI 规则检查未通过：超出基线（新增违规）')
     console.error('基线只许减少不许增加；修掉上面的新增违规后重跑 npm run check:ui。')
-    console.error('确属无法令牌化的语义色（如 ECharts 配置），先在交付说明中列明，再运行 npm run check:ui -- --update-baseline 登记。')
+    console.error('--update-baseline 只允许在修掉违规后收紧基线，不会把新增违规写入基线。')
     process.exit(1)
   }
 
