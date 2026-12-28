@@ -123,13 +123,13 @@ async function handleFile(file) {
 
 <style scoped>
 .admin-image-upload {
-  display: inline-block;
+  display: block;
+  max-width: 400px;
 }
 
 .upload-area {
   position: relative;
-  width: 400px;
-  max-width: 100%;
+  width: 100%;
   height: 150px;
   display: flex;
   flex-direction: column;
