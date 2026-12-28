@@ -23,7 +23,7 @@
           <AdminImageUpload
             v-model="form.cover"
             :upload="uploadCoverImage"
-            tip="支持 jpg/png 格式"
+            tip="支持 jpg/jpeg/png/webp 格式"
           />
         </AdminFormField>
       </AdminForm>

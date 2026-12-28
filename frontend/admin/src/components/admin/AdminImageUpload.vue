@@ -49,11 +49,12 @@
 import { ref, computed } from 'vue'
 import { MAX_IMAGE_SIZE } from '@/api/image'
 import { useMessageBox } from '@/composables/useMessageBox'
+import { IMAGE_ACCEPT, describeSkippedImageFiles, isAllowedImageFile } from '@/utils/imageFiles'
 
 const props = defineProps({
   modelValue: { type: String, default: null },
   upload: { type: Function, required: true },
-  accept: { type: String, default: 'image/jpeg,image/png' },
+  accept: { type: String, default: IMAGE_ACCEPT },
   tip: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   readonly: { type: Boolean, default: false }
@@ -99,8 +100,8 @@ function onFileChange() {
 
 async function handleFile(file) {
   if (locked.value) return
-  if (!file.type || !file.type.startsWith('image/')) {
-    toast('仅支持图片文件', 'error')
+  if (!isAllowedImageFile(file)) {
+    toast(describeSkippedImageFiles([file]), 'error')
     return
   }
   if (file.size > MAX_IMAGE_SIZE) {

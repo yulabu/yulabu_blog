@@ -20,12 +20,33 @@ const { UPLOAD_MAX_TOTAL_SIZE } = require('@config/image')
 const AppError = require('@errors/AppError')
 const { warnTagLine } = require('@utils/log')
 
-async function createImageFromUpload(sourcePath) {
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g
+
+// 原始文件名只保留 basename（兼容 / 与 \ 两种分隔符），去掉控制字符并限制到列宽
+function normalizeOriginalName(name) {
+  if (typeof name !== 'string') return null
+  const base = name.replace(/\\/g, '/').split('/').pop() || ''
+  const cleaned = base.replace(CONTROL_CHARS_RE, '')
+  if (!cleaned) return null
+  return [...cleaned].slice(0, 255).join('')
+}
+
+// 相对路径只用于展示与匹配，不参与磁盘读写；空字符串按空处理
+function normalizeOriginalPath(value) {
+  if (typeof value !== 'string') return null
+  const cleaned = value.replace(CONTROL_CHARS_RE, '')
+  return cleaned || null
+}
+
+// originalName / originalPath 来自上传请求（DTO 已校验路径），普通封面上传只带原始文件名
+async function createImageFromUpload(sourcePath, { originalName = null, originalPath = null } = {}) {
   const info = await saveImageFile(sourcePath)
   try {
     return await Image.create({
       storage_path: info.storagePath,
       thumb_path: info.thumbPath,
+      original_name: normalizeOriginalName(originalName),
+      original_path: normalizeOriginalPath(originalPath),
       file_size: info.fileSize,
       width: info.width,
       height: info.height
@@ -45,7 +66,7 @@ async function createImageFromUpload(sourcePath) {
 // 语义与改前一致：**任一张失败即中断**，已成功的保留下它的 image 行与文件（没有引用 → 图片库短暂可见，
 // 由 GC 宽限后回收）；不做「全成全败」——文件是事务管不到的外部资源，而前端 uploadImages 本身是分片上传、
 // 失败不回滚也不重试（断点语义见 frontend/admin/src/views/admin/AdminPostEdit.vue 的 handleUploadImages）。
-async function createImagesFromUpload(files) {
+async function createImagesFromUpload(files, originalPaths = []) {
   try {
     let totalSize = 0
     for (const file of files) {
@@ -56,8 +77,11 @@ async function createImagesFromUpload(files) {
     }
 
     const images = []
-    for (const file of files) {
-      images.push(await createImageFromUpload(file.path))
+    for (let i = 0; i < files.length; i++) {
+      images.push(await createImageFromUpload(files[i].path, {
+        originalName: files[i].originalname,
+        originalPath: originalPaths[i] ?? null
+      }))
     }
     return images
   } finally {
