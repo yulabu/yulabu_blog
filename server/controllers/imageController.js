@@ -8,8 +8,10 @@ const { listImages } = require('@services/image/list')
 const { attachReferences } = require('@services/image/refs')
 // 删图（引用守卫 + 先事务删行再删文件）在 services/image/remove.js（判据②）
 const { deleteUnreferencedImages } = require('@services/image/remove')
-const { imageListDTO, imageUploadDTO, imageIdDTO, imageIdsDTO } = require('@dto/image.dto')
-const { imageVO, uploadedImageVO } = require('@vo/image.vo')
+// 正文图片路径匹配（只读查询 + 归一化/消歧规则）在 services/image/match.js
+const { matchImagesByPaths } = require('@services/image/match')
+const { imageListDTO, imageUploadDTO, imageMatchDTO, imageIdDTO, imageIdsDTO } = require('@dto/image.dto')
+const { imageVO, imageMatchVO, uploadedImageVO } = require('@vo/image.vo')
 
 // 批量上传图片：编排（总量校验 / 顺序落库 / 临时文件收尾 / 失败回删）都在 services/image/upload.js（判据②）。
 // 这里只做「有没有文件」的请求级检查、入参校验（DTO）→ 调 service → 用唯一形状出处 uploadedImageVO 组装响应
@@ -45,6 +47,22 @@ const getImages = async (req, res) => {
   })
 }
 
+// 正文图片路径匹配：只读元数据，按原始输入下标分 matched / unmatched / conflicts 三组返回
+const matchImages = async (req, res) => {
+  const { paths } = imageMatchDTO(req.body)
+  const { matched, unmatched, conflicts } = await matchImagesByPaths(paths)
+
+  res.json({
+    matched: matched.map(({ index, image }) => ({ index, image: imageMatchVO(image) })),
+    unmatched,
+    conflicts: conflicts.map(({ index, path, candidates }) => ({
+      index,
+      path,
+      candidates: candidates.map(imageMatchVO)
+    }))
+  })
+}
+
 // 单张图片详情
 const getImageById = async (req, res) => {
   const id = imageIdDTO(req.params)
@@ -69,4 +87,4 @@ const deleteImagesBatch = async (req, res) => {
   res.json({ count, message: `已删除 ${count} 张图片` })
 }
 
-module.exports = { uploadBatch, getImages, getImageById, deleteImage, deleteImagesBatch }
+module.exports = { uploadBatch, getImages, getImageById, matchImages, deleteImage, deleteImagesBatch }
