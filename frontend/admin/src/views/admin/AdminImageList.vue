@@ -1,11 +1,8 @@
 <template>
   <div class="image-manager-page">
-    <div class="import-panel">
-      <ImageImportQueue @uploaded="onImagesUploaded" />
-    </div>
-
     <AdminPageCard
       title="图片管理"
+      subtitle="监视全站图片引用并清理未引用图片；写文章时请在文章编辑页直接导入"
       :loading="loading"
       :error="error"
       :empty="!loading && images.length === 0"
@@ -154,8 +151,8 @@
 </template>
 
 <script setup lang="ts">
-// 图片管理页：多文件夹/拖拽导入队列与缩略图网格浏览（筛选、搜索、分页、预览、复制、删除与引用跳转）。
-// 上传结束（成功或中断）后回到第一页并刷新列表，让已落库图片立即可见。
+// 图片管理页：作为兜底监视与清理库，提供缩略图网格浏览（筛选、搜索、分页、预览、复制、删除与引用跳转）。
+// 日常文章图片导入已收口到文章编辑页弹窗中。
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAdminList } from '@/composables/useAdminList'
@@ -184,7 +181,6 @@ import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminSearchBar from '@/components/admin/AdminSearchBar.vue'
 import AdminModal from '@/components/admin/AdminModal.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
-import ImageImportQueue from '@/components/admin/ImageImportQueue.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
 const PAGE_SIZE = 12
@@ -269,13 +265,6 @@ function onSearch(query: string) {
 
 function onRetry() {
   clearSelection()
-  refresh()
-}
-
-// 上传成功或中断后都刷新：新图片按时间倒序，回到第一页更直观
-function onImagesUploaded() {
-  clearSelection()
-  page.value = 1
   refresh()
 }
 
@@ -410,10 +399,6 @@ function goReference(image: AdminImage) {
 <style scoped>
 .image-manager-page {
   width: 100%;
-}
-
-.import-panel {
-  margin-bottom: var(--space-5);
 }
 
 .filter-tabs {

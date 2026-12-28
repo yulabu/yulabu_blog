@@ -1,9 +1,5 @@
 <template>
-  <AdminPageCard
-    title="导入图片"
-    subtitle="可选择图片、连续添加多个文件夹，或直接拖拽文件与文件夹到下方区域"
-    class="image-import-queue"
-  >
+  <div class="image-import-queue">
     <div class="import-body">
       <div
         class="dropzone"
@@ -52,7 +48,10 @@
       <div v-if="queue.length > 0" class="queue">
         <div class="queue-header">
           <span class="queue-title">待上传队列（{{ queue.length }} 张）</span>
-          <span class="queue-total">共 {{ formatFileSize(totalBytes) }}</span>
+          <div class="queue-meta">
+            <span class="queue-total">共 {{ formatFileSize(totalBytes) }}</span>
+            <AdminButton variant="text" :disabled="busy" @click="reset">清空队列</AdminButton>
+          </div>
         </div>
         <ul class="queue-list">
           <li v-for="item in queue" :key="item.id" class="queue-item">
@@ -62,14 +61,13 @@
         </ul>
       </div>
     </div>
-  </AdminPageCard>
+  </div>
 </template>
 
 <script setup lang="ts">
-// 图片管理导入队列：选择图片、连续添加文件夹、拖拽文件/文件夹递归展开，过滤非图片并分片上传。
-// 队列状态只在本组件内；上传成功或中断后通知父页面刷新列表。
-import { computed, ref } from 'vue'
-import AdminPageCard from '@/components/admin/AdminPageCard.vue'
+// 图片导入队列（用于文章编辑页弹窗）：选择图片、连续添加文件夹、拖拽文件/文件夹递归展开，
+// 过滤非图片并分片上传。
+import { computed, ref, watch } from 'vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
 import { getAdminImages, uploadImages } from '@/api/image'
 import { useMessageBox } from '@/composables/useMessageBox'
@@ -89,7 +87,9 @@ import {
 } from '@/utils/imageImportQueue'
 
 const emit = defineEmits<{
-  (event: 'uploaded'): void
+  (event: 'uploaded', payload: { uploadedCount: number; partial: boolean }): void
+  (event: 'busy-change', busy: boolean): void
+  (event: 'cleared'): void
 }>()
 
 const { toast } = useMessageBox()
@@ -107,6 +107,22 @@ const collecting = ref(false)
 const busy = computed(() => uploading.value || collecting.value)
 const progress = ref<{ uploaded: number; total: number } | null>(null)
 const uploadError = ref('')
+
+// 同步发出忙碌状态变化，保证父组件在 uploaded 事件到达前已拿到复位后的 busy 状态
+watch(busy, (value) => emit('busy-change', value), { flush: 'sync' })
+
+function clearQueue() {
+  queue.value = []
+  stats.value = { added: 0, duplicates: 0, rejected: [] }
+  uploadError.value = ''
+  progress.value = null
+}
+
+function reset() {
+  if (busy.value) return
+  clearQueue()
+  emit('cleared')
+}
 
 // ========== 入口：选择图片 / 添加文件夹 / 拖拽 ==========
 
@@ -217,6 +233,7 @@ async function startUpload() {
   progress.value = null
   uploadError.value = ''
   let completed = 0
+  let emitPayload: { uploadedCount: number; partial: boolean } | null = null
 
   try {
     const result = await uploadImages({
@@ -227,10 +244,9 @@ async function startUpload() {
         progress.value = { uploaded, total: files.length }
       }
     })
-    queue.value = []
-    stats.value = { added: 0, duplicates: 0, rejected: [] }
-    toast(`上传成功，共 ${result.images.length} 张`)
-    emit('uploaded')
+    clearQueue()
+    toast(`上传成功 ${result.images.length} 张`)
+    emitPayload = { uploadedCount: result.images.length, partial: false }
   } catch (error) {
     const reason = readErrorMessage(error, '上传失败')
     if (completed > 0) {
@@ -260,19 +276,30 @@ async function startUpload() {
     }
 
     const remaining = queue.value.length
-    if (completed > 0) {
-      const landedText = landedCount > 0 ? `，另已发现 ${landedCount} 张已入库并从队列移除` : ''
-      uploadError.value = `上传中断：${reason}。已完成的 ${completed} 张已上传并保留在图片库中${landedText}，队列保留剩余 ${remaining} 张，可修正后重试。`
-    } else if (landedCount > 0) {
-      uploadError.value = `上传失败：${reason}。已发现 ${landedCount} 张已入库并从队列移除，队列保留剩余 ${remaining} 张，可修正后重试。`
+    const totalLanded = completed + landedCount
+    if (remaining === 0 && totalLanded > 0) {
+      clearQueue()
+      toast(`上传请求中断，但经对账全部 ${totalLanded} 张均已入库`, 'warning')
+      emitPayload = { uploadedCount: totalLanded, partial: false }
     } else {
-      uploadError.value = `上传失败：${reason}。已上传的图片仍保留在图片库中，刷新后可在下方列表查看，可修正后重试。`
+      if (completed > 0) {
+        const landedText = landedCount > 0 ? `，另已发现 ${landedCount} 张已入库并从队列移除` : ''
+        uploadError.value = `上传中断：${reason}。已完成的 ${completed} 张已上传并保留在图片库中${landedText}，队列保留剩余 ${remaining} 张，可重试剩余队列或点「先匹配已上传」。`
+      } else if (landedCount > 0) {
+        uploadError.value = `上传失败：${reason}。已发现 ${landedCount} 张已入库并从队列移除，队列保留剩余 ${remaining} 张，可重试剩余队列或点「先匹配已上传」。`
+      } else {
+        uploadError.value = `上传失败：${reason}。队列已保留，可稍后重试。`
+      }
+      toast(`上传失败：${reason}`, 'error')
+      emitPayload = { uploadedCount: totalLanded, partial: true }
     }
-    toast(`上传失败：${reason}`, 'error')
-    emit('uploaded')
   } finally {
     uploading.value = false
     progress.value = null
+  }
+
+  if (emitPayload) {
+    emit('uploaded', emitPayload)
   }
 }
 </script>
@@ -375,6 +402,13 @@ async function startUpload() {
 .queue-title {
   font-weight: 600;
   color: var(--color-heading);
+}
+
+.queue-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .queue-total {

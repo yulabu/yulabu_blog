@@ -52,7 +52,8 @@ const props = defineProps({
   confirmText: { type: String, default: '确定' },
   cancelText: { type: String, default: '取消' },
   confirmLoading: { type: Boolean, default: false },
-  confirmDisabled: { type: Boolean, default: false }
+  confirmDisabled: { type: Boolean, default: false },
+  keepMounted: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:visible', 'confirm', 'cancel'])

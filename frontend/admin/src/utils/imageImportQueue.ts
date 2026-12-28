@@ -1,4 +1,4 @@
-// 图片管理导入队列的纯逻辑：相对路径归一化、去重键、队列合并、拖拽目录递归收集与导入提示文案。
+// 图片批量导入队列的纯逻辑：相对路径归一化、去重键、队列合并、拖拽目录递归收集与导入提示文案。
 // 只做数据变换，不碰 Vue 状态、DOM 事件与网络。
 import { describeSkippedImageFiles, partitionImageFiles, type ImageFileLike } from './imageFiles'
 

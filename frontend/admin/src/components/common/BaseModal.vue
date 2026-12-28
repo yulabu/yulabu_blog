@@ -1,7 +1,8 @@
 <template>
   <Transition name="base-modal-fade">
     <div
-      v-if="visible"
+      v-if="shouldRender"
+      v-show="visible"
       class="base-modal__overlay"
       @click="onOverlayClick"
     >
@@ -91,7 +92,8 @@ const props = defineProps({
   confirmText: { type: String, default: '确定' },
   cancelText: { type: String, default: '取消' },
   confirmLoading: { type: Boolean, default: false },
-  confirmDisabled: { type: Boolean, default: false }
+  confirmDisabled: { type: Boolean, default: false },
+  keepMounted: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:visible', 'confirm', 'cancel'])
@@ -107,6 +109,8 @@ const FOCUSABLE_SELECTOR = [
 
 const dialogRef = ref(null)
 const bodyRef = ref(null)
+const hasOpened = ref(props.visible)
+const shouldRender = computed(() => (props.keepMounted ? hasOpened.value : props.visible))
 const instanceId = Symbol('base-modal')
 let previousFocus = null
 let isOpen = false
@@ -162,6 +166,7 @@ function close() {
 }
 
 function onOverlayClick() {
+  if (!props.visible) return
   if (!props.closeOnOverlay) return
   close()
   emit('cancel')
@@ -217,8 +222,12 @@ function onKeydown(e) {
 watch(
   () => props.visible,
   (val) => {
-    if (val) handleOpen()
-    else handleClose()
+    if (val) {
+      hasOpened.value = true
+      handleOpen()
+    } else {
+      handleClose()
+    }
   },
   { immediate: true }
 )

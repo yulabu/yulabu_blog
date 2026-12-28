@@ -6,18 +6,17 @@
       </template>
       <template #actions>
         <AdminButton variant="secondary" @click="goBack">返回</AdminButton>
+        <AdminButton variant="secondary" :disabled="isTrash || matching" @click="openImportModal">导入文章图片</AdminButton>
+        <AdminButton variant="secondary" :loading="matching" :disabled="isTrash || matching" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
         <template v-if="isTrash">
-          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onRestoreEdit">恢复为草稿</AdminButton>
           <AdminButton variant="danger" :loading="loading" @click="onForceDeleteEdit">彻底删除</AdminButton>
         </template>
         <template v-else-if="currentStatus === 'published'">
-          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onSavePublished">保存</AdminButton>
           <AdminButton variant="danger" :loading="loading" @click="onMoveToTrash">移至回收站</AdminButton>
         </template>
         <template v-else>
-          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="secondary" :loading="loading" @click="onSaveDraft">保存草稿</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onPublish">发布</AdminButton>
         </template>
@@ -72,13 +71,20 @@
         <div class="match-result__actions">
           <AdminButton
             variant="secondary"
+            :disabled="isTrash || matching"
+            @click="openImportModal"
+          >
+            继续上传图片
+          </AdminButton>
+          <AdminButton
+            variant="secondary"
             :loading="matching"
             :disabled="isTrash"
             @click="onAutoMatchImages"
           >
             重新匹配
           </AdminButton>
-          <AdminButton variant="secondary" @click="goImageManager">去图片管理</AdminButton>
+          <AdminButton variant="text" @click="goImageManager">去图片管理</AdminButton>
           <AdminButton variant="text" :disabled="matching" @click="closeMatchResult">关闭</AdminButton>
         </div>
       </div>
@@ -133,9 +139,6 @@
         </AdminFormRow>
 
         <AdminFormField label="正文">
-          <div class="content-toolbar">
-            <AdminButton variant="text" @click="goImageManager">去图片管理导入图片</AdminButton>
-          </div>
           <AdminMarkdownField v-model="form.content" :upload-images="uploadImagesForEditor" :disabled="isTrash" />
         </AdminFormField>
       </AdminForm>
@@ -158,6 +161,34 @@
           @keyup.enter="onCreateTag"
         />
       </AdminFormField>
+    </AdminModal>
+
+    <!-- 导入文章图片弹窗：保留队列状态，全部上传完成后自动触发文中图片匹配 -->
+    <AdminModal
+      :visible="importModalVisible"
+      title="导入文章图片"
+      width="560px"
+      keep-mounted
+      :close-on-overlay="!importBusy"
+      :close-on-esc="!importBusy"
+      @update:visible="onImportModalVisible"
+    >
+      <ImageImportQueue
+        @uploaded="onImagesImported"
+        @busy-change="importBusy = $event"
+        @cleared="hasPendingUploaded = false"
+      />
+      <template #footer>
+        <AdminButton
+          v-if="hasPendingUploaded"
+          variant="secondary"
+          :disabled="importBusy"
+          @click="matchPendingUploaded"
+        >
+          先匹配已上传
+        </AdminButton>
+        <AdminButton variant="secondary" :disabled="importBusy" @click="closeImportModal">关闭</AdminButton>
+      </template>
     </AdminModal>
   </div>
 </template>
@@ -183,6 +214,7 @@ import AdminImageUpload from '@/components/admin/AdminImageUpload.vue'
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
+import ImageImportQueue from '@/components/admin/ImageImportQueue.vue'
 import AdminForm from '@/components/admin/forms/AdminForm.vue'
 import AdminFormRow from '@/components/admin/forms/AdminFormRow.vue'
 import AdminFormGroup from '@/components/admin/forms/AdminFormGroup.vue'
@@ -217,6 +249,9 @@ const tagInputRef = ref(null)
 const tagSaving = ref(false)
 const matching = ref(false)
 const matchResult = ref(null)
+const importModalVisible = ref(false)
+const importBusy = ref(false)
+const hasPendingUploaded = ref(false)
 
 // ===== 图片绑定：ensureDraft 延迟建草稿 + 双快照脏检查 =====
 const draftId = ref(null)
@@ -370,7 +405,48 @@ function closeMatchResult() {
   matchResult.value = null
 }
 
-// 图片管理入口统一新标签页打开：不触发本页未保存离开确认，也不丢匹配结果条
+function openImportModal() {
+  if (isTrash.value || matching.value) return
+  importModalVisible.value = true
+}
+
+function closeImportModal() {
+  if (importBusy.value) return
+  importModalVisible.value = false
+}
+
+function onImportModalVisible(visible) {
+  if (visible) {
+    importModalVisible.value = true
+    return
+  }
+  closeImportModal()
+}
+
+async function matchPendingUploaded() {
+  if (importBusy.value) return
+  importModalVisible.value = false
+  await onAutoMatchImages()
+}
+
+// 批量导入完成后联动：部分中断保留弹窗与队列并允许「先匹配已上传」；
+// 全部成功则自动收起弹窗（队列已由组件清空），只要正文里已有待匹配的本地引用就自动触发一次匹配
+async function onImagesImported(payload) {
+  const partial = Boolean(payload?.partial)
+  const uploadedCount = Number(payload?.uploadedCount || 0)
+  if (partial) {
+    if (uploadedCount > 0) hasPendingUploaded.value = true
+    return
+  }
+
+  hasPendingUploaded.value = false
+  importModalVisible.value = false
+
+  if (uploadedCount <= 0) return
+  await onAutoMatchImages({ silentIfEmpty: true })
+}
+
+// 图片管理仅作兜底排查（同名冲突 / 清理孤儿图），新标签页打开避免丢失本页未保存状态
 function goImageManager() {
   const href = router.resolve('/admin/images').href
   window.open(href, '_blank', 'noopener,noreferrer')
@@ -378,13 +454,14 @@ function goImageManager() {
 
 // 自动匹配文中图片：只处理未被 /uploads/ 覆盖的本地引用，按原文件名匹配后把成功项改写为标准 Markdown
 // 并更新正文（不自动保存）；未匹配与冲突保持原文，结果在页内结果条展示
-async function onAutoMatchImages() {
+async function onAutoMatchImages(options = {}) {
   if (isTrash.value || matching.value) return
 
+  const silentIfEmpty = options?.silentIfEmpty === true
   const content = form.value.content
   const refs = filterMatchableImageRefs(extractLocalImageRefs(content))
   if (refs.length === 0) {
-    matchResult.value = { kind: 'empty' }
+    if (!silentIfEmpty) matchResult.value = { kind: 'empty' }
     return
   }
 
@@ -728,12 +805,6 @@ onMounted(() => {
 .tag-field :deep(.tag-multi-select) {
   flex: 1;
   min-width: 0;
-}
-
-.content-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-1);
 }
 
 .btn-add {
