@@ -1,5 +1,5 @@
-// 搜索关键词纯函数工具：按空白拆词、去空、去重（忽略大小写，保留首次出现的写法与顺序）。
-// 公开搜索与旧文章列表的入参校验共用同一份拆分规则，不碰 I/O 与数据库。
+// 搜索关键词与 LIKE 模式纯函数工具：拆词、去重、LIKE 通配符转义。
+// 公开搜索、文章列表与图片库搜索共用同一份规则，不碰 I/O 与数据库。
 function tokenizeKeywords(text) {
   const seen = new Set();
   const keywords = [];
@@ -13,4 +13,9 @@ function tokenizeKeywords(text) {
   return keywords;
 }
 
-module.exports = { tokenizeKeywords };
+// LIKE 模式转义：%、_、\ 按普通字符匹配（MySQL LIKE 默认转义符是反斜杠）
+function escapeLikePattern(keyword) {
+  return String(keyword).replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+module.exports = { tokenizeKeywords, escapeLikePattern };

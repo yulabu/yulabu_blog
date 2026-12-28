@@ -25,9 +25,6 @@
           >
             {{ uploadButtonText }}
           </AdminButton>
-          <AdminButton v-if="queue.length > 0 && !busy" variant="text" @click="clearQueue">
-            清空队列
-          </AdminButton>
         </div>
         <input
           ref="imageInputRef"
@@ -61,15 +58,6 @@
           <li v-for="item in queue" :key="item.id" class="queue-item">
             <span class="queue-path" :title="item.relativePath">{{ item.relativePath }}</span>
             <span class="queue-size">{{ formatFileSize(item.size) }}</span>
-            <button
-              type="button"
-              class="queue-remove"
-              :disabled="busy"
-              :aria-label="`移除 ${item.relativePath}`"
-              @click="removeQueueItem(item.id)"
-            >
-              <AppIcon icon="material-symbols:close" />
-            </button>
           </li>
         </ul>
       </div>
@@ -83,16 +71,17 @@
 import { computed, ref } from 'vue'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
-import AppIcon from '@/components/common/AppIcon.vue'
-import { uploadImages } from '@/api/image'
+import { getAdminImages, uploadImages } from '@/api/image'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { formatFileSize } from '@/utils/imageMeta'
 import { IMAGE_ACCEPT, describeSkippedImageFiles } from '@/utils/imageFiles'
+import { readErrorMessage } from '@/utils/errorMessage'
 import {
   appendToImageQueue,
   buildImportNoticeText,
   collectDropCandidates,
   createCandidateFromFile,
+  reconcileLandedQueueItems,
   removeUploadedItems,
   type ImportCandidate,
   type ImageQueueItem,
@@ -208,24 +197,6 @@ function addCandidates(candidates: ImportCandidate[]) {
   }
 }
 
-function removeQueueItem(id: string) {
-  if (busy.value) return
-  if (!queue.value.some((item) => item.id === id)) return
-  queue.value = queue.value.filter((item) => item.id !== id)
-  stats.value = {
-    ...stats.value,
-    added: Math.max(0, stats.value.added - 1)
-  }
-  uploadError.value = ''
-}
-
-function clearQueue() {
-  if (busy.value) return
-  queue.value = []
-  stats.value = { added: 0, duplicates: 0, rejected: [] }
-  uploadError.value = ''
-}
-
 // ========== 上传 ==========
 
 const uploadButtonText = computed(() => {
@@ -235,14 +206,6 @@ const uploadButtonText = computed(() => {
   if (progress.value) return `上传中 ${progress.value.uploaded}/${progress.value.total}`
   return '上传中...'
 })
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = (error as { message?: unknown }).message
-    if (typeof message === 'string' && message.trim()) return message.trim()
-  }
-  return fallback
-}
 
 async function startUpload() {
   if (busy.value || queue.value.length === 0) return
@@ -269,15 +232,39 @@ async function startUpload() {
     toast(`上传成功，共 ${result.images.length} 张`)
     emit('uploaded')
   } catch (error) {
-    const reason = errorText(error, '上传失败')
+    const reason = readErrorMessage(error, '上传失败')
     if (completed > 0) {
       queue.value = removeUploadedItems(queue.value, items.slice(0, completed))
       stats.value = {
         ...stats.value,
         added: Math.max(0, stats.value.added - completed)
       }
-      const remaining = items.length - completed
-      uploadError.value = `上传中断：${reason}。已完成的 ${completed} 张已上传并保留在图片库中，队列保留剩余 ${remaining} 张，可修正后重试。`
+    }
+
+    // 失败分片里可能有图片已按顺序落库：拉最新列表把已入库项从队列移除，避免重复上传；
+    // 对账请求本身失败时保留现有错误提示与队列，不静默吞掉
+    let landedCount = 0
+    try {
+      const data = await getAdminImages(1, 50, '', '')
+      const reconciled = reconcileLandedQueueItems(queue.value, data.images ?? [])
+      if (reconciled.removed.length > 0) {
+        queue.value = reconciled.queue
+        stats.value = {
+          ...stats.value,
+          added: Math.max(0, stats.value.added - reconciled.removed.length)
+        }
+      }
+      landedCount = reconciled.removed.length
+    } catch {
+      // 保留原错误提示与队列，继续走下方提示
+    }
+
+    const remaining = queue.value.length
+    if (completed > 0) {
+      const landedText = landedCount > 0 ? `，另已发现 ${landedCount} 张已入库并从队列移除` : ''
+      uploadError.value = `上传中断：${reason}。已完成的 ${completed} 张已上传并保留在图片库中${landedText}，队列保留剩余 ${remaining} 张，可修正后重试。`
+    } else if (landedCount > 0) {
+      uploadError.value = `上传失败：${reason}。已发现 ${landedCount} 张已入库并从队列移除，队列保留剩余 ${remaining} 张，可修正后重试。`
     } else {
       uploadError.value = `上传失败：${reason}。已上传的图片仍保留在图片库中，刷新后可在下方列表查看，可修正后重试。`
     }
@@ -433,33 +420,6 @@ async function startUpload() {
   color: var(--color-muted);
   line-height: 1.5;
   white-space: nowrap;
-}
-
-.queue-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-muted);
-  font-size: 14px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.queue-remove:hover:not(:disabled) {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.queue-remove:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 @media (max-width: 480px) {

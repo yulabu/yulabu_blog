@@ -16,6 +16,13 @@ export const IMAGE_FILTER_TABS: ImageFilterTab[] = [
   { label: '未引用', value: 'other' }
 ]
 
+// 把地址栏的 type 归一化为合法筛选值；未知或非法值一律按「全部」处理
+export function parseImageFilterType(value: unknown): '' | AdminImageFilterType {
+  if (typeof value !== 'string' || !value) return ''
+  const matched = IMAGE_FILTER_TABS.find((tab) => tab.value && tab.value === value)
+  return matched ? matched.value : ''
+}
+
 export type ImageReferenceTone = 'content' | 'cover' | 'diary' | 'unbound'
 
 export interface ImageReferenceDisplay {

@@ -133,6 +133,9 @@
         </AdminFormRow>
 
         <AdminFormField label="正文">
+          <div class="content-toolbar">
+            <AdminButton variant="text" @click="goImageManager">去图片管理导入图片</AdminButton>
+          </div>
           <AdminMarkdownField v-model="form.content" :upload-images="uploadImagesForEditor" :disabled="isTrash" />
         </AdminFormField>
       </AdminForm>
@@ -367,8 +370,10 @@ function closeMatchResult() {
   matchResult.value = null
 }
 
+// 图片管理入口统一新标签页打开：不触发本页未保存离开确认，也不丢匹配结果条
 function goImageManager() {
-  router.push('/admin/images')
+  const href = router.resolve('/admin/images').href
+  window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 // 自动匹配文中图片：只处理未被 /uploads/ 覆盖的本地引用，按原文件名匹配后把成功项改写为标准 Markdown
@@ -723,6 +728,12 @@ onMounted(() => {
 .tag-field :deep(.tag-multi-select) {
   flex: 1;
   min-width: 0;
+}
+
+.content-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-1);
 }
 
 .btn-add {

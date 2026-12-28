@@ -3,17 +3,14 @@
 const { Op } = require('sequelize');
 const { Post, Image } = require('@models');
 const { tagInclude } = require('@services/post');
+// LIKE 模式转义的唯一实现在 utils/searchKeywords.js（图片库搜索同用）
+const { escapeLikePattern } = require('@utils/searchKeywords');
 
 const SNIPPET_MAX_CHARS = 100;
 const SNIPPET_LEAD_CHARS = 30;
 const ELLIPSIS = '…';
 
 const KEYWORD_WEIGHTS = { title: 3, summary: 2, content: 1 };
-
-// LIKE 模式转义：%、_、\ 按普通字符匹配（MySQL LIKE 默认转义符是反斜杠）
-function escapeLikePattern(keyword) {
-  return String(keyword).replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 // 多关键词 AND：每个关键词都要在标题、摘要、正文之一命中
 function buildKeywordCondition(keywords) {

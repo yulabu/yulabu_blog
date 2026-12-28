@@ -2,6 +2,7 @@
 // 只有最新一次请求的响应或错误能更新列表状态，旧响应和旧错误一律丢弃。
 import { ref, watch, onMounted, getCurrentScope, onScopeDispose } from 'vue'
 import { useMessageBox } from './useMessageBox'
+import { readErrorMessage } from '@/utils/errorMessage'
 
 export interface UseAdminListOptions<T> {
   pageSize?: number
@@ -35,14 +36,6 @@ export function useAdminList<T = any>(
   let latestSeq = 0
   let scheduled: { seq: number; promise: Promise<void> } | null = null
 
-  function readError(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) {
-      const message = (e as { message?: unknown }).message
-      if (typeof message === 'string' && message.trim()) return message
-    }
-    return errorMessage
-  }
-
   async function runRequest(seq: number) {
     if (seq !== latestSeq) return
     const requestPage = page.value
@@ -53,7 +46,7 @@ export function useAdminList<T = any>(
       totalPages.value = paginated ? extractTotalPages(data) : 1
     } catch (e) {
       if (seq !== latestSeq) return
-      error.value = readError(e)
+      error.value = readErrorMessage(e, errorMessage)
       // 兼容尚未接入 error 状态的旧页面：失败仍然弹出轻提示，不静默
       toast(error.value, 'error')
     } finally {

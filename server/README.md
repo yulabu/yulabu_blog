@@ -157,7 +157,7 @@ HTTP 请求
 |---|---|---|
 | `config/` | 外部输入边界（见下） | **不依赖任何项目模块**（共享内核） |
 | `errors/` | `AppError` + 错误翻译表 + 响应形状 | 仅额外允许 `@config` |
-| `utils/` | 纯函数 / 纯常量：`date.js`（北京时间日界）、`log.js`（日志行格式）、`uploadUrl.js`（`/uploads/` 契约）、`imageRefTypes.js`（图片引用类型名）、`searchKeywords.js`（搜索关键词拆词去重） | node 内置 + `@config` / `@errors` |
+| `utils/` | 纯函数 / 纯常量：`date.js`（北京时间日界）、`imageMeta.js`（图片原始元数据清洗与长度常量）、`log.js`（日志行格式）、`uploadUrl.js`（`/uploads/` 契约）、`imageRefTypes.js`（图片引用类型名）、`searchKeywords.js`（搜索关键词拆词去重与 LIKE 模式转义） | node 内置 + `@config` / `@errors` |
 | `models/` | 表定义与关联 | `@config` / `@errors` |
 | `dto/` `vo/` | 入参校验 / 出参格式化 | 共享内核 `@errors` / `@utils` / `@config`（护栏断言⑩ 钉成白名单；utils 已保证是纯函数：vo 取 URL 前缀、dto 取图片类型白名单与设置 schema） |
 | `services/` | 领域能力：碰 I/O/DB、被 ≥2 个调用方共用、**不认识 req/res**（可用 `AppError` 表达状态，见下） | `models` / `config` / `errors` / `utils` |
@@ -185,7 +185,7 @@ HTTP 请求
 - **环境配置（运维在部署时定）**：`config/env.js` 是**后端唯一读 `process.env` 的文件**，负责默认值、类型转换与必填校验。`config/{database,image,backup,auth}.js` 只从它派生语义，自己不读 env；`config/timezone.js` 是北京时间偏移（+08:00）的唯一事实
 - **站点设置（管理员在后台定）**：`config/settings.js` 是 setting 表的键定义、「文本 ↔ 强类型」编解码与**值类型校验**（`validateSettingValue`，返回 `{ ok, message }`——config 属共享内核，护栏② 禁止它依赖 `@errors`，所以抛 AppError 仍在 dto）三者的唯一入口。新增一个布尔设置项只需在这里登记一行（`dto/setting.dto.js` 直接读这份契约），**不需要改表结构**（key/value 表，缺行即用默认值）；要加非布尔类型，也只改这一处（改前 dto 自己硬写一份 `type !== 'boolean'`，加类型要动两处）
 
-**不进 config/ 的**：内部实现常量随代码走——限流阈值留在 `middleware/rateLimiter.js`、GC 保留期留在 `jobs/imageGc.js`、访问日志保留期留在 `jobs/visitGc.js`、任务间隔留在 `jobs/index.js`、抓图超时留在 `services/ogImage.js`、允许的图片格式留在 `services/image/store.js`、图表窗口白名单留在 `dto/dashboard.dto.js`（它只约束「外面能传什么」，属 DTO；2026-10-02 修正，旧文写的是 controllers/adminController.js）。判据：**这个值外部能定吗？被两层以上共用吗？**都不满足就留在自己的模块里。
+**不进 config/ 的**：内部实现常量随代码走——限流阈值留在 `middleware/rateLimiter.js`、GC 保留期留在 `jobs/imageGc.js`、访问日志保留期留在 `jobs/visitGc.js`、任务间隔留在 `jobs/index.js`、抓图超时留在 `services/ogImage.js`、上传扩展名白名单由 `middleware/imageUpload.js`（按后缀拒绝非法文件）与 `services/image/store.js`（sharp 真实格式解码）各按职责持有（前端共享判断在 `frontend/admin/src/utils/imageFiles.ts`）、图表窗口白名单留在 `dto/dashboard.dto.js`（它只约束「外面能传什么」，属 DTO；2026-10-02 修正，旧文写的是 controllers/adminController.js）。判据：**这个值外部能定吗？被两层以上共用吗？**都不满足就留在自己的模块里。
 
 两条配套不变量：
 
@@ -243,9 +243,9 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 上传链路：`POST /api/images/upload` → multer 按扩展名白名单（`jpg / jpeg / png / webp`，不区分大小写）过滤并由 `middleware/imageUpload.js` 在写入 `UPLOAD_DIR/.tmp` 前拒绝非法后缀（400「只支持上传 jpg/jpeg/png/webp 图片」）→ 流式落到 `UPLOAD_DIR/.tmp` → sharp 转 webp（+ 400px 缩略图 `*.thumb.webp`）并校验真实格式，落到 `UPLOAD_DIR/YYYY/MM/` → 写 `image` 表（只存 `storage_path` / `thumb_path` / `original_name` / `original_path` / `file_size` / `width` / `height` / `orphan_since`；宽高取 sharp **EXIF 旋转后**的输出尺寸）→ 每张返回 `{ image_id, url, thumb_url }`（形状唯一出处 `vo/image.vo.js` 的 `uploadedImageVO`，专栏封面上传共用同一形状）。编排（单请求总量校验 / 顺序落库 / 临时文件收尾）与失败补偿都在 `services/image/upload.js`：**建行失败会回删刚落盘的原图与缩略图**——否则这对文件在 `image` 表里没有任何记录，GC 的三条路径都碰不到（会永久占盘且从库里看不出来）。批量上传保持「任一张失败即中断、已成功的留库由 GC 宽限回收」的语义（前端分片上传同样不回滚、不重试）。
 
-- **上传校验与原始元数据**：只有 `imageUpload.js` 的扩展名白名单通过后才进入转码，sharp 解码仍会拒绝伪装后缀的真实非图片；普通单张/批量上传（封面、日记封面、编辑器上传）记录 `original_name` 为上传文件 basename（multer 设 `defParamCharset: 'utf8'`，中文等非 ASCII 文件名按 UTF-8 保存）、`original_path` 为空；图片管理页批量导入经 multipart 文本字段 `original_paths`（JSON 字符串数组，与本次文件逐项对应）提交相对文件夹路径（不含文件名），DTO 要求数组长度与文件数一致、每项为字符串、剥离控制字符且 ≤512 字，空串按无路径处理。两列只用于展示与匹配，不参与磁盘读写；老图片两列为 NULL。
-- **后台图片库与删除**：`GET /api/admin/images` 支持 `type=post_content|cover|diary|other`（白名单派生自 `utils/imageRefTypes.js`）、`q` 按 `original_name` 大小写不敏感模糊搜索（≤100 字符）、`page` / `limit`（分页走 `dto/common.dto.js`）与 `page` 响应；列表 / 详情 VO 在原有字段上增加 `original_name`、`original_path`、`width`、`height`，上传响应形状不变。单张与批量删除都由 `services/image/remove.js` 做引用守卫（任一被引用整体 400），先事务删行再删磁盘文件。
-- **正文图片匹配**：`POST /api/admin/images/match` 受登录保护，请求体 `{ paths: string[] }`（DTO 限 ≤500 项，每项 trim 后非空且 ≤512 字），响应 `{ matched: [{ index, image }], unmatched: [{ index, path }], conflicts: [{ index, path, candidates }] }`，`image` 与 `candidates` 经 `imageMatchVO` 只含元数据（`id` / `url` / `thumb_url` / `original_name` / `original_path` / `width` / `height`）。规则集中在 `services/image/match.js`：路径归一化（URL 解码、反斜杠转正斜杠、丢弃空段与 `./`）后取 basename 小写比较，先匹配完整 `original_name`，否则退到去掉扩展名的主干；只让 `original_name` 非空的记录参与（老图不参与）；同名多候选时用请求路径与 `original_path` 的组合路径做同后缀 / 目录边界消歧，仍非唯一则完整列出候选归 `conflicts`（不自动选第一张），零张归 `unmatched`。接口只读、不读磁盘、不改图片引用，文章保存时仍由 `services/image/derive.js` 派生引用指针。
+- **上传校验与原始元数据**：只有 `imageUpload.js` 的扩展名白名单通过后才进入转码，sharp 解码仍会拒绝伪装后缀的真实非图片；普通单张/批量上传（封面、日记封面、编辑器上传）记录 `original_name` 为上传文件 basename（multer 设 `defParamCharset: 'utf8'`，中文等非 ASCII 文件名按 UTF-8 保存）、`original_path` 为空；图片管理页批量导入经 multipart 文本字段 `original_paths`（JSON 字符串数组，与本次文件逐项对应）提交相对文件夹路径（不含文件名），DTO 要求数组长度与文件数一致、每项为字符串、剥离控制字符且 ≤512 字，空串按无路径处理。控制字符剥离、原始文件名 basename / 255 截断与相对路径归一化统一在 `utils/imageMeta.js`（DTO 与上传落库共用，中文按码点安全截断）。两列只用于展示与匹配，不参与磁盘读写；老图片两列为 NULL。
+- **后台图片库与删除**：`GET /api/admin/images` 支持 `type=post_content|cover|diary|other`（白名单派生自 `utils/imageRefTypes.js`）、`q` 按 `original_name` 大小写不敏感模糊搜索（≤100 字符，LIKE 通配符经 `utils/searchKeywords.js` 转义）、`page` / `limit`（分页走 `dto/common.dto.js`）与 `page` 响应；列表 / 详情 VO 在原有字段上增加 `original_name`、`original_path`、`width`、`height`，上传响应形状不变。单张与批量删除都由 `services/image/remove.js` 在同一事务内完成引用守卫与删行（任一被引用整体 400），提交后再删磁盘文件。
+- **正文图片匹配**：`POST /api/admin/images/match` 受登录保护，请求体 `{ paths: string[] }`（DTO 限 ≤500 项，每项 trim 后非空且 ≤512 字），响应 `{ matched: [{ index, image }], unmatched: [{ index, path }], conflicts: [{ index, path, candidates }] }`，`image` 与 `candidates` 经 `imageMatchVO` 只含元数据（`id` / `url` / `thumb_url` / `original_name` / `original_path` / `width` / `height`）。规则集中在 `services/image/match.js`：路径归一化（URL 解码、反斜杠转正斜杠、丢弃空段与 `./`）后取 basename 小写比较，先匹配完整 `original_name`，否则退到去掉扩展名的主干；只让 `original_name` 非空的记录参与（老图不参与）；同名多候选时用请求路径与 `original_path` 消歧：无目录候选只匹配无目录且完整路径相等的请求，带目录候选不匹配无目录请求，双方都有目录才按完整路径相等 / 同后缀 / 目录边界匹配；仍非唯一则完整列出候选归 `conflicts`（不自动选第一张），零张归 `unmatched`。接口只读、不读磁盘、不改图片引用，文章保存时仍由 `services/image/derive.js` 派生引用指针。
 - **上传目录只读审计**：`node scripts/audit-uploads.js` 只读扫描 `UPLOAD_DIR` 与 `image` 表，分类输出异常布局/后缀文件（允许布局 `YYYY/MM/<时间戳>-<随机>.webp` 与可选 `.thumb.webp`）、历史遗留目录、磁盘有但库无记录、库有但磁盘缺原图/缩略图、`.tmp` 残留，带汇总计数与每类样例（最多 20 条）；不删除或移动文件、不写数据库。
 
 引用与回收：
@@ -278,7 +278,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 - 公开接口 `GET /api/search` 只收 `q` 与 `page`，不接收 `pageSize` / `limit`（未知参数忽略）；每页固定 5 条。`q` 必须是非空单个字符串（≤64 字符），按空白拆词去重后最多 5 个；`page` 默认 1，必须是 1–1000 的整数，否则 400（走 `dto/common.dto.js` 的 `paginate(query, { strict: true, pageSize: 5 })`）
 - 匹配范围是标题、摘要、正文三字段（**不匹配标签名**），多词 AND，`%` / `_` / `\` 按字面转义；相关度标题 3 / 摘要 2 / 正文 1 累加（打分与关键词定位用 NFD 去变音 + 小写归一化，与数据库 `utf8mb4_unicode_ci` 口径对齐），同分按创建时间倒序、文章 id 倒序；公开接口只查 `published`
 - 片段在服务端剥掉 Markdown 与 HTML 标签为纯文本、压缩空白，优先截取正文关键词附近约 100 字符（前后截断加省略号）；正文无命中时同样围绕摘要中的关键词截取，再回退摘要或正文开头，空时返回空串；不返回可执行 HTML
-- 旧 `GET /api/posts?q=` 与后台 `GET /api/admin/posts?q=` 复用同一套三字段匹配（`utils/searchKeywords.js` 拆词、`services/search.js` 构造条件），但保留各自原有排序、分页与 `tag_id` / `status` 筛选
+- 旧 `GET /api/posts?q=` 与后台 `GET /api/admin/posts?q=` 复用同一套三字段匹配（`utils/searchKeywords.js` 拆词与 LIKE 转义、`services/search.js` 构造条件），但保留各自原有排序、分页与 `tag_id` / `status` 筛选
 - 分层：`dto/search.dto.js`（入参严格校验，分页走 `common.dto` 的严格模式，拆词走 `utils/searchKeywords.js`）→ `controllers/searchController.js` → `services/search.js`（匹配 / 打分 / 片段 / 查询）→ `vo/search.vo.js`（列表项 + `snippet`）；文章标签 include 统一用 `services/post.js` 的 `tagInclude`
 
 ### 备份

@@ -113,6 +113,39 @@ export function removeUploadedItems(queue: ImageQueueItem[], uploaded: ImageQueu
   return queue.filter((item) => !uploadedIds.has(item.id))
 }
 
+export interface LandedImageRecord {
+  original_name?: string | null
+  original_path?: string | null
+}
+
+export interface ReconcileQueueResult {
+  queue: ImageQueueItem[]
+  removed: ImageQueueItem[]
+}
+
+// 上传中途失败后按图片库最新记录对账：与已落库图片 original_name + original_path 完全相同的队列项移除，
+// 避免失败分片里服务端已顺序落库的图片被重复上传；空路径（null / ''）等价，未落库项保留供重试
+export function reconcileLandedQueueItems(
+  queue: ImageQueueItem[],
+  libraryImages: readonly LandedImageRecord[]
+): ReconcileQueueResult {
+  const landedKeys = new Set(
+    libraryImages.map((image) => {
+      const name = typeof image.original_name === 'string' ? image.original_name : ''
+      const path = typeof image.original_path === 'string' ? image.original_path : ''
+      return `${name}\u0000${path}`
+    })
+  )
+  const removed: ImageQueueItem[] = []
+  const kept: ImageQueueItem[] = []
+  for (const item of queue) {
+    const key = `${item.file.name}\u0000${item.originalPath}`
+    if (landedKeys.has(key)) removed.push(item)
+    else kept.push(item)
+  }
+  return { queue: kept, removed }
+}
+
 // 导入区的累计提示文案：已添加 N 张，忽略 M 个不支持的文件（类型列表），必要时补充重复数
 export function buildImportNoticeText(stats: ImportQueueStats): string {
   if (stats.added === 0 && stats.rejected.length === 0 && stats.duplicates === 0) return ''

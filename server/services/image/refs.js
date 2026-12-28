@@ -58,7 +58,8 @@ ${_joins}
 
 // 指定引用类型的图片 ID 集合；type=ORPHAN_TYPE（'other'）返回全部被引用 ID（供差集筛孤儿）
 // 归类比对：post_image → post_content，post/blog_column → cover，diary → diary
-async function findReferencedImageIds(type) {
+// 可选 transaction：删图守卫在同事务内查引用时传入；不传时保持普通查询
+async function findReferencedImageIds(type, transaction = null) {
   const sources = type === ORPHAN_TYPE
     ? REFERENCE_SOURCES
     : REFERENCE_SOURCES.filter(s => s.filterType === type)
@@ -69,7 +70,8 @@ async function findReferencedImageIds(type) {
     column: s.imageColumn,
     rows: await s.model.findAll({
       where: { [s.imageColumn]: { [Op.ne]: null } },
-      attributes: [s.imageColumn]
+      attributes: [s.imageColumn],
+      ...(transaction ? { transaction } : {})
     })
   })))
 

@@ -2,14 +2,13 @@ const AppError = require('@errors/AppError');
 // 类型白名单的唯一出处是 utils/imageRefTypes.js（三个真实引用类型 + 伪类型 other）——
 // 改前这里手写了第二份，漏了 diary，导致只作日记封面的图任何筛选都查不到
 const { IMAGE_LIST_TYPES } = require('@utils/imageRefTypes');
+// 原始相对路径的控制字符剥离与长度上限在 utils/imageMeta.js（与上传落库共用）
+const { stripControlChars, ORIGINAL_PATH_MAX_CHARS } = require('@utils/imageMeta');
 const { parseId, paginate } = require('./common.dto');
 
 const IMAGE_SEARCH_MAX_CHARS = 100;
-const ORIGINAL_PATH_MAX_CHARS = 512;
 const IMAGE_MATCH_MAX_PATHS = 500;
 const IMAGE_MATCH_PATH_MAX_CHARS = 512;
-// C0/C1 控制字符与 DEL：文件名/相对路径里的控制字符一律剥掉
-const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 
 // ========== 图片列表查询参数 ==========
 // q：可选的原文件名关键词（字符串、trim、限长），空串视为不搜索
@@ -65,7 +64,7 @@ function imageUploadDTO(body, fileCount) {
     if (typeof item !== 'string') {
       throw new AppError(400, '图片相对路径格式不正确');
     }
-    const cleaned = item.replace(CONTROL_CHARS_RE, '');
+    const cleaned = stripControlChars(item);
     if (cleaned.length > ORIGINAL_PATH_MAX_CHARS) {
       throw new AppError(400, `图片相对路径不能超过${ORIGINAL_PATH_MAX_CHARS}个字符`);
     }
