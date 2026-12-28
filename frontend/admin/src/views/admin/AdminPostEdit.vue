@@ -7,20 +7,81 @@
       <template #actions>
         <AdminButton variant="secondary" @click="goBack">返回</AdminButton>
         <template v-if="isTrash">
+          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onRestoreEdit">恢复为草稿</AdminButton>
           <AdminButton variant="danger" :loading="loading" @click="onForceDeleteEdit">彻底删除</AdminButton>
         </template>
         <template v-else-if="currentStatus === 'published'">
-          <AdminButton variant="secondary" @click="openImportModal" :disabled="isTrash">导入附图片Markdown文章</AdminButton>
+          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onSavePublished">保存</AdminButton>
           <AdminButton variant="danger" :loading="loading" @click="onMoveToTrash">移至回收站</AdminButton>
         </template>
         <template v-else>
-          <AdminButton variant="secondary" @click="openImportModal">导入附图片Markdown文章</AdminButton>
+          <AdminButton variant="secondary" :loading="matching" :disabled="isTrash" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
           <AdminButton variant="secondary" :loading="loading" @click="onSaveDraft">保存草稿</AdminButton>
           <AdminButton variant="primary" :loading="loading" @click="onPublish">发布</AdminButton>
         </template>
       </template>
+
+      <div
+        v-if="matchResult"
+        class="match-result"
+        :class="`match-result--${matchResultTone}`"
+        :role="matchResult.kind === 'error' ? 'alert' : 'status'"
+        aria-live="polite"
+      >
+        <div class="match-result__body">
+          <p v-if="matchResult.kind === 'empty'" class="match-result__line">
+            正文中没有需要匹配的本地图片
+          </p>
+          <p v-else-if="matchResult.kind === 'error'" class="match-result__line">
+            自动匹配失败：{{ matchResult.message }}
+          </p>
+          <template v-else>
+            <p class="match-result__line">
+              匹配完成：成功 {{ matchResult.matchedCount }} 处<template v-if="matchResult.unmatched.length">，未匹配 {{ matchResult.unmatched.length }} 处</template><template v-if="matchResult.conflicts.length">，同名冲突 {{ matchResult.conflicts.length }} 处</template>
+            </p>
+            <div v-if="matchResult.unmatched.length" class="match-result__group">
+              <span class="match-result__label">未匹配：</span>
+              <ul class="match-result__list">
+                <li
+                  v-for="(item, i) in matchResult.unmatched"
+                  :key="`unmatched-${item.index}-${i}`"
+                  class="match-result__item"
+                  :title="item.path"
+                >
+                  {{ item.name }}
+                </li>
+              </ul>
+            </div>
+            <div v-if="matchResult.conflicts.length" class="match-result__group">
+              <span class="match-result__label">同名冲突：</span>
+              <ul class="match-result__list">
+                <li
+                  v-for="(item, i) in matchResult.conflicts"
+                  :key="`conflict-${item.index}-${i}`"
+                  class="match-result__item"
+                  :title="item.path"
+                >
+                  {{ item.name }}（{{ item.candidateCount }} 张候选）
+                </li>
+              </ul>
+            </div>
+          </template>
+        </div>
+        <div class="match-result__actions">
+          <AdminButton
+            variant="secondary"
+            :loading="matching"
+            :disabled="isTrash"
+            @click="onAutoMatchImages"
+          >
+            重新匹配
+          </AdminButton>
+          <AdminButton variant="secondary" @click="goImageManager">去图片管理</AdminButton>
+          <AdminButton variant="text" :disabled="matching" @click="closeMatchResult">关闭</AdminButton>
+        </div>
+      </div>
 
       <AdminForm>
         <AdminFormField label="标题">
@@ -95,15 +156,6 @@
         />
       </AdminFormField>
     </AdminModal>
-
-    <!-- 导入本地 Markdown 弹窗 -->
-    <ImportMarkdownModal
-      ref="importModalRef"
-      :visible="importModalVisible"
-      :loading="loading"
-      @confirm="handleImport"
-      @cancel="closeImportModal"
-    />
   </div>
 </template>
 
@@ -114,18 +166,18 @@ import { useMessageBox } from '@/composables/useMessageBox'
 import { getTags, createTag } from '@/api/tag'
 import { getAdminPost, createPost, updatePost, unbindImages, deletePost, restorePost, forceDeletePost } from '@/api/post'
 import { getAdminColumns, addColumnPost, removeColumnPost } from '@/api/column'
-import { uploadImages } from '@/api/image'
+import { uploadImages, matchImages } from '@/api/image'
 import { describeSkippedImageFiles, partitionImageFiles } from '@/utils/imageFiles'
 import {
-  convertExternalHtmlImages,
   extractLocalImageRefs,
-  matchImagesByFilename,
-  buildMarkdownWithImageUrls
+  filterMatchableImageRefs,
+  buildMarkdownWithImageUrls,
+  buildMatchedReplacements,
+  basenameOfImagePath
 } from '@/utils/importMarkdown'
 import AdminModal from '@/components/admin/AdminModal.vue'
 import AdminImageUpload from '@/components/admin/AdminImageUpload.vue'
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
-import ImportMarkdownModal from '@/components/admin/ImportMarkdownModal.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminForm from '@/components/admin/forms/AdminForm.vue'
@@ -160,16 +212,12 @@ const tagModalVisible = ref(false)
 const newTagName = ref('')
 const tagInputRef = ref(null)
 const tagSaving = ref(false)
-const importModalVisible = ref(false)
-const importModalRef = ref(null)
+const matching = ref(false)
+const matchResult = ref(null)
 
 // ===== 图片绑定：ensureDraft 延迟建草稿 + 双快照脏检查 =====
 const draftId = ref(null)
 let draftPromise = null
-
-// 分片上传进度：批量上传（编辑器粘贴多张 / 导入 Markdown 附图片）时提示到第几张，
-// 失败时也用来自查已上传多少张（已上传的图留在图片库里，正文不会写回半成品）
-const uploadProgress = ref({ done: 0, total: 0 })
 
 // 快照：上次保存/加载后的表单状态，用于脏检查
 const originalData = ref(null)
@@ -307,13 +355,73 @@ function closeTagModal() {
   newTagName.value = ''
 }
 
-function openImportModal() {
-  importModalVisible.value = true
+const matchResultTone = computed(() => {
+  const result = matchResult.value
+  if (!result) return 'success'
+  if (result.kind === 'error') return 'error'
+  if (result.kind === 'empty') return 'info'
+  return result.unmatched.length > 0 || result.conflicts.length > 0 ? 'warning' : 'success'
+})
+
+function closeMatchResult() {
+  matchResult.value = null
 }
 
-function closeImportModal() {
-  importModalVisible.value = false
-  importModalRef.value?.reset()
+function goImageManager() {
+  router.push('/admin/images')
+}
+
+// 自动匹配文中图片：只处理未被 /uploads/ 覆盖的本地引用，按原文件名匹配后把成功项改写为标准 Markdown
+// 并更新正文（不自动保存）；未匹配与冲突保持原文，结果在页内结果条展示
+async function onAutoMatchImages() {
+  if (isTrash.value || matching.value) return
+
+  const content = form.value.content
+  const refs = filterMatchableImageRefs(extractLocalImageRefs(content))
+  if (refs.length === 0) {
+    matchResult.value = { kind: 'empty' }
+    return
+  }
+
+  matching.value = true
+  try {
+    const result = await matchImages(refs.map((ref) => ref.rawPath))
+    if (form.value.content !== content) {
+      matchResult.value = { kind: 'error', message: '正文在匹配期间已修改，请重新匹配' }
+      return
+    }
+
+    const matched = Array.isArray(result?.matched) ? result.matched : []
+    const replacements = buildMatchedReplacements(refs, matched)
+    if (replacements.length > 0) {
+      form.value.content = buildMarkdownWithImageUrls(content, replacements)
+    }
+
+    const unmatched = (Array.isArray(result?.unmatched) ? result.unmatched : []).map((item) => ({
+      index: item.index,
+      path: item.path,
+      name: basenameOfImagePath(item.path)
+    }))
+    const conflicts = (Array.isArray(result?.conflicts) ? result.conflicts : []).map((item) => ({
+      index: item.index,
+      path: item.path,
+      name: basenameOfImagePath(item.path),
+      candidateCount: Array.isArray(item.candidates) ? item.candidates.length : 0
+    }))
+
+    matchResult.value = {
+      kind: 'done',
+      matchedCount: replacements.length,
+      unmatched,
+      conflicts
+    }
+  } catch (e) {
+    const message = e?.message || '未知错误'
+    matchResult.value = { kind: 'error', message }
+    toast(`自动匹配失败：${message}`, 'error')
+  } finally {
+    matching.value = false
+  }
 }
 
 async function onCreateTag() {
@@ -357,12 +465,10 @@ async function handleUploadImages(inputFiles) {
   if (files.length === 0) throw new Error('没有可上传的图片')
   // 先把草稿落库（图片要有可保存的归属对象），上传本身不需要 id
   await ensureDraft()
-  uploadProgress.value = { done: 0, total: files.length }
   return uploadImages({
     files,
     // 只在分了多片时触发（见 api/image.ts），逐片提示进度
     onProgress: (done, total) => {
-      uploadProgress.value = { done, total }
       toast(`上传中 ${done}/${total}`)
     }
   })
@@ -383,62 +489,6 @@ async function uploadCoverImage(file) {
 async function uploadImagesForEditor(files) {
   const result = await handleUploadImages(Array.from(files))
   return result.images.map((img) => img.url)
-}
-
-async function handleImport({ markdown, files }) {
-  // 先把代码块外的外链 HTML <img> 转成标准 Markdown：渲染侧已关 HTML，
-  // 不转的话导入后会按文本显示。站内相对路径仍交给下面的上传替换流程。
-  const prepared = convertExternalHtmlImages(markdown)
-  const refs = extractLocalImageRefs(prepared)
-  if (refs.length === 0) {
-    // 正文照常导入，但说清楚没图——静默关闭会让「图片没导进来」看起来像成功
-    form.value.content = prepared
-    toast('正文已导入，未发现本地图片引用', 'warning')
-    closeImportModal()
-    return
-  }
-
-  const { matched, unmatched, conflicted } = matchImagesByFilename(refs, files)
-  if (matched.length === 0) {
-    toast('没有匹配到任何图片', 'error')
-    return
-  }
-
-  loading.value = true
-  try {
-    const uniqueFiles = []
-    const seen = new Set()
-    for (const m of matched) {
-      if (!seen.has(m.file)) {
-        seen.add(m.file)
-        uniqueFiles.push(m.file)
-      }
-    }
-
-    const result = await handleUploadImages(uniqueFiles)
-    const fileToUrl = new Map()
-    result.images.forEach((img, i) => fileToUrl.set(uniqueFiles[i], img.url))
-
-    const replacements = matched.map((m) => ({
-      ref: m.ref,
-      url: fileToUrl.get(m.file)
-    }))
-
-    form.value.content = buildMarkdownWithImageUrls(prepared, replacements)
-
-    let msg = `导入完成：成功 ${matched.length} 张`
-    if (unmatched.length) msg += `，未匹配 ${unmatched.length} 张`
-    if (conflicted.length) msg += `，冲突跳过 ${conflicted.length} 张`
-    toast(msg, unmatched.length || conflicted.length ? 'warning' : 'success')
-
-    closeImportModal()
-  } catch (e) {
-    const { done, total } = uploadProgress.value
-    const uploaded = done > 0 ? `（已上传 ${done}/${total} 张，正文未改动）` : ''
-    toast(`导入失败：${e.message || '未知错误'}${uploaded}`, 'error')
-  } finally {
-    loading.value = false
-  }
 }
 
 async function fetchPost() {
@@ -693,6 +743,96 @@ onMounted(() => {
 
 .btn-add:hover {
   background: var(--color-primary-hover);
+}
+
+.match-result {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-info-bg);
+}
+
+.match-result--success {
+  background: var(--color-success-bg);
+}
+
+.match-result--warning {
+  background: var(--color-warning-bg);
+}
+
+.match-result--error {
+  background: var(--color-danger-bg);
+  border-color: rgba(var(--color-danger-rgb), 0.2);
+}
+
+.match-result__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.match-result__line {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.match-result--error .match-result__line {
+  color: var(--color-danger-text);
+}
+
+.match-result__group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.match-result__label {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  line-height: 20px;
+  color: var(--color-muted);
+}
+
+.match-result__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  max-height: 96px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.match-result__item {
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-tag);
+  background: var(--bg-card);
+  font-size: var(--font-size-xs);
+  line-height: 20px;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.match-result__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .trash-tip {
