@@ -18,6 +18,7 @@ const AdminColumnPosts = () => import('@/views/admin/AdminColumnPosts.vue');
 const AdminVisitLogList = () => import('@/views/admin/AdminVisitLogList.vue');
 const AdminDiaryList = () => import('@/views/admin/AdminDiaryList.vue');
 const AdminDiaryEdit = () => import('@/views/admin/AdminDiaryEdit.vue');
+const AdminImageList = () => import('@/views/admin/AdminImageList.vue');
 const AdminBackupList = () => import('@/views/admin/AdminBackupList.vue');
 
 const routes = [
@@ -45,7 +46,8 @@ const routes = [
       { path: 'visits', component: AdminVisitLogList },
       { path: 'diaries', component: AdminDiaryList },
       { path: 'diaries/new', component: AdminDiaryEdit },
-      { path: 'diaries/:id/edit', component: AdminDiaryEdit }
+      { path: 'diaries/:id/edit', component: AdminDiaryEdit },
+      { path: 'images', component: AdminImageList }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/admin' }

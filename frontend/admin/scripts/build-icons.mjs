@@ -11,7 +11,7 @@ const ICONS = {
   'material-symbols': [
     // AdminSidebar
     'dashboard-outline', 'article-outline', 'label-outline', 'link', 'bookmarks-outline',
-    'edit-note', 'history-outline', 'shield-person-outline', 'settings-outline', 'backup',
+    'edit-note', 'image-outline', 'history-outline', 'shield-person-outline', 'settings-outline', 'backup',
     // AdminHeader
     'expand-more', 'logout',
     // AdminSearchBar
