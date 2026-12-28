@@ -54,6 +54,7 @@ router.delete('/columns/:id/posts/:postId', columnController.removeColumnPost);
 router.put('/columns/:id/order', columnController.updateColumnPostOrder);
 
 // 图片库管理
+router.post('/images/match', imageController.matchImages);
 router.get('/images', imageController.getImages);
 router.get('/images/:id', imageController.getImageById);
 router.delete('/images/batch', imageController.deleteImagesBatch);

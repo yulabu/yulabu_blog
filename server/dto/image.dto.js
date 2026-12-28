@@ -6,6 +6,8 @@ const { parseId, paginate } = require('./common.dto');
 
 const IMAGE_SEARCH_MAX_CHARS = 100;
 const ORIGINAL_PATH_MAX_CHARS = 512;
+const IMAGE_MATCH_MAX_PATHS = 500;
+const IMAGE_MATCH_PATH_MAX_CHARS = 512;
 // C0/C1 控制字符与 DEL：文件名/相对路径里的控制字符一律剥掉
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 
@@ -72,6 +74,33 @@ function imageUploadDTO(body, fileCount) {
   return { originalPaths };
 }
 
+// ========== 文章正文图片匹配的路径列表 ==========
+// paths 必须是字符串数组：最多 500 项，每项 trim 后非空且长度不超过 512；空数组合法
+function imageMatchDTO(body) {
+  const raw = body?.paths;
+  if (!Array.isArray(raw)) {
+    throw new AppError(400, '图片路径列表格式不正确');
+  }
+  if (raw.length > IMAGE_MATCH_MAX_PATHS) {
+    throw new AppError(400, `一次最多匹配${IMAGE_MATCH_MAX_PATHS}个图片路径`);
+  }
+
+  const paths = raw.map((item) => {
+    if (typeof item !== 'string') {
+      throw new AppError(400, '图片路径格式不正确');
+    }
+    const path = item.trim();
+    if (!path) {
+      throw new AppError(400, '图片路径不能为空');
+    }
+    if (path.length > IMAGE_MATCH_PATH_MAX_CHARS) {
+      throw new AppError(400, `图片路径不能超过${IMAGE_MATCH_PATH_MAX_CHARS}个字符`);
+    }
+    return path;
+  });
+  return { paths };
+}
+
 // ========== 单张图片ID ==========
 function imageIdDTO(params) {
   return parseId(params, '图片');
@@ -88,4 +117,4 @@ function imageIdsDTO(body) {
   return ids;
 }
 
-module.exports = { imageListDTO, imageUploadDTO, imageIdDTO, imageIdsDTO };
+module.exports = { imageListDTO, imageUploadDTO, imageMatchDTO, imageIdDTO, imageIdsDTO };
