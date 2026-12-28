@@ -31,7 +31,7 @@
           <AdminImageUpload
             v-model="form.cover"
             :upload="uploadCoverImage"
-            tip="建议尺寸 16/9，jpg/png 格式"
+            tip="建议尺寸 16/9，支持 jpg/jpeg/png/webp 格式"
             :disabled="isTrash"
           />
         </AdminFormField>
@@ -115,6 +115,7 @@ import { getTags, createTag } from '@/api/tag'
 import { getAdminPost, createPost, updatePost, unbindImages, deletePost, restorePost, forceDeletePost } from '@/api/post'
 import { getAdminColumns, addColumnPost, removeColumnPost } from '@/api/column'
 import { uploadImages } from '@/api/image'
+import { describeSkippedImageFiles, partitionImageFiles } from '@/utils/imageFiles'
 import {
   convertExternalHtmlImages,
   extractLocalImageRefs,
@@ -344,11 +345,16 @@ async function onCreateTag() {
   }
 }
 
-async function handleUploadImages(files) {
+async function handleUploadImages(inputFiles) {
   if (isTrash.value) {
     toast('回收站文章为只读，请先恢复为草稿', 'error')
     throw new Error('trash readonly')
   }
+  const { accepted: files, rejected } = partitionImageFiles(Array.from(inputFiles))
+  if (rejected.length > 0) {
+    toast(describeSkippedImageFiles(rejected), files.length === 0 ? 'error' : 'warning')
+  }
+  if (files.length === 0) throw new Error('没有可上传的图片')
   // 先把草稿落库（图片要有可保存的归属对象），上传本身不需要 id
   await ensureDraft()
   uploadProgress.value = { done: 0, total: files.length }

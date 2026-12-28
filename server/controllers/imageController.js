@@ -1,55 +1,42 @@
-const { Op } = require('sequelize')
 const AppError = require('@errors/AppError')
 const { Image } = require('@models')
 // 上传落库 + 批量编排 + 临时文件清理的归属见该文件头注
-const { createImagesFromUpload } = require('@services/image/upload')
-// 引用判定（按类型筛图 / 反查引用位置）的唯一出处在 services/image/refs.js
-const { findReferencedImageIds, attachReferences } = require('@services/image/refs')
+const { createImagesFromUpload, discardTempFiles } = require('@services/image/upload')
+// 列表查询（引用类型筛选 + 原文件名搜索 + 分页）在 services/image/list.js（判据①）
+const { listImages } = require('@services/image/list')
+// 引用判定（反查引用位置）的唯一出处在 services/image/refs.js
+const { attachReferences } = require('@services/image/refs')
 // 删图（引用守卫 + 先事务删行再删文件）在 services/image/remove.js（判据②）
 const { deleteUnreferencedImages } = require('@services/image/remove')
-// 伪类型 'other'（无引用/孤儿）的名字出处在 utils/imageRefTypes.js
-const { ORPHAN_TYPE } = require('@utils/imageRefTypes')
-const { imageListDTO, imageIdDTO, imageIdsDTO } = require('@dto/image.dto')
+const { imageListDTO, imageUploadDTO, imageIdDTO, imageIdsDTO } = require('@dto/image.dto')
 const { imageVO, uploadedImageVO } = require('@vo/image.vo')
 
 // 批量上传图片：编排（总量校验 / 顺序落库 / 临时文件收尾 / 失败回删）都在 services/image/upload.js（判据②）。
-// 这里只做「有没有文件」的请求级检查 → 调 service → 用唯一形状出处 uploadedImageVO 组装响应
+// 这里只做「有没有文件」的请求级检查、入参校验（DTO）→ 调 service → 用唯一形状出处 uploadedImageVO 组装响应
 const uploadBatch = async (req, res) => {
   const files = req.files
   if (!files || files.length === 0) {
     throw new AppError(400, '没有上传文件')
   }
 
-  const images = await createImagesFromUpload(files)
+  let originalPaths
+  try {
+    ({ originalPaths } = imageUploadDTO(req.body, files.length))
+  } catch (err) {
+    // 落盘发生在 multer 阶段：入参不合法时也要把本次临时文件清掉，不留残渣
+    await discardTempFiles(files)
+    throw err
+  }
+
+  const images = await createImagesFromUpload(files, originalPaths)
   res.json({ images: images.map(uploadedImageVO) })
 }
 
-// 图片库列表：分页 + 引用类型筛选（other = 无引用孤儿）
+// 图片库列表：分页 + 引用类型筛选（other = 无引用孤儿）+ 原文件名关键词搜索
 const getImages = async (req, res) => {
-  const { page, limit, offset, type } = imageListDTO(req.query)
+  const { page, limit, offset, type, q } = imageListDTO(req.query)
+  const { rows, count } = await listImages({ type, q, limit, offset })
 
-  const where = {}
-  if (type && type !== ORPHAN_TYPE) {
-    const ids = await findReferencedImageIds(type)
-    if (ids.length === 0) {
-      return res.json({ images: [], total: 0, page, totalPages: 0 })
-    }
-    where.image_id = { [Op.in]: ids }
-  } else if (type === ORPHAN_TYPE) {
-    const ids = await findReferencedImageIds(ORPHAN_TYPE)
-    if (ids.length > 0) {
-      where.image_id = { [Op.notIn]: ids }
-    }
-  }
-
-  const { rows, count } = await Image.findAndCountAll({
-    where,
-    order: [['created_at', 'DESC']],
-    limit,
-    offset
-  })
-
-  await attachReferences(rows)
   res.json({
     images: rows.map(imageVO),
     total: count,

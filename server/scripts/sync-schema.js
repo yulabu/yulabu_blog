@@ -149,6 +149,21 @@ async function syncSchema() {
     console.log(infoLine('sync-schema', 'image.orphan_since 已添加'));
   }
 
+  // image.original_name / image.original_path：上传时的原始文件名与相对路径（图片管理与自动匹配用）
+  // 新列可为空，存量行保持 NULL，不回填；已有列则跳过，重复执行不会重复 ALTER
+  if (!(await hasColumn('image', 'original_name'))) {
+    await sequelize.query(
+      `ALTER TABLE \`image\` ADD COLUMN \`original_name\` VARCHAR(255) NULL COMMENT '原始文件名（含扩展名）' AFTER \`thumb_path\``
+    );
+    console.log(infoLine('sync-schema', 'image.original_name 已添加'));
+  }
+  if (!(await hasColumn('image', 'original_path'))) {
+    await sequelize.query(
+      `ALTER TABLE \`image\` ADD COLUMN \`original_path\` VARCHAR(512) NULL COMMENT '上传时的相对文件夹路径（仅展示与匹配用）' AFTER \`original_name\``
+    );
+    console.log(infoLine('sync-schema', 'image.original_path 已添加'));
+  }
+
   // image.width / image.height：原图尺寸（画廊按真实 cover 比例陈列；EXIF 旋转后像素）
   if (!(await hasColumn('image', 'width'))) {
     await sequelize.query(

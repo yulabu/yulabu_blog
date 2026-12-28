@@ -27,7 +27,7 @@
           />
         </AdminFormField>
 
-        <AdminFormField label="封面图" hint="点击或拖拽上传，建议 16/9，jpg/png 格式">
+        <AdminFormField label="封面图" hint="点击或拖拽上传，建议 16/9，支持 jpg/jpeg/png/webp 格式">
           <AdminImageUpload
             v-model="form.cover"
             :upload="uploadCover"

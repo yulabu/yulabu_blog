@@ -16,6 +16,16 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: true,
             comment: '缩略图相对路径'
         },
+        original_name: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
+            comment: '原始文件名（含扩展名）'
+        },
+        original_path: {
+            type: DataTypes.STRING(512),
+            allowNull: true,
+            comment: '上传时的相对文件夹路径（仅展示与匹配用）'
+        },
         file_size: {
             type: DataTypes.INTEGER,
             allowNull: true,

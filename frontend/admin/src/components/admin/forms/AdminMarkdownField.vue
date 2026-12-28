@@ -21,6 +21,7 @@ import '@/utils/mdEditorSetup'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import { useMessageBox } from '@/composables/useMessageBox'
+import { describeSkippedImageFiles, partitionImageFiles } from '@/utils/imageFiles'
 
 const props = defineProps({
   modelValue: {
@@ -88,8 +89,13 @@ const toolbars = [
 
 async function handleUpload(files, callback) {
   if (locked.value || !props.uploadImages) return
+  const { accepted, rejected } = partitionImageFiles(Array.from(files))
+  if (rejected.length > 0) {
+    toast(describeSkippedImageFiles(rejected), accepted.length === 0 ? 'error' : 'warning')
+  }
+  if (accepted.length === 0) return
   try {
-    const urls = await props.uploadImages(files)
+    const urls = await props.uploadImages(accepted)
     callback(urls)
   } catch (e) {
     // 透出后端文案（超限时是"单次最多上传 50 张图片"这类具体原因），兜底才是通用提示

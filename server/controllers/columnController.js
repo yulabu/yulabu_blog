@@ -60,7 +60,9 @@ exports.uploadColumnCover = async (req, res) => {
   }
 
   try {
-    res.json({ image: uploadedImageVO(await createImageFromUpload(file.path)) });
+    res.json({
+      image: uploadedImageVO(await createImageFromUpload(file.path, { originalName: file.originalname }))
+    });
   } finally {
     await discardTempFiles([file]);
   }
