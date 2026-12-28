@@ -33,17 +33,6 @@
       </template>
 
       <div class="selection-bar">
-        <label class="select-all" :class="{ disabled: selectableIds.length === 0 }">
-          <input
-            type="checkbox"
-            :checked="allSelected"
-            :indeterminate="someSelected"
-            :disabled="selectableIds.length === 0"
-            @change="toggleSelectAll"
-          />
-          <span>全选本页未引用{{ selectableIds.length ? `（${selectableIds.length}）` : '' }}</span>
-        </label>
-        <span v-if="selectedIds.size > 0" class="selection-count">已选 {{ selectedIds.size }} 张</span>
         <AdminButton
           class="batch-delete"
           variant="danger"
@@ -168,7 +157,7 @@
 // 图片管理页：多文件夹/拖拽导入队列与缩略图网格浏览（筛选、搜索、分页、预览、复制、删除与引用跳转）。
 // 上传结束（成功或中断）后回到第一页并刷新列表，让已落库图片立即可见。
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAdminList } from '@/composables/useAdminList'
 import { useAsyncAction } from '@/composables/useAsyncAction'
 import { useMessageBox } from '@/composables/useMessageBox'
@@ -185,10 +174,12 @@ import {
   formatImageDimensions,
   imageDisplayName,
   imageReferenceDisplay,
-  isImageUnreferenced
+  isImageUnreferenced,
+  parseImageFilterType
 } from '@/utils/imageMeta'
 import { formatBeijingDateTime } from '@/utils/date'
 import { copyText } from '@/utils/clipboard'
+import { readErrorMessage } from '@/utils/errorMessage'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminSearchBar from '@/components/admin/AdminSearchBar.vue'
 import AdminModal from '@/components/admin/AdminModal.vue'
@@ -198,10 +189,17 @@ import Pagination from '@/components/common/Pagination.vue'
 
 const PAGE_SIZE = 12
 
+const route = useRoute()
 const router = useRouter()
 const { toast, confirm } = useMessageBox()
 
-const activeType = ref<'' | AdminImageFilterType>('')
+// 筛选 tab 与地址栏 type 双向同步：直接访问带 type 的地址即选中对应 tab 并按其加载，
+// 非法值按「全部」处理并把这枚无效参数清掉；搜索 q 只留本地状态
+const initialType = parseImageFilterType(route.query.type)
+const activeType = ref<'' | AdminImageFilterType>(initialType)
+if (route.query.type !== undefined && initialType === '') {
+  router.replace({ query: { ...route.query, type: undefined } })
+}
 const searchQuery = ref('')
 
 const {
@@ -244,8 +242,21 @@ function onFilterChange(value: '' | AdminImageFilterType) {
   activeType.value = value
   page.value = 1
   clearSelection()
+  router.replace({ query: { ...route.query, type: value || undefined } })
   fetchImages()
 }
+
+watch(
+  () => route.query.type,
+  (val) => {
+    const next = parseImageFilterType(val)
+    if (next === activeType.value) return
+    activeType.value = next
+    page.value = 1
+    clearSelection()
+    fetchImages()
+  }
+)
 
 function onSearch(query: string) {
   const next = query.trim()
@@ -295,16 +306,6 @@ function onThumbnailError(image: AdminImage) {
 
 const selectedIds = ref<Set<number>>(new Set())
 
-const selectableIds = computed(() =>
-  images.value.filter(isImageUnreferenced).map((image) => image.id)
-)
-const allSelected = computed(
-  () => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.has(id))
-)
-const someSelected = computed(
-  () => !allSelected.value && selectableIds.value.some((id) => selectedIds.value.has(id))
-)
-
 function clearSelection() {
   if (selectedIds.value.size > 0) selectedIds.value = new Set()
 }
@@ -317,16 +318,6 @@ function onToggleSelect(id: number, event: Event) {
   selectedIds.value = next
 }
 
-function toggleSelectAll() {
-  const next = new Set(selectedIds.value)
-  if (allSelected.value) {
-    for (const id of selectableIds.value) next.delete(id)
-  } else {
-    for (const id of selectableIds.value) next.add(id)
-  }
-  selectedIds.value = next
-}
-
 watch(page, clearSelection)
 watch(images, (list) => {
   const allowed = new Set(list.filter(isImageUnreferenced).map((image) => image.id))
@@ -334,14 +325,6 @@ watch(images, (list) => {
     selectedIds.value = new Set([...selectedIds.value].filter((id) => allowed.has(id)))
   }
 })
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = (error as { message?: unknown }).message
-    if (typeof message === 'string' && message.trim()) return message
-  }
-  return fallback
-}
 
 // 删除后刷新；若当前页删空且不是第一页，回到上一页
 async function reloadAfterDelete() {
@@ -367,7 +350,7 @@ async function onDeleteOne(image: AdminImage) {
     clearSelection()
     await reloadAfterDelete()
   } catch (e) {
-    toast(errorText(e, '删除失败'), 'error')
+    toast(readErrorMessage(e, '删除失败'), 'error')
   } finally {
     deletingId.value = null
   }
@@ -474,36 +457,11 @@ function goReference(image: AdminImage) {
   border-bottom: 1px solid var(--border-divider);
 }
 
-.select-all {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.select-all.disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.select-all input,
 .card-check input {
   width: 16px;
   height: 16px;
   accent-color: var(--color-primary);
   cursor: pointer;
-}
-
-.select-all.disabled input {
-  cursor: not-allowed;
-}
-
-.selection-count {
-  font-size: var(--font-size-sm);
-  color: var(--color-muted);
 }
 
 .batch-delete {

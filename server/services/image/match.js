@@ -52,18 +52,24 @@ function stemOf(basename) {
   return dot > 0 ? basename.slice(0, dot) : basename
 }
 
-// 同名多候选的路径消歧：完整相对路径相等 / 互为 / 边界后缀 / 目录部分按 / 边界一致（允许边界后缀）
+// 同名多候选的路径消歧：完整相对路径相等 / 互为 / 边界后缀（允许 / 边界）
 function boundarySuffix(longer, shorter) {
   if (!longer || !shorter) return false
   return longer === shorter || longer.endsWith('/' + shorter)
 }
 
+// 同名多候选的路径消歧：
+// - 候选无目录（original_path 空）：只匹配也无目录且完整路径相等的请求，避免 pic.png 吃掉 a/pic.png
+// - 候选有目录：请求无目录直接不匹配；请求有目录再按完整路径相等 / 互为 / 边界后缀 / 目录边界一致消歧
 function candidatePathMatches(request, candidate) {
+  if (!candidate.dir) {
+    return !request.dir && request.full === candidate.full
+  }
+  if (!request.dir) return false
   if (boundarySuffix(request.full, candidate.full) || boundarySuffix(candidate.full, request.full)) {
     return true
   }
   if (request.dir === candidate.dir) return true
-  if (!request.dir || !candidate.dir) return false
   return boundarySuffix(request.dir, candidate.dir) || boundarySuffix(candidate.dir, request.dir)
 }
 

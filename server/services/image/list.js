@@ -5,11 +5,8 @@ const { Image } = require('@models')
 const { findReferencedImageIds, attachReferences } = require('@services/image/refs')
 // 伪类型 'other'（无引用/孤儿）的名字出处在 utils/imageRefTypes.js
 const { ORPHAN_TYPE } = require('@utils/imageRefTypes')
-
-// LIKE 通配符按字面量匹配，避免关键词里的 % / _ 变成通配
-function escapeLike(value) {
-  return value.replace(/[\\%_]/g, '\\$&')
-}
+// LIKE 模式转义的唯一实现在 utils/searchKeywords.js
+const { escapeLikePattern } = require('@utils/searchKeywords')
 
 async function listImages({ type = null, q = null, limit, offset }) {
   const conditions = []
@@ -26,7 +23,7 @@ async function listImages({ type = null, q = null, limit, offset }) {
   if (q) {
     // 大小写不敏感：两侧统一转小写，不依赖数据库排序规则是否大小写敏感
     conditions.push(
-      sqlWhere(fn('LOWER', col('original_name')), { [Op.like]: `%${escapeLike(q.toLowerCase())}%` })
+      sqlWhere(fn('LOWER', col('original_name')), { [Op.like]: `%${escapeLikePattern(q.toLowerCase())}%` })
     )
   }
 

@@ -6,7 +6,7 @@ const { createImagesFromUpload, discardTempFiles } = require('@services/image/up
 const { listImages } = require('@services/image/list')
 // 引用判定（反查引用位置）的唯一出处在 services/image/refs.js
 const { attachReferences } = require('@services/image/refs')
-// 删图（引用守卫 + 先事务删行再删文件）在 services/image/remove.js（判据②）
+// 删图（引用守卫 + 先事务删行再删文件）在 services/image/remove.js（判据①：守卫与删行同事务）
 const { deleteUnreferencedImages } = require('@services/image/remove')
 // 正文图片路径匹配（只读查询 + 归一化/消歧规则）在 services/image/match.js
 const { matchImagesByPaths } = require('@services/image/match')

@@ -45,7 +45,7 @@ async function saveImageFile(sourcePath) {
   }
 
   if (!ALLOWED_FORMATS.includes(metadata.format)) {
-    throw new AppError(400, '只允许上传 jpg/jpeg/png/webp 图片')
+    throw new AppError(400, '只支持上传 jpg/jpeg/png/webp 图片')
   }
 
   const baseName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
