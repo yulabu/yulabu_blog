@@ -30,12 +30,13 @@ certbot 2.1.0（Let's Encrypt，certbot.timer 自动续期，证书有效期至 
 │   ├── seed.js            # 管理员创建（读 .env 的 SEED_ADMIN_*）
 │   └── scripts/
 │       ├── sync-schema.js      # 幂等结构同步（补齐 sync() 不做的 ALTER）
-│       └── migrate-image-ref.js # 图片引用一次性迁移（幂等；新环境/漂移时可重跑）
+│       ├── migrate-image-ref.js # 图片引用一次性迁移（幂等；新环境/漂移时可重跑）
+│       └── audit-uploads.js    # 只读审计上传目录（不删除/移动文件、不写库）
 ├── frontend/
 │   ├── home/              # 主站：Astro 7 群岛架构（2026-09 重构，见开发惯例第 10 节）
 │   │   └── dist/          # client/（静态预渲染页 + /_astro 哈希资源）+ server/entry.mjs（SSR 入口）
 │   └── admin/dist/        # 后台静态产物（admin.yulabu.cn）
-└── uploads/               # 文章/友链图片（UPLOAD_DIR=/var/www/yulabu_blog/uploads）
+└── uploads/               # 文章/专栏/日记图片（UPLOAD_DIR=/var/www/yulabu_blog/uploads）
 数据库
 库：blog（utf8mb4）
 账号：blog_user@localhost（仅本机，bind-address=127.0.0.1）
@@ -112,10 +113,15 @@ certbot renew --dry-run
 - 文章分享（复制链接 / 分享海报二维码）统一走 canonical origin `blog.yulabu.cn`：`post/[id].astro` 把 `Astro.site` 的 origin 作为**必填 prop（siteOrigin，不设默认值）**传入 PostDetailView → SharePanel，弹层里 `shareUrl` 是链接文本与海报二维码的唯一共同来源。海报是纯前端 Canvas 产物（`composables/useSharePoster.ts`，5:6 白底圆角卡 900×1080 逻辑尺寸 @2x 导出 PNG：封面满铺到顶 + 左下日期角标 + 标题/竖条摘要 + 头像署名 + 右侧码，固定配色不随访客主题变）：qrcode 包**只准用 `create()` 取模块矩阵自绘圆点码**（禁用其 toCanvas/toDataURL 等默认渲染器，三个定位角画圆角方块环保扫码率）；封面跨域按 `crossOrigin='anonymous'` 尝试，加载失败/超时（4s）降级「浅绿底+首字」，`toDataURL` 抛画布污染错误时自动换兜底封面重绘导出（双保险）。SharePanel 弹层只留海报预览 +「复制链接/保存海报」双按钮，自带 body 滚动锁——释放只有 `restoreBodyOverflow()` 这一个幂等实现（遮罩/ESC/关闭按钮/离场动画结束全走它），`onBeforeUnmount` 兜底调用；整弹层经 `defineAsyncComponent` 懒加载，文章页首屏 JS 零增重。复制文本统一走 `composables/useClipboard.ts` 的 `copyText`（FriendsView 同用）；2026-11 起同一套弹层/海报也服务电台曲目分享（见 §15）：`SharePanel` 在 `components/common/`，已改成 options-driven（`poster` + `shareUrl` + `dialogLabel` + `posterAlt`），组件不知道文章/曲目字段，二维码固定取 `shareUrl`；文章与电台各自拼海报内容，文章路径行为不变
 
 ### 4. 图片系统（2026-09 重构：引用归业务表，image 只存元数据）
-- image 表仅存 storage_path / thumb_path / file_size / width / height / orphan_since，**无引用语义**；引用由业务表持 image_id：
+- image 表仅存 storage_path / thumb_path / original_name / original_path / file_size / width / height / orphan_since，**无引用语义**；引用由业务表持 image_id：
   - 1:1 单列：post.cover_image_id、blog_column.cover_image_id、diary.cover_image_id
   - 1:N 关联表：post_image(post_id, image_id)，仅文章正文图使用
 - image 的 width/height 是原图（EXIF 旋转后）像素：services/image/store.js 在上传转码时用 sharp 输出信息写入；历史图用 `cd server && node scripts/backfill-image-dimensions.js` 幂等回填（只补 null/0，读 uploads 原图；缺文件的跳过并记 warn）。日记公开接口的 `coverWidth` / `coverHeight` 从这里来；照片卡只按列宽缩放、不裁切，宽高仅作 img 的 width/height 在加载前预留（缺失/null 时按图片自身比例撑开）
+- image 的 original_name / original_path 是上传时保存的原始文件名（含扩展名，≤255）与相对文件夹路径（不含文件名，≤512），均可空、无回填：普通上传只记上传文件的 basename（`defParamCharset: 'utf8'` 保证中文文件名正确），图片管理页经 multipart 字段 original_paths（JSON 字符串数组，长度必须与本次文件数一致，DTO 剥离控制字符并限长）同时记录相对路径；老图片两列为 NULL，后台显示为「历史图片 #id」。只用于展示与匹配，不参与磁盘读写
+- 上传扩展名白名单 jpg / jpeg / png / webp（不区分大小写）：middleware/imageUpload.js 在写入 .tmp 前按后缀拒绝非法文件（统一中文 400 文案），落盘后 sharp 仍按真实格式解码校验；前端共享判断在 frontend/admin/src/utils/imageFiles.ts（扩展名白名单，存在 MIME 时校验 image/*），封面上传、编辑器上传与图片管理导入队列共用，非图片在发请求前跳过并提示数量与类型
+- 正文图片匹配 `POST /api/admin/images/match`（后台登录保护）：入参与响应经 dto/image.dto.js / vo/image.vo.js，匹配算法在 services/image/match.js（只读、不读磁盘、不改图片引用）；路径归一化（URL 解码、反斜杠转正斜杠、去 ./ 与空/前导段）后取 basename 按小写比较，先匹配完整 original_name，再退到去扩展名的主干；只有 original_name 非空的记录参与（老图不匹配）；候选多于一张时用请求路径与 original_path 的同后缀 / 目录边界消歧，仍非唯一归 conflicts（完整列出候选、不自动取第一张），零张归 unmatched；响应按输入下标返回 matched / unmatched / conflicts，matched.image 与 candidates 经 imageMatchVO 只输出 id / url / thumb_url / original_name / original_path / width / height
+- 后台图片库 `GET /api/admin/images` 支持 type（post_content / cover / diary / other，白名单派生自 utils/imageRefTypes.js）、q（按 original_name 大小写不敏感模糊搜索，≤100 字）与分页；列表 / 详情 VO 含 original_name、original_path、width、height，上传接口响应仍保持 `{ image_id, url, thumb_url }`
+- 上传目录只读审计 `cd server && node scripts/audit-uploads.js`（scripts/ 人触发入口，连库只读）：对照 uploads 目录与 image 表，分类报告异常布局或后缀文件、历史遗留目录、磁盘有但库无记录、库有但磁盘缺原图或缩略图、`.tmp` 残留，输出计数与每类样例；不删除或移动文件、不写数据库
 - 双层语义：业务表里的 URL（post_cover / diary.images / 正文内嵌）是输入真相源；*_image_id 是保存时由 URL 派生的引用指针（services/image/derive.js 的 resolveImageIdByUrl / syncPostImages 全量 replace），仅供 GC 对账。API 契约全是 URL，前端无感知，DB 内部才用 id
 - URL→key 派生统一走 services/image/derive.js 的 storageKeyFromUrl（唯一入口，勿另写副本）：兼容相对路径 / 本站绝对域名 / 协议相对 //host / markdown title 后缀 / &amp; 实体，query、hash 丢弃；不校验 host（任意域名接受，storage_path 精确匹配把关）。派生失败只会在保存时以 console.warn（[image-ref]）暴露——"图显示着却被 GC 删"类问题先查这里
 - diary 为单图契约：DTO 拒绝 images 超过 1 张（400），images[0] ↔ cover_image_id 一一对应；存量多图由 migrate-image-ref.js 截断
@@ -125,7 +131,7 @@ certbot renew --dry-run
 - 旧 image.reference_type / reference_id 列已废弃但保留库中未删（回滚保障），代码禁止再读写；稳定后可 DROP。勿再往 image 表加业务语义/枚举
 - 友链图片**彻底外链化、完全退出图片系统**（2026-09 v2）：avatar（头像）/ preview_image（背景图）双外链字段，DTO 共用白名单——只收 http(s):// 或 //（拒绝 /uploads/，无指针的本站路径会被 GC 误删）；**url 字段 2026-10 起只收绝对 http(s)://**；「抓图」= services/ogImage.js 的 fetchOgMeta：og:image→背景图覆盖写、favicon（apple-touch-icon 优先）→头像仅空时填（手填不覆盖，清空后可重抓）；抓图逻辑不读 og:avatar；不下载不落盘无 image 记录。**抓图出站已加固（2026-10）**：DNS 解析出的每个地址过 `ipaddr.js` 判非公网段（含 IPv4-mapped）、`redirect:'manual'` 逐跳复检（≤3 跳）、body 上限 512KB（**到上限只停止读取、仍按已读内容解析**：实测直接抛错会把 github.com 这类大首页误伤）、只收 text/html、失败路径记 `[warn] [og-image]`——友链 URL 是管理员填的，但「管理员可控」不等于可以任打内网（本机跑着 Nginx/SSR/MariaDB）。preview_image_id 已从模型移除（列留库待 DROP，代码禁止读写），GC 对账 SQL 与 imageController 的 friend_link 分支已删除——只被友链引用过的图会被 GC 正常回收。存量本地留存图由 migrate-image-ref.js 清空，部署后到后台逐条重新「抓图」恢复
 - 图片统一落 uploads/，services/image/store.js 的 saveImageFile 转 webp + thumb 并把输出尺寸写进 image.width/height；frontend/home/public/ 静态资源（og-image.jpg 等）随 vite build 进 dist/；缩略图 *.thumb.webp 的消费者是**首页文章列表的小卡封面**与**日记照片卡 / 日记本过渡封面**（列表接口的 `post.coverThumb` / `diary.coverThumb`，见 server/models/index.js 的关联 + server/vo/post.vo.js / diary.vo.js）——大图卡、文章页、日记本内页与灯箱仍用原图，勿把它当通用缩略图用（移动端实测：小卡显示 112–182px，400px 缩略图在 2x/3x 屏都够清晰）
-- 涉及图片结构变更的部署顺序：sync-schema.js → migrate-image-ref.js（均幂等，迁移以 URL 匹配为准、不盲信旧 reference_id）→ pm2 restart。**2026-11 的 image.width/height 纯增量列**：sync-schema.js → backfill-image-dimensions.js（幂等，回填历史图）→ pm2 restart；新上传由 store 自动写入，无需回填
+- 涉及图片结构变更的部署顺序：sync-schema.js → migrate-image-ref.js（均幂等，迁移以 URL 匹配为准、不盲信旧 reference_id）→ pm2 restart。**2026-11 的 image.width/height 纯增量列**：sync-schema.js → backfill-image-dimensions.js（幂等，回填历史图）→ pm2 restart；新上传由 store 自动写入，无需回填。image.original_name / original_path 为纯增量可空列，由启动时结构同步（sync-schema.js）幂等补齐、无需回填，重复执行不会重复 ALTER
 
 ### 5. 后端代码约定
 - **校验集中在 server/dto/*.dto.js**（白名单过滤）；异常用 server/errors/AppError.js 抛 400/404。**controller 不许直读 `req.body.X` / `req.query.X`**（把整个对象交给 DTO；护栏断言⑧），id 校验只有 `dto/common.dto.js` 的 `parseId` 一套实现（可指定键名），分页只有 `dto/common.dto.js` 的 `paginate`（普通列表；`paginate(query, { strict: true, pageSize })` 为严格页码 + 固定页大小，公开搜索用）与 `paginateBySize` 两式，不在 DTO 里另写页码解析

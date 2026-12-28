@@ -117,7 +117,7 @@ server/
 | `blog_column` · `column_post` | 专栏与「专栏-文章」关联；`column_post.post_id` 唯一，一篇文章只属于一个专栏，专栏内顺序看 `sort_order` |
 | `diary` | 日记。`images` 是单图契约（≤1 张，与 `cover_image_id` 一一对应） |
 | `friend_link` | 友链。`avatar` / `preview_image` 只存外链，不进图片系统 |
-| `image` | 图片元数据（`storage_path` / `thumb_path` / `file_size` / `width` / `height` / `orphan_since`），**不含引用语义** |
+| `image` | 图片元数据（`storage_path` / `thumb_path` / `original_name` / `original_path` / `file_size` / `width` / `height` / `orphan_since`），**不含引用语义**；`original_name` / `original_path` 可空、老图为 NULL、不回填，新上传自动写入 |
 | `post_image` | 文章正文图关联（1:N），与各 `*_image_id` 列同为图片引用来源 |
 | `admin` | 管理员账号（bcrypt 哈希） |
 | `visit_log` · `daily_stat` | 访问明细（保留 90 个完整自然日）/ 每日聚合（永久保留） |
@@ -136,7 +136,7 @@ HTTP 请求
          公开接口，不给它单独开口就会把访客的正常浏览挤成 429。访客经 nginx 带 XFF 按真实 IP 分桶，不受影响）
        → 路由匹配（未命中 → notFound：JSON 404）
        → auth（/api/admin/* 整前缀；文章与标签的写操作单挂）
-       → multer（仅上传路由：流式落到 UPLOAD_DIR/.tmp）
+       → multer（仅上传路由：先按扩展名白名单 jpg/jpeg/png/webp 过滤，再流式落到 UPLOAD_DIR/.tmp）
        → controller → dto 校验 → service / model → vo 组装 → res.json
 
 任何一层 throw
@@ -241,7 +241,12 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 
 ### 图片系统（引用归业务表，image 只存元数据）
 
-上传链路：`POST /api/images/upload` → multer 流式落到 `UPLOAD_DIR/.tmp` → sharp 转 webp（+ 400px 缩略图 `*.thumb.webp`）落到 `UPLOAD_DIR/YYYY/MM/` → 写 `image` 表（只存 `storage_path` / `thumb_path` / `file_size` / `width` / `height` / `orphan_since`；宽高取 sharp **EXIF 旋转后**的输出尺寸）→ 每张返回 `{ image_id, url, thumb_url }`（形状唯一出处 `vo/image.vo.js` 的 `uploadedImageVO`，专栏封面上传共用同一形状）。编排（单请求总量校验 / 顺序落库 / 临时文件收尾）与失败补偿都在 `services/image/upload.js`：**建行失败会回删刚落盘的原图与缩略图**——否则这对文件在 `image` 表里没有任何记录，GC 的三条路径都碰不到（会永久占盘且从库里看不出来）。批量上传保持「任一张失败即中断、已成功的留库由 GC 宽限回收」的语义（前端分片上传同样不回滚、不重试）。
+上传链路：`POST /api/images/upload` → multer 按扩展名白名单（`jpg / jpeg / png / webp`，不区分大小写）过滤并由 `middleware/imageUpload.js` 在写入 `UPLOAD_DIR/.tmp` 前拒绝非法后缀（400「只支持上传 jpg/jpeg/png/webp 图片」）→ 流式落到 `UPLOAD_DIR/.tmp` → sharp 转 webp（+ 400px 缩略图 `*.thumb.webp`）并校验真实格式，落到 `UPLOAD_DIR/YYYY/MM/` → 写 `image` 表（只存 `storage_path` / `thumb_path` / `original_name` / `original_path` / `file_size` / `width` / `height` / `orphan_since`；宽高取 sharp **EXIF 旋转后**的输出尺寸）→ 每张返回 `{ image_id, url, thumb_url }`（形状唯一出处 `vo/image.vo.js` 的 `uploadedImageVO`，专栏封面上传共用同一形状）。编排（单请求总量校验 / 顺序落库 / 临时文件收尾）与失败补偿都在 `services/image/upload.js`：**建行失败会回删刚落盘的原图与缩略图**——否则这对文件在 `image` 表里没有任何记录，GC 的三条路径都碰不到（会永久占盘且从库里看不出来）。批量上传保持「任一张失败即中断、已成功的留库由 GC 宽限回收」的语义（前端分片上传同样不回滚、不重试）。
+
+- **上传校验与原始元数据**：只有 `imageUpload.js` 的扩展名白名单通过后才进入转码，sharp 解码仍会拒绝伪装后缀的真实非图片；普通单张/批量上传（封面、日记封面、编辑器上传）记录 `original_name` 为上传文件 basename（multer 设 `defParamCharset: 'utf8'`，中文等非 ASCII 文件名按 UTF-8 保存）、`original_path` 为空；图片管理页批量导入经 multipart 文本字段 `original_paths`（JSON 字符串数组，与本次文件逐项对应）提交相对文件夹路径（不含文件名），DTO 要求数组长度与文件数一致、每项为字符串、剥离控制字符且 ≤512 字，空串按无路径处理。两列只用于展示与匹配，不参与磁盘读写；老图片两列为 NULL。
+- **后台图片库与删除**：`GET /api/admin/images` 支持 `type=post_content|cover|diary|other`（白名单派生自 `utils/imageRefTypes.js`）、`q` 按 `original_name` 大小写不敏感模糊搜索（≤100 字符）、`page` / `limit`（分页走 `dto/common.dto.js`）与 `page` 响应；列表 / 详情 VO 在原有字段上增加 `original_name`、`original_path`、`width`、`height`，上传响应形状不变。单张与批量删除都由 `services/image/remove.js` 做引用守卫（任一被引用整体 400），先事务删行再删磁盘文件。
+- **正文图片匹配**：`POST /api/admin/images/match` 受登录保护，请求体 `{ paths: string[] }`（DTO 限 ≤500 项，每项 trim 后非空且 ≤512 字），响应 `{ matched: [{ index, image }], unmatched: [{ index, path }], conflicts: [{ index, path, candidates }] }`，`image` 与 `candidates` 经 `imageMatchVO` 只含元数据（`id` / `url` / `thumb_url` / `original_name` / `original_path` / `width` / `height`）。规则集中在 `services/image/match.js`：路径归一化（URL 解码、反斜杠转正斜杠、丢弃空段与 `./`）后取 basename 小写比较，先匹配完整 `original_name`，否则退到去掉扩展名的主干；只让 `original_name` 非空的记录参与（老图不参与）；同名多候选时用请求路径与 `original_path` 的组合路径做同后缀 / 目录边界消歧，仍非唯一则完整列出候选归 `conflicts`（不自动选第一张），零张归 `unmatched`。接口只读、不读磁盘、不改图片引用，文章保存时仍由 `services/image/derive.js` 派生引用指针。
+- **上传目录只读审计**：`node scripts/audit-uploads.js` 只读扫描 `UPLOAD_DIR` 与 `image` 表，分类输出异常布局/后缀文件（允许布局 `YYYY/MM/<时间戳>-<随机>.webp` 与可选 `.thumb.webp`）、历史遗留目录、磁盘有但库无记录、库有但磁盘缺原图/缩略图、`.tmp` 残留，带汇总计数与每类样例（最多 20 条）；不删除或移动文件、不写数据库。
 
 引用与回收：
 
@@ -254,7 +259,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 - 友链图片**彻底外链化、完全退出图片系统**：`avatar` / `preview_image` 只收 `http(s)://` 或 `//`（拒绝 `/uploads/`——没有引用指针的本站路径会被 GC 当孤儿回收）；`url` 只收绝对 `http(s)://`。「抓图」= `services/ogImage.js` 抓 `og:image` 与 favicon，不下载不落盘
 - **抓图的出站加固（2026-10）**：目标必须是**公网**——DNS 解析出的每个地址都过 `ipaddr.js` 判定（私网/环回/链路本地/ULA/CGNAT/保留段，含 `::ffff:127.0.0.1` 这类映射地址）；`redirect: 'manual'` **逐跳复检**（≤3 跳，改前 `follow` 一跳就能被带去内网）；响应体积上限 512KB（流式读，到上限就停止读取但**按已读部分照常解析**——meta 都在 `<head>` 里，大首页不该因此抓不到图）；只接受 `text/html`；非 2xx / 非 HTML / 超限 / 超时**一律记 `[warn] [og-image]`**（改前这些路径静默）；`og:image` 的相对地址按**最终跳**的 URL 解析
 
-结构变更的部署顺序：`node scripts/sync-schema.js` → `node scripts/migrate-image-ref.js`（两个都幂等）→ `pm2 restart blog-server`。**图片宽高列（2026-11）另跑 `node scripts/backfill-image-dimensions.js`**（幂等，读 uploads 原图回填历史图；新上传自动写入），顺序：sync-schema → backfill → restart。
+结构变更的部署顺序：`node scripts/sync-schema.js` → `node scripts/migrate-image-ref.js`（两个都幂等）→ `pm2 restart blog-server`。**图片宽高列（2026-11）另跑 `node scripts/backfill-image-dimensions.js`**（幂等，读 uploads 原图回填历史图；新上传自动写入），顺序：sync-schema → backfill → restart。**`image.original_name` / `image.original_path` 是纯增量可空列**：由 `sync-schema.js` 幂等补齐（启动时结构同步自动执行），不改老数据、无需回填，重复执行不会重复 ALTER。
 
 ### 访问统计（visit_log + daily_stat）
 
@@ -360,9 +365,9 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | DELETE | `/api/posts/:id` | 移入回收站（软删） |
 | POST | `/api/tags` | 创建标签 |
 | PUT · DELETE | `/api/tags/:id` | 更新 / 删除标签（仍有文章使用的标签拒绝删除） |
-| POST | `/api/images/upload` | 批量上传图片（`multipart/form-data`，字段 `images`，最多 50 张） |
+| POST | `/api/images/upload` | 批量上传图片（`multipart/form-data`，字段 `images`，最多 50 张；扩展名白名单 `jpg / jpeg / png / webp`；可选字段 `original_paths` 为与文件一一对应的 JSON 字符串数组） |
 
-上传响应（`UploadedImage` 契约，后台批量上传与专栏封面上传共用同一形状）：
+上传响应（`UploadedImage` 契约，后台批量上传与专栏封面上传共用同一形状；`original_name` / `original_path` 写入图片记录，不上传响应）：
 
 ```json
 { "images": [ { "image_id": 12, "url": "/uploads/2026/09/xxx.webp", "thumb_url": "/uploads/2026/09/xxx.thumb.webp" } ] }
@@ -380,7 +385,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | 专栏 | `GET /columns`、`POST /columns`、`PUT /columns/:id`、`DELETE /columns/:id`、`POST /columns/:id/cover`（multipart，字段 `image`）、`GET /columns/:id/posts`、`POST /columns/:id/posts`、`DELETE /columns/:id/posts/:postId`、`PUT /columns/:id/order` |
 | 日记 | `GET /diaries`、`GET /diaries/:id`、`POST /diaries`、`PUT /diaries/:id`、`DELETE /diaries/:id` |
 | 友链 | `GET /friendlinks`、`GET /friendlinks/:id`、`POST /friendlinks`、`PUT /friendlinks/:id`、`PUT /friendlinks/:id/preview`（抓 OG 图）、`DELETE /friendlinks/:id` |
-| 图片库 | `GET /images?type=post_content\|cover\|other`、`GET /images/:id`、`DELETE /images/batch`、`DELETE /images/:id` |
+| 图片库 | `GET /images?type=post_content\|cover\|diary\|other&q=&page=&limit=`（`q` 按 `original_name` 搜索）、`GET /images/:id`、`POST /images/match`（正文图片路径匹配）、`DELETE /images/batch`、`DELETE /images/:id` |
 | 访问 | `GET /visits`（`dateRange` / `ip` / `post_id`）、`GET /visits/stats`、`DELETE /visits`（清空明细） |
 | 设置 | `GET /settings`、`PUT /settings` |
 | 备份 | `GET /backups`、`POST /backups`、`GET /backups/:filename/export`（流式下载）、`DELETE /backups/:filename` |
@@ -402,15 +407,16 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | `node scripts/check-refs.js` | 引用图四向一致：`REFERENCE_SOURCES`（账本，引用语义权威）↔ `models/index.js` 的关联（只服务查询）↔ `reconcile-schema.js` 的 `FK_TARGETS`（老库外键基准）两两对齐；有意分歧必须登记进该脚本的 `EXCEPTIONS` 并写明理由。**新增/改动持图业务后跑一次**——只改账本会漏掉另两份，这个脚本就是拦这种静默漂移的 |
 | `node scripts/check-ssrf.js` | 抓图出站 SSRF 27 条断言：地址段（回环 / 私网 / 链路本地 / CGNAT / IPv4 映射 / NAT64 / 6to4 / Teredo / IPv4 兼容 / 废弃 site-local）判定、连接器用 `lookup` 钉 IP 且保留 Host、抓图模块不得再出现裸 `fetch`。**改出站抓取或地址段后跑一次** |
 
-需要连库 / 改数据的脚本（幂等，可重复执行）：
+需要连库的脚本（幂等可重复执行；`audit-uploads.js` 为只读）：
 
 | 命令 | 作用 |
 |---|---|
-| `node scripts/sync-schema.js` | 补齐 `sequelize.sync()` 不做的 ALTER（新增列 / ENUM 追加）。**ENUM 新值必须追加在末尾**（MySQL 按索引存储，插中间会让存量数据错位） |
+| `node scripts/sync-schema.js` | 补齐 `sequelize.sync()` 不做的 ALTER（新增列 / ENUM 追加，含 `image.original_name` / `image.original_path`）。**ENUM 新值必须追加在末尾**（MySQL 按索引存储，插中间会让存量数据错位） |
 | `node scripts/migrate-image-ref.js` | 一次性数据迁移：把图片引用从废弃的 `image.reference_type/reference_id` 迁到业务表外键 / 关联表（以 URL 匹配为准） |
 | `node scripts/gc.js` · `daily-stat.js` · `visit-gc.js` | 三个定时任务的手工入口 |
 | `node scripts/music.js` | 音乐歌单的手工入口（需网络，不连库）：打印配置歌单、逐首解析结果与直链 CDN 可达性；`--ip=大陆IP` 可模拟大陆访客（境外服务器上不带它，版权曲目会显示「地区受限」，属预期） |
 | `node scripts/backup.js` | 备份 CLI（cron 调用的就是它） |
+| `node scripts/audit-uploads.js` | 只读审计 `UPLOAD_DIR` 与 `image` 表：分类报告异常布局/后缀文件、历史遗留目录、磁盘有但库无记录、库有但磁盘缺原图/缩略图、`.tmp` 残留；**不删除/移动文件、不写数据库** |
 
 新增表由 `sequelize.sync()` 启动时自动创建；**已有表的新列 / 新 ENUM 值 sync 不管**，要写进 `sync-schema.js`。
 

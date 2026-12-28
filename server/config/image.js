@@ -17,7 +17,7 @@ const IMAGE_QUALITY = env.image.quality
 // 放 config 是唯一出处——三个消费者都从这里取：中间件的 multer limits、
 // 错误文案（errors/translate/multer.js）、控制器上传后的总量校验（imageController）。
 // 单次请求张数只是护栏：前端 uploadImages 会自己分片（见 admin 的 src/api/image.ts），
-// 真正的批量（编辑器粘贴多张 / 导入 Markdown 附图片）不该靠它兜住
+// 真正的批量（编辑器粘贴多张 / 图片管理导入队列）不该靠它兜住
 const UPLOAD_MAX_FILE_SIZE = env.image.maxFileSize
 const UPLOAD_MAX_TOTAL_SIZE = env.image.maxTotalSize
 const UPLOAD_MAX_FILES = env.image.maxFiles

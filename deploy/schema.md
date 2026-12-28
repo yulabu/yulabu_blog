@@ -176,3 +176,20 @@ node scripts/reconcile-schema.js --apply    # 执行补齐（先校验孤儿引�
 - 新上传由 `services/image/store.js` 的 sharp 输出信息写入；历史图用 `node scripts/backfill-image-dimensions.js` 幂等回填（只补 null/0，读 uploads 原图；缺文件跳过并记 warn）。
 - 部署顺序：`node scripts/sync-schema.js` → `node scripts/backfill-image-dimensions.js` → `pm2 restart blog-server`（sync-schema 启动时也会自动跑，但回填需要列先存在，故先手动跑一次）。
 - 公开日记接口新增 `coverWidth` / `coverHeight`；只作照片卡 img 的 width/height 在加载前预留（按列宽缩放、不裁切）；缺失/null 时按图片自身比例撑开。
+
+## 2026-12 图片原始文件名与相对路径列（图片管理与自动匹配）
+
+- `image.original_name`：`VARCHAR(255) NULL`，上传时的原始文件名（含扩展名）；`image.original_path`：`VARCHAR(512) NULL`，上传时的相对文件夹路径（不含文件名）。二列仅用于展示与自动匹配，不参与磁盘读写。
+- 纯增量可空列，无数据迁移、不回填：存量行保持 NULL，后台显示为「历史图片」，且不参与正文图片匹配。
+- 新上传自动写入；图片管理页批量导入经 multipart 字段 `original_paths`（与文件一一对应的 JSON 字符串数组）同时保存相对路径，DTO 校验长度一致、剥离控制字符并限长 512。
+- 部署顺序：`node scripts/sync-schema.js`（幂等；启动时结构同步自动执行）→ `pm2 restart blog-server`；无需回填脚本，重复执行不会重复 ALTER。
+
+手工等价 SQL：
+
+```sql
+ALTER TABLE `image`
+  ADD COLUMN `original_name` VARCHAR(255) NULL COMMENT '原始文件名（含扩展名）' AFTER `thumb_path`,
+  ADD COLUMN `original_path` VARCHAR(512) NULL COMMENT '上传时的相对文件夹路径（仅展示与匹配用）' AFTER `original_name`;
+```
+
+回滚需同时回退代码并 `DROP COLUMN original_path, DROP COLUMN original_name`。
