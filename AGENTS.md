@@ -151,7 +151,7 @@ certbot renew --dry-run
 - 复用既有组件，不引入新依赖/复杂度
 - 列表/编辑页三态状态机：文章 draft / published / trash；编辑页按 currentStatus 分流按钮，trash 只读
 - 列表返回保留 tab：列表 activeTab ↔ route.query.status 双向同步
-- 加载体验：admin 登录页预加载遮罩；home 的加载体验见第 10 节（文章过渡卡片）
+- 加载体验：admin 登录页直接显示表单，不预加载图片；home 的加载体验见第 10 节（文章过渡卡片）
 - 前台（frontend/home）API 调用统一走 src/api/*（唯一传输在 src/api/client.ts）；异步动作包 useAsyncAction
 - 后台（frontend/admin）底座约定见 `frontend/admin/README.md`：API 传输统一走 `src/utils/http.ts`（`ApiError` 与 401 清理跳转），登录态键读写统一走 `src/utils/authStorage.ts`；设计令牌唯一出处 `src/main.css`（系统字体、仅浅色）；禁止写死颜色、字面量字体（含 `font` 简写）、外链资源、运行时图标与 `@iconify/vue`（`package.json` 也不得再引入），源码字面量图标名必须都能在本地图标子集中解析，由 `scripts/check-ui-rules.mjs` 把守（`scripts/ui-rules-baseline.json` 基线只减不增，新代码不许新增），图标走本地 `AppIcon` + `scripts/build-icons.mjs` 清单 + `npm run icons`
 - 后台兜底集中在公共层：`AdminPageCard` 三态（加载/空/失败可重试）、`useAdminList` 的 error/请求序号防竞态/同 tick 合并、`useMessageBox` 的 toast 队列与 confirm 分离、`useAsyncAction` 防重复提交、`http` 的 `ApiError` 与 401 清理并带 `redirect` 跳登录页、`BaseModal` 焦点回收/Esc/滚动锁、`App` 无切页全屏遮罩；角色可见性与路由拦截只做体验收敛，权限以后端 `requireSuper` 为准

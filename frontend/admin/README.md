@@ -16,6 +16,7 @@
 
 ## 功能
 
+- 登录：管理员账号登录，支持显示/隐藏密码（含 Edge 原生双图标抑制）、提交中禁用防重复、浮动标签、内联错误提示、登录成功全屏扫幕加载转场与返回原目标页；背景为单张全幅 WebP 插画 + 右侧深苔绿毛玻璃幕墙（移动端转为底部上拉玻璃幕）
 - 工作台：欢迎卡、今日新增 / 文章总数 / 已发布 / 回收站统计、最近 7/30 天文章与访问趋势图、标签分布饼图、最近文章、快捷操作与日历
 - 文章管理：全部 / 已发布 / 草稿 / 回收站标签页（与地址栏 `status` 同步）与搜索、分页；编辑器支持封面上传、摘要（≤128 字）、多标签（≤8 个，可现场新建）、作者、所属专栏、Markdown 正文与图片粘贴/上传；按状态分流保存草稿 / 发布 / 移至回收站 / 恢复为草稿 / 彻底删除；回收站内只读；支持导入本地 Markdown 及其引用图片（标准 `![]()`、双链 `![[...]]`、HTML `<img>`）
 - 标签管理：新建 / 编辑 / 删除，显示各标签文章数量
@@ -54,7 +55,7 @@ frontend/admin/
     │   │   ├── DashboardWelcomeCard.vue / ImportMarkdownModal.vue
     │   │   ├── forms/          # AdminForm / Field / Input / Select / Checkbox / File / Group / Row / MarkdownField
     │   │   └── data-table/     # 单元格：Actions / Text / Title
-    │   └── common/             # AppIcon / BaseModal / MessageBox / Pagination / AdminTooltip / LoadingOverlay
+    │   └── common/             # AppIcon / BaseModal / MessageBox / Pagination / AdminTooltip
     ├── composables/            # useAdminList / useAsyncAction / useConfirmDelete / useMessageBox
     ├── router/index.ts         # 路由表与认证/角色守卫
     ├── stores/auth.ts          # Pinia 认证状态（token / admin）
@@ -131,7 +132,7 @@ npm run preview      # 预览生产包
 - `utils/http.ts` 的 axios 实例自动附加 `Authorization: Bearer <token>`；错误统一抛出 `ApiError`（含 `status`、`data` 与服务端 `message`），优先展示后端文案，兼容下载接口的 blob / 字符串 JSON 错误体；超时、断网与 5xx 转为中文提示。
 - 401 处理：登录接口带 `skipAuthRedirect`，登录页直接展示服务端文案、不跳转不刷新；其它接口 401 时清除 `token` / `admin` 并跳转 `/login?redirect=<当前路径+查询>`（已在登录页或并发 401 不重复跳转）。
 - 路由守卫：`requiresAuth` 未登录 → `/login?redirect=<fullPath>`；访问 `requiresSuper` 路由时若已登录但本地缓存的管理员资料缺少 `role`，先 `refreshProfile()` 拉取最新资料再判断，仍非 super → 警告轻提示 + `/admin/dashboard`（replace）。`isSuper` 仅当 `admin.role === 'super'` 时为真，缺省或未知角色按普通管理员处理。
-- 登录页消费 `redirect` 留到第二批，目前登录成功进入 `/admin`。
+- 登录成功后以 `replace` 跳回 `redirect` 指定的站内后台路径（仅接受 `/admin` 开头，缺失或不合法时进入 `/admin/dashboard`）。
 
 ## 图片上传
 
@@ -151,7 +152,7 @@ npm run preview      # 预览生产包
 - 不允许外链字体、脚本、样式资源（CSS `url()` / `@import`、HTML `<link>` / `<script>`、动态 `src` / `href` 赋值）。
 - 不允许 `@iconify/vue`（含 `package.json` 依赖）或 `iconify.design` 运行时图标；图标用本地 `AppIcon`，新增图标走 `scripts/build-icons.mjs` 清单 + `npm run icons`。源码中字面量 `material-symbols:<name>` 必须都能在 `src/assets/icons.json` 的 icons / aliases 中解析到。
 - 存量违规记入 `scripts/ui-rules-baseline.json`（按文件 → 规则 → 数量），只许减少不许增加；新增违规或超出基线会令 `check:ui` 与 `build` 失败并打印修复指引。`npm run check:ui -- --update-baseline` 只允许收紧/减少基线（任何文件或规则的计数增加都会被拒绝并退出非 0），不能把新增违规写进基线；仅在基线文件缺失时允许首次生成。
-- 当前基线剩余：`src/views/LoginView.vue` 的 29 处写死颜色（登录页第一批保持原样，第二批重做时清理）、`src/components/admin/DashboardTagPieChart.vue` 的 10 处图表扩展色板（ECharts 语义配色，暂不令牌化）。
+- 当前基线剩余：`src/components/admin/DashboardTagPieChart.vue` 的 10 处图表扩展色板（ECharts 语义配色，暂不令牌化）；登录页写死颜色已清零。
 
 ### 公共组件与兜底规则
 
@@ -164,7 +165,8 @@ npm run preview      # 预览生产包
 - `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失，与对话框相互独立、不会顶掉对话框；`confirm` / `alert` 共用一个对话框槽位，新的 confirm / alert 会替换旧对话框并让旧 confirm 立即 resolve(false)（不悬空）；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
 - `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示。
 - `useAsyncAction`：内置 loading 互斥防止重复提交，捕获异常转为轻提示；`useConfirmDelete` 封装确认框与删除动作。
-- `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；仅登录页保留图片预加载遮罩 `LoadingOverlay`。
+- `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；登录页直接显示表单，不预加载图片。
+- 登录页采用全幅插画（`login_bg.webp`）+ 右侧深苔绿毛玻璃幕墙（配轻量 Canvas 光尘、慢呼吸与阻尼鼠标视差、流动光晕、2 颗边缘小玻璃方片，以及 `prefers-reduced-motion` 自动降级）；登录成功幕墙向左横扫铺满全屏（手机端自下向上）并展示加载环；密码显隐、提交禁用与内联错误提示齐全。
 - 角色菜单与路由拦截只是体验收敛，接口权限以后端为准。
 - 上述底座机制已落在公共组件与工具层；登录、工作台、文章列表、文章编辑四页的页面级重做与兜底接入留到第二批。
 

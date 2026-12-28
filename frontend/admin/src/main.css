@@ -1,5 +1,14 @@
 /* 后台唯一的设计令牌与全局基础样式。所有后台页面和组件只从这里取颜色、字体、圆角、阴影与间距，不再写死字面量。 */
 
+/* 登录页自托管英文字体（Lora Bold，21 KB），无外链、不影响其余后台页面 */
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/lora-latin-700-normal.woff2') format('woff2');
+}
+
 :root {
   /* ---- 品牌色板（新芽绿） ---- */
   --color-primary: rgb(32, 114, 62);
@@ -49,6 +58,7 @@
 
   /* ---- 字体与字号 ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --font-login-display: 'Lora', Georgia, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --font-size-xs: 12px;   /* 辅助提示 */
   --font-size-sm: 13px;   /* 表格与密集数据 */
@@ -81,6 +91,47 @@
   /* ---- 焦点环 ---- */
   --focus-ring-color: rgba(32, 114, 62, 0.28);
   --focus-ring: 0 0 0 3px var(--focus-ring-color);
+
+  /* ---- 登录页专属色板（方向 1 动态版：全幅插画 + 深苔绿流动光影毛玻璃幕墙，不动后台其余页面令牌） ---- */
+  --login-backdrop-fallback: rgb(20, 46, 30);
+  --login-scrim: linear-gradient(90deg, rgba(12, 30, 20, 0.1) 0%, rgba(12, 30, 20, 0.04) 48%, rgba(10, 26, 18, 0.24) 100%);
+  --login-scrim-mobile: linear-gradient(180deg, rgba(12, 30, 20, 0.06) 0%, rgba(12, 30, 20, 0.14) 46%, rgba(10, 24, 16, 0.44) 100%);
+  --login-curtain-bg: linear-gradient(180deg, rgba(14, 34, 23, 0.62) 0%, rgba(11, 29, 19, 0.74) 100%);
+  --login-curtain-bg-mobile: linear-gradient(180deg, rgba(14, 34, 23, 0.72) 0%, rgba(10, 26, 18, 0.84) 100%);
+  --login-curtain-border: rgba(255, 255, 255, 0.22);
+  --login-curtain-glow-1: rgba(152, 228, 166, 0.22);
+  --login-curtain-glow-2: rgba(242, 228, 152, 0.14);
+  --login-curtain-shadow: -18px 0 48px rgba(8, 22, 14, 0.26);
+  --login-curtain-shadow-mobile: 0 -16px 40px rgba(8, 22, 14, 0.3);
+  --login-prism-bg: rgba(255, 255, 255, 0.1);
+  --login-prism-border-light: rgba(255, 255, 255, 0.44);
+  --login-prism-border-soft: rgba(255, 255, 255, 0.14);
+  --login-prism-shadow: 0 10px 26px rgba(8, 22, 14, 0.18);
+  --login-mote-gold: rgb(255, 242, 188);
+  --login-mote-mint: rgb(192, 246, 204);
+  --login-mote-ivory: rgb(255, 255, 248);
+  --login-line: rgba(255, 255, 255, 0.38);
+  --login-line-focus: rgb(255, 255, 255);
+  --login-label: rgba(255, 255, 255, 0.72);
+  --login-label-active: rgba(255, 255, 255, 0.94);
+  --login-on-glass: rgb(255, 255, 255);
+  --login-on-glass-muted: rgba(255, 255, 255, 0.78);
+  --login-on-glass-hover-bg: rgba(255, 255, 255, 0.14);
+  --login-on-glass-shadow: 0 2px 16px rgba(8, 24, 14, 0.38);
+  --login-submit-bg: rgb(255, 255, 255);
+  --login-submit-hover-bg: rgb(240, 249, 243);
+  --login-submit-text: rgb(18, 54, 33);
+  --login-submit-sheen: linear-gradient(110deg, transparent 22%, rgba(160, 226, 178, 0.42) 50%, transparent 78%);
+  --login-submit-shadow: 0 12px 26px -10px rgba(6, 20, 12, 0.42);
+  --login-error-bg: rgba(186, 48, 48, 0.36);
+  --login-error-text: rgb(255, 238, 238);
+  --login-error-border: rgba(255, 198, 198, 0.48);
+  --login-sweep-bg: linear-gradient(125deg, rgba(16, 46, 29, 0.96) 0%, rgba(12, 34, 21, 0.98) 100%);
+  --login-sweep-edge: rgba(224, 248, 232, 0.56);
+  --login-sweep-shadow: -28px 0 64px rgba(6, 18, 11, 0.42);
+  --login-sweep-shadow-mobile: 0 -24px 56px rgba(6, 18, 11, 0.42);
+  --login-loader-track: rgba(255, 255, 255, 0.2);
+  --login-loader-arc: rgb(255, 255, 255);
 }
 
 *,

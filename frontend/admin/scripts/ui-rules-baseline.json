@@ -1,8 +1,5 @@
 {
   "src/components/admin/DashboardTagPieChart.vue": {
     "hardcoded-color": 10
-  },
-  "src/views/LoginView.vue": {
-    "hardcoded-color": 29
   }
 }
