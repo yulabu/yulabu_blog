@@ -5,6 +5,7 @@ import type {
   AdminImageFilterType,
   BatchDeleteImagesResult,
   ImageDeleteResult,
+  ImageMatchResponse,
   PaginatedImages,
   UploadResult
 } from '@/types/api'
@@ -101,4 +102,10 @@ export function deleteAdminImage(id: number) {
 // DELETE 的请求体走 axios 配置的 data 字段（http.delete 第二参是 config）
 export function deleteAdminImagesBatch(ids: number[]) {
   return http.delete<BatchDeleteImagesResult>('/admin/images/batch', { data: { ids } })
+}
+
+// ========== 图片匹配 ==========
+
+export function matchImages(paths: string[]) {
+  return http.post<ImageMatchResponse>('/admin/images/match', { paths })
 }
