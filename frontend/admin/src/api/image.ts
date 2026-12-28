@@ -1,5 +1,13 @@
 import http from '@/utils/http'
-import type { UploadResult } from '@/types/api'
+import { buildImageListParams } from '@/utils/imageMeta'
+import type {
+  AdminImage,
+  AdminImageFilterType,
+  BatchDeleteImagesResult,
+  ImageDeleteResult,
+  PaginatedImages,
+  UploadResult
+} from '@/types/api'
 
 // 单张图片大小上限，与后端 server/config/env.js 的 UPLOAD_MAX_SIZE（默认 25MB）保持一致
 export const MAX_IMAGE_SIZE = 25 * 1024 * 1024
@@ -67,4 +75,30 @@ export async function uploadImages(options: UploadOptions): Promise<UploadResult
   }
 
   return { images }
+}
+
+// ========== 后台图片库 ==========
+
+export function getAdminImages(
+  page = 1,
+  limit = 12,
+  type: '' | AdminImageFilterType = '',
+  q = ''
+) {
+  return http.get<PaginatedImages>('/admin/images', {
+    params: buildImageListParams({ page, limit, type, q })
+  })
+}
+
+export function getAdminImage(id: number) {
+  return http.get<AdminImage>(`/admin/images/${id}`)
+}
+
+export function deleteAdminImage(id: number) {
+  return http.delete<ImageDeleteResult>(`/admin/images/${id}`)
+}
+
+// DELETE 的请求体走 axios 配置的 data 字段（http.delete 第二参是 config）
+export function deleteAdminImagesBatch(ids: number[]) {
+  return http.delete<BatchDeleteImagesResult>('/admin/images/batch', { data: { ids } })
 }

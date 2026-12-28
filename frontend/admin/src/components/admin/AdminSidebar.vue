@@ -65,6 +65,7 @@ const menuGroups = [
       { label: '标签管理', path: '/admin/tags', icon: 'material-symbols:label-outline' },
       { label: '专栏管理', path: '/admin/columns', icon: 'material-symbols:bookmarks-outline' },
       { label: '日记管理', path: '/admin/diaries', icon: 'material-symbols:edit-note' },
+      { label: '图片管理', path: '/admin/images', icon: 'material-symbols:image-outline' },
       { label: '友链管理', path: '/admin/friendlinks', icon: 'material-symbols:link' }
     ]
   },

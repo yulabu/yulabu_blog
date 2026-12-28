@@ -112,6 +112,44 @@ export interface UploadResult {
   images: UploadedImage[]
 }
 
+// 图片库（GET /api/admin/images）：引用类型来自服务端 utils/imageRefTypes.js，
+// VO 字段见 server/vo/image.vo.js
+export type AdminImageReferenceType = 'post_content' | 'cover' | 'diary'
+export type AdminImageFilterType = AdminImageReferenceType | 'other'
+
+export interface AdminImage {
+  id: number
+  url: string
+  thumb_url: string | null
+  original_name: string | null
+  original_path: string | null
+  file_size: number | null
+  width: number | null
+  height: number | null
+  reference_type: AdminImageReferenceType | null
+  reference_id: number | null
+  reference_title: string | null
+  bound: boolean
+  created_at: string
+}
+
+export interface PaginatedImages {
+  images: AdminImage[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export interface ImageDeleteResult {
+  id: number
+  message: string
+}
+
+export interface BatchDeleteImagesResult {
+  count: number
+  message: string
+}
+
 export interface FriendLink {
   id: number
   name: string
