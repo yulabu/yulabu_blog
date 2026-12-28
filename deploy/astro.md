@@ -143,11 +143,11 @@ cd frontend/home && npm install && npm run build
 | 单张图片 | `server/.env` 的 `UPLOAD_MAX_SIZE`（默认 25MB） | 25MB |
 | 单请求总量 | `server/.env` 的 `UPLOAD_MAX_TOTAL_SIZE`（默认 100MB） | 100MB |
 | 单请求张数 | `server/.env` 的 `UPLOAD_MAX_FILES`（默认 50） | 50 |
-| 前端分片 | `frontend/admin/src/api/image.ts` 的 `CHUNK_MAX_FILES` / `CHUNK_MAX_BYTES` | 10 张 / 8MB |
+| 前端分片 | `frontend/admin/src/utils/imageUpload.ts` 的 `UPLOAD_CHUNK_MAX_FILES` / `UPLOAD_CHUNK_MAX_BYTES` | 10 张 / 8MB |
 | 单张像素 | `server/services/image/store.js` 的 `MAX_INPUT_PIXELS` | 8000 万 |
 | JSON 请求体 | `server/app.js` 的 `express.json({ limit })`（正文以 JSON 提交） | 2mb |
 
-- admin 的上传（编辑器粘贴多张、导入 Markdown 附图片）由前端**分片串行**发送，每片 ≤10 张且 ≤8MB——单个超大文件独占一片（不切分），所以单片请求体最大就是单张上限 25MB，落在 nginx 的 30m 与后端 100MB 之内
+- admin 的上传（文章编辑器粘贴/上传多张、封面与图片管理导入队列）由前端**分片串行**发送，每片 ≤10 张且 ≤8MB——单个超大文件独占一片（不切分），所以单片请求体最大就是单张上限 25MB，落在 nginx 的 30m 与后端 100MB 之内
 - nginx 若小于单张上限，超限时用户看到的是 nginx 的 HTML 413（前端只显示「上传失败」），后端写好的文案被跳过
 - 文件字节与像素是两道独立限制：25MB 的图仍可能像素过大（高压缩），后端按 8000 万像素拒绝并提示「图片像素过大」
 - 长正文走 JSON（2mb），图片走 multipart，两者额度互不影响

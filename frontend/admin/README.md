@@ -18,7 +18,8 @@
 
 - 登录：管理员账号登录，支持显示/隐藏密码（含 Edge 原生双图标抑制）、提交中禁用防重复、浮动标签、内联错误提示、登录成功全屏扫幕加载转场与返回原目标页；背景为单张全幅 WebP 插画 + 右侧深苔绿毛玻璃幕墙（移动端转为底部上拉玻璃幕）
 - 工作台：欢迎卡、今日新增 / 文章总数 / 已发布 / 回收站统计、最近 7/30 天文章与访问趋势图、标签分布饼图、最近文章、快捷操作与日历
-- 文章管理：全部 / 已发布 / 草稿 / 回收站标签页（与地址栏 `status` 同步）与搜索、分页；编辑器支持封面上传、摘要（≤128 字）、多标签（≤8 个，可现场新建）、作者、所属专栏、Markdown 正文与图片粘贴/上传；按状态分流保存草稿 / 发布 / 移至回收站 / 恢复为草稿 / 彻底删除；回收站内只读；支持导入本地 Markdown 及其引用图片（标准 `![]()`、双链 `![[...]]`、HTML `<img>`）
+- 文章管理：全部 / 已发布 / 草稿 / 回收站标签页（与地址栏 `status` 同步）与搜索、分页；编辑器支持封面上传、摘要（≤128 字）、多标签（≤8 个，可现场新建）、作者、所属专栏、Markdown 正文与图片粘贴/上传；按状态分流保存草稿 / 发布 / 移至回收站 / 恢复为草稿 / 彻底删除；回收站内只读。正文可直接在 Markdown 编辑器输入，原位置提供「自动匹配文中图片」：解析标准 `![]()`、双链 `![[...]]`、HTML `<img>` 本地引用（跳过代码块、行内代码、HTML 注释以及外链与已上传的 `/uploads/` 地址），按原始文件名忽略扩展名匹配图片库，同名图片按相对路径消歧、仍冲突则跳过并列出，成功项改写为标准 Markdown 并保留 alt/title；结果在编辑页内结果条展示（成功 / 未匹配 / 冲突，支持重新匹配、关闭与跳转图片管理），回收站只读时禁用，匹配后正文按未保存改动处理
+- 图片管理：多文件夹 / 文件选择与拖拽导入队列（可连续添加文件夹并累积到同一队列、拖入目录递归展开、按相对路径 + 文件名 + 大小 + 最后修改时间去重、非 `jpg/jpeg/png/webp` 文件在前端过滤并提示忽略数量与类型、分片串行上传进度、成功或中断后刷新列表）；网格展示缩略图、原文件名（老图显示「历史图片 #id」）、大小与像素、上传时间、引用类型与所属文章；支持全部 / 文章正文 / 封面 / 日记 / 未引用筛选、按原文件名搜索、分页、大图预览、复制图片地址与 Markdown 图片语法；未引用图片可单张或勾选批量删除，被引用图片禁用删除并可跳转所属文章编辑页，删除冲突由后端引用保护兜底
 - 标签管理：新建 / 编辑 / 删除，显示各标签文章数量
 - 专栏管理：新建 / 编辑 / 删除、封面上传、排序与显示状态；专栏文章排序页可拖拽调整顺序（松手自动保存）、添加或移出文章
 - 日记管理：日记列表分页；新建 / 编辑（内容 ≤3000 字、单图封面）/ 删除
@@ -52,8 +53,8 @@ frontend/admin/
     │   │   ├── AdminPageCard.vue / AdminSearchBar.vue / AdminSidebar.vue
     │   │   ├── AdminStatusBadge.vue / AdminTagMultiSelect.vue
     │   │   ├── Calendar.vue / DashboardTagPieChart.vue / DashboardTrendChart.vue
-    │   │   ├── DashboardWelcomeCard.vue / ImportMarkdownModal.vue
-    │   │   ├── forms/          # AdminForm / Field / Input / Select / Checkbox / File / Group / Row / MarkdownField
+    │   │   ├── DashboardWelcomeCard.vue / ImageImportQueue.vue
+    │   │   ├── forms/          # AdminForm / Field / Input / Select / Checkbox / Group / Row / MarkdownField
     │   │   └── data-table/     # 单元格：Actions / Text / Title
     │   └── common/             # AppIcon / BaseModal / MessageBox / Pagination / AdminTooltip
     ├── composables/            # useAdminList / useAsyncAction / useConfirmDelete / useMessageBox
@@ -62,17 +63,23 @@ frontend/admin/
     ├── types/api.ts            # 接口与业务类型
     ├── utils/
     │   ├── authStorage.ts      # 登录态 localStorage 读写（token / admin）
+    │   ├── clipboard.ts        # 复制文本（Clipboard API + 兼容兜底）
     │   ├── cssToken.ts         # 读取运行时 CSS 令牌值（图表用）
     │   ├── date.ts             # 日期格式化
     │   ├── http.ts             # axios 实例、令牌注入、ApiError 与 401 处理
-    │   ├── importMarkdown.ts   # 本地 Markdown 图片引用解析
+    │   ├── imageFiles.ts       # 共享图片格式判断（扩展名白名单 / MIME）与跳过提示
+    │   ├── imageImportQueue.ts # 导入队列纯逻辑（路径归一化、去重、拖拽目录递归）
+    │   ├── imageMeta.ts        # 图片展示与查询纯函数（名称兜底、Markdown、引用归属）
+    │   ├── imageUpload.ts      # 上传分片与 original_paths 表单构造
+    │   ├── importMarkdown.ts   # 正文图片引用解析与改写（自动匹配用）
     │   └── mdEditorSetup.ts    # md-editor-v3 全局安全配置
     ├── views/
     │   ├── LoginView.vue
     │   └── admin/              # AdminDashboard / AdminPostList / AdminPostEdit / AdminTagList
     │                           # AdminColumnList / AdminColumnEdit / AdminColumnPosts
     │                           # AdminDiaryList / AdminDiaryEdit / AdminFriendLinkList
-    │                           # AdminVisitLogList / AdminSettings / AdminBackupList / AdminUserList
+    │                           # AdminImageList / AdminVisitLogList / AdminSettings
+    │                           # AdminBackupList / AdminUserList
     ├── App.vue                 # router-view + MessageBox，无切页全屏遮罩
     ├── main.ts
     └── main.css                # 唯一设计令牌与全局基础样式
@@ -97,6 +104,7 @@ frontend/admin/
 | `/admin/diaries` | 日记列表 | 需登录 |
 | `/admin/diaries/new` | 写日记 | 需登录 |
 | `/admin/diaries/:id/edit` | 编辑日记 | 需登录 |
+| `/admin/images` | 图片管理 | 需登录 |
 | `/admin/friendlinks` | 友链管理 | 需登录 |
 | `/admin/visits` | 访问日志 | 需登录 |
 | `/admin/users` | 用户与权限 | 仅超级管理员（`requiresSuper`） |
@@ -136,10 +144,13 @@ npm run preview      # 预览生产包
 
 ## 图片上传
 
-- 统一入口：`api/image.ts` 的 `uploadImages()` → `POST /api/images/upload`，`FormData` 字段名 `images`；返回 `{ images: [{ image_id, url, thumb_url }] }`。
-- 限制与分片：单张 ≤25MB；按「≤10 张且 ≤8MB」分片串行上传（单个超大文件独占一片），超时 120s，多片时通过回调汇报进度。
-- 上传请求只带文件本身，不带文章/专栏/日记等业务 id 或类型；图片归属由保存业务数据时的 URL 引用在后端派生。
-- 正文粘贴/上传图片（含 Markdown 导入附图片）、专栏封面、日记单图封面都走上述接口；`AdminImageUpload` 与 `AdminMarkdownField` 均支持 `disabled` / `readonly`，两者都阻止编辑、上传与移除。
+- 统一入口：`api/image.ts` 的 `uploadImages({ files, originalPaths, onProgress })` → `POST /api/images/upload`，`FormData` 字段名 `images`，可选 `original_paths`（与文件一一对应的相对文件夹路径数组的 JSON 字符串，随每个分片携带；仅图片管理导入队列传入）；返回 `{ images: [{ image_id, url, thumb_url }] }`（保持既有上传响应形状）。
+- 扩展名白名单：只接受 `jpg / jpeg / png / webp`（不区分大小写）。服务端 `middleware/imageUpload.js` 在写入临时目录前按扩展名过滤并拒绝非法文件（400「只支持上传 jpg/jpeg/png/webp 图片」），落盘后仍由 sharp 按真实格式解码校验；前端共享 `utils/imageFiles.ts`（扩展名白名单，存在 MIME 时校验为 `image/*`）在发请求前跳过非图片并提示忽略数量与类型，封面上传（`AdminImageUpload`）、编辑器上传/粘贴（`AdminMarkdownField` 与文章编辑页）及图片管理导入队列统一使用。
+- 原始元数据：上传时记录 `original_name`（原始文件名，含扩展名，取上传文件的 basename，中文等非 ASCII 按 UTF-8 保存）与 `original_path`（相对文件夹路径，不含文件名；普通单张/批量上传为空，图片管理页经 `original_paths` 提交，DTO 要求数组长度与本次文件数一致、剥离控制字符、单项 ≤512 字）。二列只用于展示与匹配，不参与磁盘读写；老图片为空，显示为「历史图片 #id」。存储仍使用随机 `.webp` 文件名（`uploads/YYYY/MM/<随机>.webp` 与 `.thumb.webp`）。
+- 限制与分片：单张 ≤25MB；按「≤10 张且 ≤8MB」分片串行上传（单个超大文件独占一片），超时 120s，多片时通过回调汇报进度；`utils/imageUpload.ts` 负责分片与表单构造。任一请求失败即中断，已上传成功的图片留在图片库，队列保留未完成项供重试。
+- 正文粘贴/上传图片、文章/专栏/日记封面与图片管理导入都走上述接口；`AdminImageUpload` 与 `AdminMarkdownField` 均支持 `disabled` / `readonly`，两者都阻止编辑、上传与移除。
+- 图片管理与匹配接口：`api/image.ts` 的 `getAdminImages(page, limit, type, q)` / `getAdminImage(id)` / `deleteAdminImage(id)` / `deleteAdminImagesBatch(ids)` 分别对应 `GET /api/admin/images`（按引用类型与分页筛选）、`GET /api/admin/images/:id`、`DELETE /api/admin/images/:id`、`DELETE /api/admin/images/batch`；列表 `q` 只按 `original_name` 模糊搜索。`matchImages(paths)` 对应 `POST /api/admin/images/match`，文章编辑页「自动匹配文中图片」把解析出的本地路径按顺序提交，按返回的输入下标改写正文并在结果条展示成功、未匹配、冲突项。
+- 只读审计：`cd server && node scripts/audit-uploads.js` 对照上传目录与 `image` 表输出分类报告（异常布局或后缀文件、历史遗留目录、磁盘有但库无记录、库有但磁盘缺原图/缩略图、`.tmp` 残留），不删除或移动文件、不写数据库；后端脚本清单见 `server/README.md`。
 - 友链头像与背景图是外链 URL，不进入本站图片系统；「抓图」调用 `PUT /api/admin/friendlinks/:id/preview` 由后端抓取站点 `og:image` / favicon 回填。
 
 ## 视觉与兜底规则
@@ -163,15 +174,15 @@ npm run preview      # 预览生产包
 - 表单组件：`AdminFormField` 统一标签、必填星号、提示与错误文案；`AdminFormInput` 支持 `disabled` / `readonly` / `maxlength`；上传与 Markdown 编辑器真实响应 `disabled` / `readonly`（均阻止编辑、上传与移除）。
 - `http`：统一的 `ApiError` 与 401 清理/跳转，见「认证与角色」；登录态 localStorage 键（`token` / `admin`）读写统一走 `utils/authStorage.ts`。
 - `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失，与对话框相互独立、不会顶掉对话框；`confirm` / `alert` 共用一个对话框槽位，新的 confirm / alert 会替换旧对话框并让旧 confirm 立即 resolve(false)（不悬空）；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
-- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示。
+- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 图片 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示（文章列表、备份管理）。
 - `useAsyncAction`：内置 loading 互斥防止重复提交，捕获异常转为轻提示；`useConfirmDelete` 封装确认框与删除动作。
 - `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；登录页直接显示表单，不预加载图片。
 - 登录页采用全幅插画（`login_bg.webp`）+ 右侧深苔绿毛玻璃幕墙（配轻量 Canvas 光尘、慢呼吸与阻尼鼠标视差、流动光晕、2 颗边缘小玻璃方片，以及 `prefers-reduced-motion` 自动降级）；登录成功幕墙向左横扫铺满全屏（手机端自下向上）并展示加载环；密码显隐、提交禁用与内联错误提示齐全。
 - 角色菜单与路由拦截只是体验收敛，接口权限以后端为准。
-- 上述底座机制已落在公共组件与工具层；登录、工作台、文章列表、文章编辑四页的页面级重做与兜底接入留到第二批。
+- 上述底座机制已落在公共组件与工具层，各列表与编辑页按这套组件与三态约定组织；工作台沿用自有卡片与图表组件。
 
 ## 部署注意事项
 
-- 仅涉及后台前端构建：`cd frontend/admin && npm install && npm run build`，将 `dist/` 发布到 `admin.yulabu.cn`；不涉及数据库迁移、后端接口与认证方式变更，也不影响前台站点。
+- 后台前端构建：`cd frontend/admin && npm install && npm run build`，将 `dist/` 发布到 `admin.yulabu.cn`。后台功能依赖的后端改动按根 `AGENTS.md` 与 `server/README.md` 部署：图片管理所需的 `image.original_name` / `image.original_path` 由后端启动时结构同步幂等补齐，无需回填；后端有改动时重启 `blog-server`。
 - 构建门槛已包含类型检查、UI 规则检查与 Vite 构建，任何一项失败都不会产出可发布的包。
 - 生产环境前端默认以同源 `/api` 访问后端，由 Nginx 反代到 `127.0.0.1:3000`；无需在后台产物中配置外链域名。
