@@ -1,3 +1,5 @@
+// 正文图片引用解析与改写：提取本地 Markdown/双链/HTML 图片引用，过滤已上传地址并按匹配结果改写。
+// 只做文本解析与拼接，不碰 I/O、接口或 Vue 状态。
 export type ImageRefSyntax = 'markdown' | 'wiki' | 'html'
 
 export interface ImageRef {
@@ -24,17 +26,25 @@ const HTML_IMG_RE = /<img\b[^>]*>/gi
 // 双链竖线后面是纯数字 / 宽x高时按尺寸处理，不当 alt
 const WIKI_SIZE_RE = /^\d+(?:x\d+)?$/i
 
+// 安全 URL 解码：裸 % 或缺字符的编码不抛错；整体解码失败时先补齐裸 % 再试一次
 function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value)
   } catch {
-    // 文件名里有裸 % 时 decodeURIComponent 会抛错，原样参与匹配即可
-    return value
+    try {
+      return decodeURIComponent(value.replace(/%(?![0-9A-Fa-f]{2})/g, '%25'))
+    } catch {
+      return value
+    }
   }
 }
 
-function normalizePath(value: string): string {
-  return value.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
+// 路径归一化分段：URL 解码 → 反斜杠转正斜杠 → 丢弃空段与 ./ 段
+function normalizeSegments(value: string): string[] {
+  return safeDecode(value)
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment && segment !== '.')
 }
 
 function isExternalPath(path: string): boolean {
@@ -52,10 +62,10 @@ function readHtmlAttr(tag: string, name: string): string {
   return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim()
 }
 
-// 代码遮罩：1 = 在代码里。导入器是正则扫描，不认语法——代码示例里的
+// 代码遮罩：1 = 在代码里。解析器是正则扫描，不认语法——代码示例里的
 // <img> / ![]() 会被误当成图片引用并改写。这里先遮掉围栏代码块（``` / ~~~）、
 // 行内代码和 HTML 注释，后续所有图片匹配都跳过遮罩内的位置。
-// 缩进代码块（4 空格）不处理：嵌套列表里的图片也常有 4 空格缩进，遮掉反而会漏导。
+// 缩进代码块（4 空格）不处理：嵌套列表里的图片也常有 4 空格缩进，遮掉反而会漏掉。
 function buildCodeMask(markdown: string): Uint8Array {
   const mask = new Uint8Array(markdown.length)
   let fenceChar = ''
@@ -182,56 +192,45 @@ export function extractLocalImageRefs(markdown: string): ImageRef[] {
   return refs.sort((a, b) => a.start - b.start)
 }
 
-export function matchImagesByFilename(
+// 已指向站点上传目录的引用不再参与匹配：兼容 /uploads/、./uploads/、uploads/、
+// 反斜杠与 URL 编码等写法（解码归一化后首段为 uploads）
+function isUploadedImagePath(rawPath: string): boolean {
+  return normalizeSegments(rawPath.trim())[0] === 'uploads'
+}
+
+// 过滤掉已指向 /uploads/ 的引用，保留其余引用的原始顺序
+export function filterMatchableImageRefs(refs: ImageRef[]): ImageRef[] {
+  return refs.filter((ref) => !isUploadedImagePath(ref.rawPath))
+}
+
+// 结果条展示用的文件名：安全解码后取路径最后一段
+export function basenameOfImagePath(rawPath: string): string {
+  const trimmed = rawPath.trim()
+  const segments = normalizeSegments(trimmed)
+  const last = segments[segments.length - 1]
+  return last || trimmed
+}
+
+// 把匹配响应里的输入下标映射回本地 refs 数组（越界、缺 url 的条目忽略，结果保持 refs 顺序）
+export function buildMatchedReplacements(
   refs: ImageRef[],
-  files: FileList | File[]
-) {
-  const list = Array.from(files).filter((f) =>
-    /\.(jpe?g|png|webp)$/i.test(f.name)
-  )
-
-  // 按文件名建索引（大小写不敏感：导出里 .JPG 与正文 .jpg 可能不一致）
-  const byName: Record<string, File[]> = {}
-  for (const f of list) {
-    const key = f.name.toLowerCase()
-    const arr = byName[key] ?? []
-    arr.push(f)
-    byName[key] = arr
-  }
-
-  const matched: Array<{ ref: ImageRef; file: File }> = []
-  const unmatched: ImageRef[] = []
-  const conflicted: ImageRef[] = []
-
-  for (const ref of refs) {
-    const decoded = normalizePath(safeDecode(ref.rawPath))
-    const basename = decoded.split('/').pop() || decoded
-    const candidates = byName[basename.toLowerCase()] ?? []
-
-    if (candidates.length === 0) {
-      unmatched.push(ref)
-      continue
-    }
-
-    if (candidates.length === 1) {
-      matched.push({ ref, file: candidates[0]! })
-      continue
-    }
-
-    // 同名多份时用相对路径后缀区分（加 / 保证按目录边界匹配）
-    const found = candidates.find((f) => {
-      const p = normalizePath(f.webkitRelativePath || f.name)
-      return p === decoded || p.endsWith('/' + decoded)
-    })
-
-    if (found) {
-      matched.push({ ref, file: found })
-    } else {
-      conflicted.push(ref)
+  matched: Array<{ index: number; image: { url: string } }>
+): Array<{ ref: ImageRef; url: string }> {
+  const urlByIndex = new Map<number, string>()
+  for (const item of matched) {
+    const url = item?.image?.url
+    if (item && Number.isInteger(item.index) && typeof url === 'string' && url) {
+      urlByIndex.set(item.index, url)
     }
   }
+  if (urlByIndex.size === 0) return []
 
-  return { matched, unmatched, conflicted }
+  const replacements: Array<{ ref: ImageRef; url: string }> = []
+  refs.forEach((ref, index) => {
+    const url = urlByIndex.get(index)
+    if (url) replacements.push({ ref, url })
+  })
+  return replacements
 }
 
 function formatTitle(title: string): string {
@@ -245,7 +244,7 @@ function formatTitle(title: string): string {
   return ` "${clean.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 }
 
-// 外链可能带空格、括号或尖括号：用 Markdown 的尖括号目标形式，
+// 路径可能带空格、括号或尖括号：用 Markdown 的尖括号目标形式，
 // 否则 `)` 会提前结束图片语法，`<`/`>` 也会被当成 HTML 边界。
 function formatImageUrl(url: string): string {
   if (!/[\s()<>]/.test(url)) return url
@@ -258,41 +257,6 @@ function renderImageToken(ref: Pick<ImageRef, 'alt' | 'title'>, url: string): st
     .replace(/]/g, '\\]')
     .trim()
   return `![${alt}](${formatImageUrl(url)}${formatTitle(ref.title)})`
-}
-
-// 外链 HTML <img> 转标准 Markdown：只处理 http(s) 和协议相对 //；
-// data:image / javascript: / file: 等保持原样（渲染侧已关 HTML，会按文本显示）。
-// 站内相对路径不在这里转：交给 extractLocalImageRefs + 上传替换流程。
-export function convertExternalHtmlImages(markdown: string): string {
-  const codeMask = buildCodeMask(markdown)
-  const replacements: Array<{ start: number; end: number; text: string }> = []
-  let match: RegExpExecArray | null
-
-  HTML_IMG_RE.lastIndex = 0
-  while ((match = HTML_IMG_RE.exec(markdown)) !== null) {
-    const full = match[0] ?? ''
-    const start = match.index ?? 0
-    if (codeMask[start]) continue
-
-    const src = readHtmlAttr(full, 'src')
-    if (!/^(?:https?:\/\/|\/\/)/i.test(src)) continue
-
-    replacements.push({
-      start,
-      end: start + full.length,
-      text: renderImageToken(
-        { alt: readHtmlAttr(full, 'alt'), title: readHtmlAttr(full, 'title') },
-        src
-      )
-    })
-  }
-
-  let result = markdown
-  // 从后往前替换，避免前面的改动让后面的位置失效
-  for (const item of replacements.sort((a, b) => b.start - a.start)) {
-    result = result.slice(0, item.start) + item.text + result.slice(item.end)
-  }
-  return result
 }
 
 export function buildMarkdownWithImageUrls(

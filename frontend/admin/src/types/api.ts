@@ -150,6 +150,23 @@ export interface BatchDeleteImagesResult {
   message: string
 }
 
+// 图片匹配（POST /api/admin/images/match）：三组结果都带输入下标 index
+export interface ImageMatchCandidate {
+  id: number
+  url: string
+  thumb_url: string | null
+  original_name: string | null
+  original_path: string | null
+  width: number | null
+  height: number | null
+}
+
+export interface ImageMatchResponse {
+  matched: Array<{ index: number; image: ImageMatchCandidate }>
+  unmatched: Array<{ index: number; path: string }>
+  conflicts: Array<{ index: number; path: string; candidates: ImageMatchCandidate[] }>
+}
+
 export interface FriendLink {
   id: number
   name: string
