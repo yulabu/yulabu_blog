@@ -17,7 +17,7 @@
 ## 功能
 
 - 登录：管理员账号登录，支持显示/隐藏密码（含 Edge 原生双图标抑制）、提交中禁用防重复、浮动标签、内联错误提示、登录成功全屏扫幕加载转场与返回原目标页；背景为单张全幅 WebP 插画 + 右侧深苔绿毛玻璃幕墙（移动端转为底部上拉玻璃幕）
-- 工作台：欢迎卡、今日新增 / 文章总数 / 已发布 / 回收站统计、最近 7/30 天文章与访问趋势图、标签分布饼图、最近文章、快捷操作与日历
+- 工作台：欢迎卡、今日新增 / 文章总数 / 已发布 / 回收站统计、最近 7/30 天文章与访问趋势图、标签分布饼图、最近文章、快捷操作
 - 文章管理：全部 / 已发布 / 草稿 / 回收站标签页（与地址栏 `status` 同步）与搜索、分页；编辑器支持封面上传、摘要（≤128 字）、多标签（≤8 个，可现场新建）、作者、所属专栏、Markdown 正文与图片粘贴/上传；按状态分流保存草稿 / 发布 / 移至回收站 / 恢复为草稿 / 彻底删除；回收站内只读。编辑卡片右上角提供「导入文章图片」（弹出复用 `ImageImportQueue` 的批量上传队列，支持多图/多文件夹连续添加、拖拽递归展开、去重与格式过滤、分片上传带 `original_paths`、失败对账、手动「清空队列」及部分中断时保留队列并提供「先匹配已上传」）和「自动匹配文中图片」（解析标准 `![]()`、双链 `![[...]]`、HTML `<img>` 本地引用，跳过代码块、行内代码、HTML 注释及外链和 `/uploads/` 地址，按原文件名忽略扩展名匹配图片库，同名按相对路径消歧，成功项改写为标准 Markdown 并保留 alt/title）。全部上传成功后自动关闭弹窗，若正文已有待匹配本地引用则自动执行一次匹配并展示结果条（成功 / 未匹配 / 冲突，常驻「继续上传图片」并支持重新匹配、关闭，以及用于兜底排查的次要「去图片管理」新标签页链接）；回收站只读时禁用，匹配后正文按未保存改动处理
 - 图片管理：作为兜底监视与清理库（不再放置日常导入面板）。网格展示缩略图、原文件名（老图显示「历史图片 #id」）、大小与像素、上传时间、引用类型与所属文章；支持全部 / 文章正文 / 封面 / 日记 / 未引用筛选（与地址栏 `type` 双向同步）、按原文件名搜索、分页、大图预览、复制图片地址与 Markdown 图片语法；未引用图片可单张或勾选后批量删除，被引用图片禁用删除并可跳转所属文章编辑页，删除冲突由后端引用保护兜底
 - 标签管理：新建 / 编辑 / 删除，显示各标签文章数量
@@ -52,7 +52,7 @@ frontend/admin/
     │   │   ├── AdminImageUpload.vue / AdminLayout.vue / AdminModal.vue
     │   │   ├── AdminPageCard.vue / AdminSearchBar.vue / AdminSidebar.vue
     │   │   ├── AdminStatusBadge.vue / AdminTagMultiSelect.vue
-    │   │   ├── Calendar.vue / DashboardTagPieChart.vue / DashboardTrendChart.vue
+    │   │   ├── DashboardTagPieChart.vue / DashboardTrendChart.vue
     │   │   ├── DashboardWelcomeCard.vue / ImageImportQueue.vue
     │   │   ├── forms/          # AdminForm / Field / Input / Select / Checkbox / Group / Row / MarkdownField
     │   │   └── data-table/     # 单元格：Actions / Text / Title
@@ -175,7 +175,7 @@ npm run preview      # 预览生产包
 - 表单组件：`AdminFormField` 统一标签、必填星号、提示与错误文案；`AdminFormInput` 支持 `disabled` / `readonly` / `maxlength`；上传与 Markdown 编辑器真实响应 `disabled` / `readonly`（均阻止编辑、上传与移除）。
 - `http`：统一的 `ApiError` 与 401 清理/跳转，见「认证与角色」；登录态 localStorage 键（`token` / `admin`）读写统一走 `utils/authStorage.ts`。
 - `useMessageBox`：`toast` 是独立队列，支持 success / error / warning / info 四种样式并自动消失，与对话框相互独立、不会顶掉对话框；`confirm` / `alert` 共用一个对话框槽位，新的 confirm / alert 会替换旧对话框并让旧 confirm 立即 resolve(false)（不悬空）；`confirm` 在确定、取消、遮罩、Esc 及被新弹窗替换时都会返回布尔值，不留悬空 Promise。
-- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 图片 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示（文章列表、备份管理）。
+- `useAdminList`：提供 `items / loading / page / totalPages / error / fetch / refresh`；递增请求序号丢弃过期响应与错误，同一事件循环内的重复调用合并为一次请求；失败保留可读错误供卡片展示（标签 / 友链 / 专栏 / 日记 / 图片 / 访问日志 / 用户列表已接入 `AdminPageCard` 的 `error` / `retry`），同时兼容尚未接入的页面弹出错误轻提示（备份管理）。
 - `useAsyncAction`：内置 loading 互斥防止重复提交，捕获异常转为轻提示；`useConfirmDelete` 封装确认框与删除动作。
 - `App.vue` 不提供切页全屏遮罩，页面加载由页面/卡片自身状态展示；登录页直接显示表单，不预加载图片。
 - 登录页采用全幅插画（`login_bg.webp`）+ 右侧深苔绿毛玻璃幕墙（配轻量 Canvas 光尘、慢呼吸与阻尼鼠标视差、流动光晕、2 颗边缘小玻璃方片，以及 `prefers-reduced-motion` 自动降级）；登录成功幕墙向左横扫铺满全屏（手机端自下向上）并展示加载环；密码显隐、提交禁用与内联错误提示齐全。

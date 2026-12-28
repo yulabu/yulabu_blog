@@ -30,24 +30,24 @@ const routes = [
     redirect: '/admin/dashboard',
     meta: { requiresAuth: true, title: '后台管理' },
     children: [
-      { path: 'dashboard', component: AdminDashboard },
-      { path: 'posts', component: AdminPostList },
-      { path: 'posts/new', component: AdminPostEdit },
-      { path: 'posts/:id/edit', component: AdminPostEdit },
-      { path: 'tags', component: AdminTagList },
-      { path: 'users', component: AdminUserList, meta: { requiresSuper: true } },
-      { path: 'friendlinks', component: AdminFriendLinkList },
-      { path: 'columns', component: AdminColumnList },
-      { path: 'columns/new', component: AdminColumnEdit },
-      { path: 'columns/:id/edit', component: AdminColumnEdit },
-      { path: 'columns/:id/posts', component: AdminColumnPosts },
-      { path: 'settings', component: AdminSettings, meta: { requiresSuper: true } },
-      { path: 'backups', component: AdminBackupList, meta: { requiresSuper: true } },
-      { path: 'visits', component: AdminVisitLogList },
-      { path: 'diaries', component: AdminDiaryList },
-      { path: 'diaries/new', component: AdminDiaryEdit },
-      { path: 'diaries/:id/edit', component: AdminDiaryEdit },
-      { path: 'images', component: AdminImageList }
+      { path: 'dashboard', component: AdminDashboard, meta: { title: '工作台' } },
+      { path: 'posts', component: AdminPostList, meta: { title: '文章管理' } },
+      { path: 'posts/new', component: AdminPostEdit, meta: { title: '新建文章' } },
+      { path: 'posts/:id/edit', component: AdminPostEdit, meta: { title: '编辑文章' } },
+      { path: 'tags', component: AdminTagList, meta: { title: '标签管理' } },
+      { path: 'users', component: AdminUserList, meta: { requiresSuper: true, title: '用户与权限' } },
+      { path: 'friendlinks', component: AdminFriendLinkList, meta: { title: '友链管理' } },
+      { path: 'columns', component: AdminColumnList, meta: { title: '专栏管理' } },
+      { path: 'columns/new', component: AdminColumnEdit, meta: { title: '新建专栏' } },
+      { path: 'columns/:id/edit', component: AdminColumnEdit, meta: { title: '编辑专栏' } },
+      { path: 'columns/:id/posts', component: AdminColumnPosts, meta: { title: '专栏文章' } },
+      { path: 'settings', component: AdminSettings, meta: { requiresSuper: true, title: '系统设置' } },
+      { path: 'backups', component: AdminBackupList, meta: { requiresSuper: true, title: '备份管理' } },
+      { path: 'visits', component: AdminVisitLogList, meta: { title: '访问日志' } },
+      { path: 'diaries', component: AdminDiaryList, meta: { title: '日记管理' } },
+      { path: 'diaries/new', component: AdminDiaryEdit, meta: { title: '写日记' } },
+      { path: 'diaries/:id/edit', component: AdminDiaryEdit, meta: { title: '编辑日记' } },
+      { path: 'images', component: AdminImageList, meta: { title: '图片管理' } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/admin' }
@@ -59,6 +59,9 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition;
+    }
+    if (window.history.state?.preserveScroll) {
+      return false;
     }
     return { top: 0 };
   }

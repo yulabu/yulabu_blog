@@ -13,8 +13,11 @@
       <span class="menu-button-line"></span>
     </button>
 
+    <span class="header-title">{{ pageTitle }}</span>
+
     <div class="header-right">
       <button
+        ref="triggerRef"
         type="button"
         class="user-info"
         aria-haspopup="menu"
@@ -27,6 +30,17 @@
       </button>
 
       <div v-if="dropdownVisible" class="dropdown-menu" role="menu" v-click-outside="closeDropdown">
+        <a
+          href="https://yulabu.cn/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="dropdown-item"
+          role="menuitem"
+          @click="closeDropdown"
+        >
+          <AppIcon icon="material-symbols:open-in-new" class="dropdown-icon" />
+          <span>查看前台</span>
+        </a>
         <button type="button" class="dropdown-item" role="menuitem" @click="logout">
           <AppIcon icon="material-symbols:logout" class="dropdown-icon" />
           <span>退出登录</span>
@@ -39,8 +53,8 @@
 <script setup>
 // 后台顶栏：窄屏下提供抽屉菜单按钮，右侧保留账号头像、名称下拉与退出登录。
 // 桌面固定在侧栏右侧，窄屏占满整行宽度。
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -53,8 +67,11 @@ defineProps({
 
 const emit = defineEmits(['toggle-menu'])
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+
+const pageTitle = computed(() => route.meta.title || '后台管理')
 
 const currentAdmin = computed(() => authStore.admin || {})
 
@@ -62,6 +79,7 @@ const avatarUrl = computed(() => {
   return currentAdmin.value.avatar || new URL('@/assets/img/Personal_img.jpg', import.meta.url).href
 })
 
+const triggerRef = ref(null)
 const dropdownVisible = ref(false)
 
 function toggleMenu() {
@@ -75,6 +93,23 @@ function toggleDropdown() {
 function closeDropdown() {
   dropdownVisible.value = false
 }
+
+function handleKeydown(event) {
+  if (event.key === 'Escape' && dropdownVisible.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    closeDropdown()
+    nextTick(() => triggerRef.value?.focus())
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown, true)
+})
 
 function logout() {
   dropdownVisible.value = false
@@ -144,8 +179,19 @@ const vClickOutside = {
   background: currentColor;
 }
 
+.header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
 .header-right {
   position: relative;
+  flex-shrink: 0;
   margin-left: auto;
 }
 
@@ -213,6 +259,7 @@ const vClickOutside = {
   font-size: var(--font-size-sm);
   color: var(--color-text);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -238,6 +285,10 @@ const vClickOutside = {
 }
 
 @media (max-width: 480px) {
+  .header-title {
+    font-size: var(--font-size-base);
+  }
+
   .user-name {
     max-width: 96px;
   }

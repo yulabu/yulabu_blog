@@ -4,10 +4,13 @@
       title="文章管理"
       subtitle="管理全部文章（已发布 / 草稿 / 回收站）"
       :loading="loading"
-      :empty="!loading && posts.length === 0"
+      :error="error"
+      :empty="!loading && !error && posts.length === 0"
+      :empty-text="emptyText"
+      @retry="refresh"
     >
       <template #search>
-        <AdminSearchBar placeholder="搜索标题、摘要或正文…" @search="onSearch" />
+        <AdminSearchBar v-model="searchQuery" placeholder="搜索标题、摘要或正文…" @search="onSearch" />
       </template>
       <template #actions>
         <div class="filter-tabs">
@@ -34,13 +37,22 @@
               loading="lazy"
               @error="onCoverError(post.id)"
             />
-            <span v-else>暂无封面</span>
+            <div v-else class="cover-empty">
+              <AppIcon icon="material-symbols:image-outline" class="cover-empty-icon" />
+              <span>暂无封面</span>
+            </div>
           </div>
 
           <div class="card-body">
-            <span class="card-title" :title="post.title">{{ post.title }}</span>
+            <div class="card-header-row">
+              <span class="card-title" :title="post.title">{{ post.title }}</span>
+              <AdminStatusBadge :type="post.status" />
+            </div>
             <div class="card-bottom">
-              <span class="card-date">🕐 {{ formatDate(post.createdAt) }}</span>
+              <span class="card-date">
+                <AppIcon icon="material-symbols:schedule-outline" class="meta-icon" />
+                {{ formatDate(post.createdAt) }}
+              </span>
               <div class="card-actions">
                 <AdminButton variant="text" @click="goEdit(post.id)">编辑</AdminButton>
                 <template v-if="post.status === 'trash'">
@@ -60,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAdminList } from '@/composables/useAdminList'
 import { useConfirmDelete } from '@/composables/useConfirmDelete'
@@ -71,12 +83,15 @@ import { formatDate } from '@/utils/date'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminSearchBar from '@/components/admin/AdminSearchBar.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
+import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
 const router = useRouter()
 const route = useRoute()
 const { confirm } = useMessageBox()
-const searchQuery = ref('')
+const searchQuery = ref(route.query.q ? String(route.query.q) : '')
+const activeSearch = ref(searchQuery.value.trim())
 
 const tabs = [
   { label: '全部', value: '' },
@@ -86,8 +101,14 @@ const tabs = [
 ]
 const activeTab = ref(route.query.status ? String(route.query.status) : '')
 
-const { items: posts, loading, page, totalPages, fetch, refresh } = useAdminList(
-  (pageNum, pageSize) => getAdminPosts(pageNum, pageSize, activeTab.value || undefined, searchQuery.value),
+const emptyText = computed(() => {
+  if (activeSearch.value) return '没有找到匹配的文章'
+  if (activeTab.value) return '当前筛选下暂无文章'
+  return '暂无文章'
+})
+
+const { items: posts, loading, error, page, totalPages, fetch, refresh } = useAdminList(
+  (pageNum, pageSize) => getAdminPosts(pageNum, pageSize, activeTab.value || undefined, activeSearch.value),
   {
     errorMessage: '获取文章列表失败',
     extractList: data => data.posts,
@@ -104,9 +125,16 @@ function onCoverError(id) {
 
 function onTabChange(value) {
   activeTab.value = value
+  activeSearch.value = searchQuery.value.trim()
   page.value = 1
   coverFailed.value = new Set()
-  router.replace({ query: { ...route.query, status: value || undefined } })
+  router.replace({
+    query: {
+      ...route.query,
+      status: value || undefined,
+      q: activeSearch.value || undefined
+    }
+  })
   fetch()
 }
 
@@ -123,10 +151,29 @@ watch(
   }
 )
 
+watch(
+  () => route.query.q,
+  (val) => {
+    const next = val ? String(val).trim() : ''
+    if (next !== activeSearch.value) {
+      activeSearch.value = next
+      searchQuery.value = next
+      page.value = 1
+      coverFailed.value = new Set()
+      fetch()
+    }
+  }
+)
+
 function onSearch(q) {
-  searchQuery.value = q
+  const next = (q || '').trim()
+  activeSearch.value = next
   page.value = 1
   coverFailed.value = new Set()
+  const currentQueryQ = route.query.q ? String(route.query.q) : ''
+  if (next !== currentQueryQ) {
+    router.replace({ query: { ...route.query, q: next || undefined } })
+  }
   fetch()
 }
 
@@ -135,7 +182,10 @@ function goNew() {
 }
 
 function goEdit(id) {
-  router.push({ path: `/admin/posts/${id}/edit`, query: { fromStatus: activeTab.value || undefined } })
+  const query = {}
+  if (activeTab.value) query.fromStatus = activeTab.value
+  if (activeSearch.value) query.fromQ = activeSearch.value
+  router.push({ path: `/admin/posts/${id}/edit`, query })
 }
 
 const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(deletePost, {
@@ -170,6 +220,8 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
 
 .filter-tabs {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 4px;
   background: var(--bg-page);
   border-radius: var(--radius-control);
@@ -236,37 +288,71 @@ const { confirmDelete: onForceDelete, loading: forceDeleteLoading } = useConfirm
   display: block;
 }
 
+.cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.cover-empty-icon {
+  font-size: 28px;
+  opacity: 0.45;
+}
+
 .card-body {
   padding: 12px 14px;
 }
 
+.card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
 .card-title {
-  display: block;
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--color-heading);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-bottom: 8px;
 }
 
 .card-bottom {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .card-date {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
   color: var(--color-muted);
   white-space: nowrap;
+}
+
+.meta-icon {
+  font-size: var(--font-size-base);
+  flex-shrink: 0;
 }
 
 .card-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
 }
 </style>

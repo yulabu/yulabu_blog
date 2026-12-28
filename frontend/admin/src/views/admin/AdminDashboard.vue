@@ -4,7 +4,7 @@
       <DashboardWelcomeCard :admin-name="adminName" />
 
       <div class="stats-grid-compact">
-        <div class="stat-card" @click="router.push('/admin/posts')">
+        <button type="button" class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
             <AppIcon icon="material-symbols:today-outline" />
           </div>
@@ -12,9 +12,9 @@
             <div class="stat-label">今日新增</div>
             <div class="stat-value">{{ stats.todayCount }}</div>
           </div>
-        </div>
+        </button>
 
-        <div class="stat-card" @click="router.push('/admin/posts')">
+        <button type="button" class="stat-card" @click="router.push('/admin/posts')">
           <div class="stat-icon">
             <AppIcon icon="material-symbols:article-outline" />
           </div>
@@ -22,9 +22,9 @@
             <div class="stat-label">文章总数</div>
             <div class="stat-value">{{ stats.totalCount }}</div>
           </div>
-        </div>
+        </button>
 
-        <div class="stat-card" @click="router.push('/admin/posts')">
+        <button type="button" class="stat-card" @click="router.push('/admin/posts?status=published')">
           <div class="stat-icon">
             <AppIcon icon="material-symbols:check-circle-outline" />
           </div>
@@ -32,9 +32,9 @@
             <div class="stat-label">已发布</div>
             <div class="stat-value">{{ stats.publishedCount }}</div>
           </div>
-        </div>
+        </button>
 
-        <div class="stat-card" @click="router.push('/admin/posts')">
+        <button type="button" class="stat-card" @click="router.push('/admin/posts?status=trash')">
           <div class="stat-icon">
             <AppIcon icon="material-symbols:delete-outline" />
           </div>
@@ -42,7 +42,7 @@
             <div class="stat-label">回收站</div>
             <div class="stat-value">{{ stats.trashCount }}</div>
           </div>
-        </div>
+        </button>
       </div>
     </section>
 
@@ -68,13 +68,18 @@
             v-for="post in recentPosts"
             :key="post.id"
             class="post-item"
-            @click="router.push(`/admin/posts/${post.id}/edit`)"
           >
-            <div class="post-main">
-              <span class="post-title">{{ post.title }}</span>
-              <span v-if="post.tags?.length || post.category" class="post-category">{{ tagNames(post) }}</span>
-            </div>
-            <span class="post-date">{{ formatDate(post.createdAt) }}</span>
+            <button
+              type="button"
+              class="post-item-btn"
+              @click="router.push(`/admin/posts/${post.id}/edit`)"
+            >
+              <div class="post-main">
+                <span class="post-title">{{ post.title }}</span>
+                <span v-if="post.tags?.length || post.category" class="post-category">{{ tagNames(post) }}</span>
+              </div>
+              <span class="post-date">{{ formatDate(post.createdAt) }}</span>
+            </button>
           </li>
         </ul>
 
@@ -85,19 +90,23 @@
         <div class="card quick-actions">
           <h2 class="card-title">快捷操作</h2>
           <div class="action-buttons">
-            <button class="action-btn" @click="router.push('/admin/posts/new')">
-              <AppIcon icon="material-symbols:edit-square-outline" />
+            <button type="button" class="action-btn" @click="router.push('/admin/posts/new')">
+              <AppIcon icon="material-symbols:edit-square-outline" class="action-icon" />
               <span>新建文章</span>
             </button>
-            <button v-if="authStore.isSuper" class="action-btn" @click="router.push('/admin/users')">
-              <AppIcon icon="material-symbols:shield-person-outline" />
+            <button type="button" class="action-btn" @click="router.push('/admin/diaries/new')">
+              <AppIcon icon="material-symbols:edit-note" class="action-icon" />
+              <span>写日记</span>
+            </button>
+            <button type="button" class="action-btn" @click="router.push('/admin/images')">
+              <AppIcon icon="material-symbols:image-outline" class="action-icon" />
+              <span>图片管理</span>
+            </button>
+            <button v-if="canManageUsers" type="button" class="action-btn" @click="router.push('/admin/users')">
+              <AppIcon icon="material-symbols:shield-person-outline" class="action-icon" />
               <span>用户权限</span>
             </button>
           </div>
-        </div>
-
-        <div class="calendar-wrapper">
-          <Calendar />
         </div>
       </aside>
     </section>
@@ -112,7 +121,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { getDashboard, getDashboardCharts } from '@/api/admin'
 import { formatDate } from '@/utils/date'
-import Calendar from '@/components/admin/Calendar.vue'
 import DashboardWelcomeCard from '@/components/admin/DashboardWelcomeCard.vue'
 import DashboardTrendChart from '@/components/admin/DashboardTrendChart.vue'
 import DashboardTagPieChart from '@/components/admin/DashboardTagPieChart.vue'
@@ -123,6 +131,7 @@ const authStore = useAuthStore()
 const { toast } = useMessageBox()
 
 const adminName = computed(() => authStore.admin?.name || '管理员')
+const canManageUsers = computed(() => !router.resolve('/admin/users').meta.requiresSuper || authStore.isSuper)
 
 function tagNames(post) {
   const list = post.tags?.length ? post.tags : post.category ? [post.category] : []
@@ -203,18 +212,25 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 14px;
+  width: 100%;
   padding: 16px;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   border: 1px solid var(--color-border);
   background: var(--bg-card);
+  text-align: left;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-overlay);
+  border-color: var(--color-border-strong);
+}
+
+.stat-card:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .stat-icon {
@@ -222,7 +238,7 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   border-radius: var(--radius-card);
-  background: rgba(var(--color-primary-rgb), 0.15);
+  background: var(--color-primary-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -301,28 +317,41 @@ onMounted(() => {
 }
 
 .post-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
   border-bottom: 1px dashed var(--border-divider);
-  cursor: pointer;
-  transition: background 0.2s ease;
 }
 
 .post-item:last-child {
   border-bottom: none;
 }
 
-.post-item:hover .post-title {
+.post-item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.post-item-btn:hover .post-title {
   color: var(--color-primary);
+}
+
+.post-item-btn:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .post-main {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -357,39 +386,52 @@ onMounted(() => {
   gap: 20px;
 }
 
-.calendar-wrapper {
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
-  overflow: hidden;
-}
-
 .quick-actions .action-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .action-btn {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: var(--space-2);
   width: 100%;
-  padding: 12px 16px;
-  border: none;
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid transparent;
   border-radius: var(--radius-button);
-  background: rgba(var(--color-primary-rgb), 0.1);
+  background: var(--color-primary-soft);
   color: var(--color-heading);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.action-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .action-btn:hover {
-  background: rgba(var(--color-primary-rgb), 0.2);
+  background: var(--color-primary-soft-strong);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+}
+
+.action-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.action-icon {
+  font-size: 22px;
+  color: var(--color-primary);
 }
 
 .action-btn span {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 @media (max-width: 1100px) {

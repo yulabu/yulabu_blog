@@ -25,7 +25,10 @@
               loading="lazy"
               @error="onCoverError(col.id)"
             />
-            <span v-else>暂无封面</span>
+            <span v-else class="cover-empty">
+              <AppIcon icon="material-symbols:image-outline" class="cover-empty-icon" />
+              <span>暂无封面</span>
+            </span>
           </div>
 
           <div class="card-body">
@@ -33,7 +36,10 @@
             <span v-if="col.desc" class="card-desc" :title="col.desc">{{ col.desc }}</span>
 
             <div class="card-info">
-              <span class="info-item">📄 {{ col.post_count }} 篇文章</span>
+              <span class="info-item">
+                <AppIcon icon="material-symbols:article-outline" class="meta-icon" />
+                <span>{{ col.post_count }} 篇文章</span>
+              </span>
               <span class="info-item">排序 {{ col.sort_order }}</span>
               <AdminStatusBadge :type="col.status" />
             </div>
@@ -61,6 +67,7 @@ import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminSearchBar from '@/components/admin/AdminSearchBar.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 
 const router = useRouter()
 const { toast } = useMessageBox()
@@ -151,6 +158,21 @@ const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(del
   display: block;
 }
 
+.cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.cover-empty-icon {
+  font-size: 28px;
+  opacity: 0.45;
+}
+
 .card-body {
   padding: 12px 14px;
 }
@@ -183,6 +205,17 @@ const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(del
   font-size: 12px;
   color: var(--color-muted);
   margin-bottom: 6px;
+}
+
+.info-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.meta-icon {
+  font-size: var(--font-size-base);
+  flex-shrink: 0;
 }
 
 .card-actions {

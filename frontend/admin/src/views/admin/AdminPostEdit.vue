@@ -5,21 +5,29 @@
         <AdminStatusBadge :type="currentStatus" />
       </template>
       <template #actions>
-        <AdminButton variant="secondary" @click="goBack">返回</AdminButton>
-        <AdminButton variant="secondary" :disabled="isTrash || matching" @click="openImportModal">导入文章图片</AdminButton>
-        <AdminButton variant="secondary" :loading="matching" :disabled="isTrash || matching" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
-        <template v-if="isTrash">
-          <AdminButton variant="primary" :loading="loading" @click="onRestoreEdit">恢复为草稿</AdminButton>
-          <AdminButton variant="danger" :loading="loading" @click="onForceDeleteEdit">彻底删除</AdminButton>
-        </template>
-        <template v-else-if="currentStatus === 'published'">
-          <AdminButton variant="primary" :loading="loading" @click="onSavePublished">保存</AdminButton>
-          <AdminButton variant="danger" :loading="loading" @click="onMoveToTrash">移至回收站</AdminButton>
-        </template>
-        <template v-else>
-          <AdminButton variant="secondary" :loading="loading" @click="onSaveDraft">保存草稿</AdminButton>
-          <AdminButton variant="primary" :loading="loading" @click="onPublish">发布</AdminButton>
-        </template>
+        <div class="post-edit-actions">
+          <AdminButton variant="secondary" @click="goBack">返回</AdminButton>
+          <span class="action-divider" aria-hidden="true"></span>
+          <div class="action-group action-group--tools">
+            <AdminButton variant="text" :disabled="isTrash || matching" @click="openImportModal">导入文章图片</AdminButton>
+            <AdminButton variant="text" :loading="matching" :disabled="isTrash || matching" @click="onAutoMatchImages">自动匹配文中图片</AdminButton>
+          </div>
+          <span class="action-divider" aria-hidden="true"></span>
+          <div class="action-group action-group--primary">
+            <template v-if="isTrash">
+              <AdminButton variant="primary" :loading="loading" @click="onRestoreEdit">恢复为草稿</AdminButton>
+              <AdminButton variant="danger" :loading="loading" @click="onForceDeleteEdit">彻底删除</AdminButton>
+            </template>
+            <template v-else-if="currentStatus === 'published'">
+              <AdminButton variant="primary" :loading="loading" @click="onSavePublished">保存</AdminButton>
+              <AdminButton variant="danger" :loading="loading" @click="onMoveToTrash">移至回收站</AdminButton>
+            </template>
+            <template v-else>
+              <AdminButton variant="secondary" :loading="loading" @click="onSaveDraft">保存草稿</AdminButton>
+              <AdminButton variant="primary" :loading="loading" @click="onPublish">发布</AdminButton>
+            </template>
+          </div>
+        </div>
       </template>
 
       <div
@@ -127,12 +135,12 @@
             </AdminFormField>
           </AdminFormGroup>
           <AdminFormGroup>
-            <AdminFormField label="所属专栏" hint="切换后立即生效">
+            <AdminFormField label="所属专栏" hint="随保存/发布生效">
               <AdminFormSelect
                 v-model="form.columnId"
                 placeholder="无专栏"
                 :options="columnOptions"
-                :disabled="isTrash || columnSaving"
+                :disabled="isTrash"
               />
             </AdminFormField>
           </AdminFormGroup>
@@ -194,7 +202,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, nextTick, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { getTags, createTag } from '@/api/tag'
@@ -318,16 +326,46 @@ watch(
 )
 
 const columns = ref([])
-const columnSaving = ref(false)
 const currentStatus = ref('draft')
 const isTrash = computed(() => currentStatus.value === 'trash')
 
-// 返回时保留来源 tab：fromStatus（列表透传）优先，否则用当前状态（trash 除外）
+// 返回时保留来源 tab 与搜索词：fromStatus / fromQ（列表透传）优先
 function pushPostListWithStatus(fallbackStatus) {
   const fromStatus = route.query.fromStatus ? String(route.query.fromStatus) : ''
+  const fromQ = route.query.fromQ ? String(route.query.fromQ) : ''
   const status = fromStatus || fallbackStatus || ''
-  const query = status && status !== 'trash' ? { status } : {}
+  const query = {}
+  if (status && status !== 'trash') query.status = status
+  if (fromQ) query.q = fromQ
   router.push({ path: '/admin/posts', query })
+}
+
+let pendingEditPath = ''
+
+async function replaceWithEditRoute(postId) {
+  const nextQuery = {}
+  if (route.query.fromStatus) nextQuery.fromStatus = route.query.fromStatus
+  if (route.query.fromQ) nextQuery.fromQ = route.query.fromQ
+  const targetPath = `/admin/posts/${postId}/edit`
+  pendingEditPath = targetPath
+  try {
+    await router.replace({
+      path: targetPath,
+      query: Object.keys(nextQuery).length ? nextQuery : undefined,
+      state: { preserveScroll: true }
+    })
+  } finally {
+    pendingEditPath = ''
+  }
+}
+
+// 更新脏检查快照：使用提交时刻的表单快照，columnId 始终以服务端真实落库值 lastColumnId 为准
+function syncOriginalSnapshot(submittedForm) {
+  originalData.value = {
+    ...submittedForm,
+    tagIds: [...submittedForm.tagIds],
+    columnId: form.value.lastColumnId
+  }
 }
 
 const columnOptions = computed(() =>
@@ -342,35 +380,24 @@ async function fetchColumns() {
   }
 }
 
-// 专栏切换立即生效（新建/编辑一致）：新建时草稿未建则先 ensureDraft 再入列，
-// 与封面上传同一模式。val === lastColumnId 说明是回显赋值或失败回滚触发的假变更，
-// 非用户操作；连续快速切换用循环以 form.columnId 最新值收敛，不丢更新
-watch(() => form.value.columnId, async (val) => {
-  if (columnSaving.value) return
-  if (val === form.value.lastColumnId) return
+// 专栏关联随保存/发布统一提交；后端 addColumnPost 单事务原子替换旧专栏，仅清空时调用 removeColumnPost
+async function syncColumnRelation(postId, nextColumnId) {
+  const prevColumnId = form.value.lastColumnId
+  if (nextColumnId === prevColumnId) return true
 
-  columnSaving.value = true
   try {
-    const postId = isEdit.value ? Number(route.params.id) : await ensureDraft()
-
-    while (form.value.columnId !== form.value.lastColumnId) {
-      const target = form.value.columnId
-      if (target) {
-        await addColumnPost(Number(target), postId)
-        toast('已加入专栏')
-      } else {
-        await removeColumnPost(form.value.lastColumnId, postId)
-        toast('已移出专栏')
-      }
-      form.value.lastColumnId = target
+    if (nextColumnId) {
+      await addColumnPost(Number(nextColumnId), postId)
+    } else if (prevColumnId) {
+      await removeColumnPost(Number(prevColumnId), postId)
     }
+    form.value.lastColumnId = nextColumnId
+    return true
   } catch (e) {
-    toast(e.message || '专栏更新失败', 'error')
-    form.value.columnId = form.value.lastColumnId
-  } finally {
-    columnSaving.value = false
+    toast(`文章已保存，但所属专栏更新失败：${e?.message || '未知错误'}`, 'error')
+    return false
   }
-})
+}
 
 async function fetchTags() {
   try {
@@ -596,32 +623,34 @@ async function fetchPost() {
   }
 }
 
-// 保存草稿：仅 draft 状态使用，无强制校验
+// 保存草稿：仅 draft 状态使用，无强制校验；保存后留在当前页继续编辑
 async function onSaveDraft() {
   if (loading.value || isTrash.value) return
 
   loading.value = true
   try {
+    const submittedForm = snapshotForm()
     const postForm = {
-      title: form.value.title.trim() || '未命名草稿',
-      content: form.value.content,
-      summary: form.value.summary.trim(),
-      author: form.value.author.trim(),
-      tagIds: [...form.value.tagIds],
-      cover: form.value.cover?.trim() || null
+      title: submittedForm.title.trim() || '未命名草稿',
+      content: submittedForm.content,
+      summary: submittedForm.summary.trim(),
+      author: submittedForm.author.trim(),
+      tagIds: [...submittedForm.tagIds],
+      cover: submittedForm.cover?.trim() || null
     }
 
-    let postId
-    if (isEdit.value) {
-      postId = Number(route.params.id)
-      await updatePost(postId, postForm, 'draft')
-    } else {
-      postId = await ensureDraft()
-      await updatePost(postId, postForm, 'draft')
+    const wasEdit = isEdit.value
+    const postId = wasEdit ? Number(route.params.id) : await ensureDraft()
+    await updatePost(postId, postForm, 'draft')
+    const columnSynced = await syncColumnRelation(postId, submittedForm.columnId)
+    syncOriginalSnapshot(submittedForm)
+    if (!wasEdit) {
+      draftId.value = postId
+      await replaceWithEditRoute(postId)
     }
-    toast('草稿已保存')
-    originalData.value = snapshotForm()
-    pushPostListWithStatus('draft')
+    if (columnSynced) {
+      toast('草稿已保存')
+    }
   } catch (e) {
     toast(e.message || '保存失败', 'error')
   } finally {
@@ -630,7 +659,7 @@ async function onSaveDraft() {
 }
 
 // 保存：published 状态使用，校验标题/正文，保存后保持 published
-async function onSavePublished() {
+async function onSavePublished(options) {
   if (loading.value || isTrash.value) return
 
   if (!form.value.title.trim()) {
@@ -644,18 +673,22 @@ async function onSavePublished() {
 
   loading.value = true
   try {
+    const submittedForm = snapshotForm()
     const postForm = {
-      title: form.value.title.trim(),
-      content: form.value.content,
-      summary: form.value.summary.trim(),
-      author: form.value.author.trim(),
-      tagIds: [...form.value.tagIds],
-      cover: form.value.cover?.trim() || null
+      title: submittedForm.title.trim(),
+      content: submittedForm.content,
+      summary: submittedForm.summary.trim(),
+      author: submittedForm.author.trim(),
+      tagIds: [...submittedForm.tagIds],
+      cover: submittedForm.cover?.trim() || null
     }
     const postId = isEdit.value ? Number(route.params.id) : await ensureDraft()
     await updatePost(postId, postForm, 'published')
+    const columnSynced = await syncColumnRelation(postId, submittedForm.columnId)
+    syncOriginalSnapshot(submittedForm)
+    if (!columnSynced) return
     toast('保存成功')
-    originalData.value = snapshotForm()
+    if (options?.stay === true) return
     pushPostListWithStatus('published')
   } catch (e) {
     toast(e.message || '保存失败', 'error')
@@ -679,28 +712,58 @@ async function onPublish() {
 
   loading.value = true
   try {
+    const submittedForm = snapshotForm()
     const postForm = {
-      title: form.value.title.trim(),
-      content: form.value.content,
-      summary: form.value.summary.trim(),
-      author: form.value.author.trim(),
-      tagIds: [...form.value.tagIds],
-      cover: form.value.cover?.trim() || null
+      title: submittedForm.title.trim(),
+      content: submittedForm.content,
+      summary: submittedForm.summary.trim(),
+      author: submittedForm.author.trim(),
+      tagIds: [...submittedForm.tagIds],
+      cover: submittedForm.cover?.trim() || null
     }
 
-    if (isEdit.value) {
-      await updatePost(Number(route.params.id), postForm, 'published')
-    } else {
-      const postId = await ensureDraft()
-      await updatePost(postId, postForm, 'published')
+    const wasEdit = isEdit.value
+    const postId = wasEdit ? Number(route.params.id) : await ensureDraft()
+    await updatePost(postId, postForm, 'published')
+    currentStatus.value = 'published'
+    const columnSynced = await syncColumnRelation(postId, submittedForm.columnId)
+    syncOriginalSnapshot(submittedForm)
+    if (!columnSynced) {
+      if (!wasEdit) {
+        draftId.value = postId
+        await replaceWithEditRoute(postId)
+      }
+      return
     }
     toast('发布成功')
-    originalData.value = snapshotForm()
     pushPostListWithStatus('published')
   } catch (e) {
     toast(e.message || '发布失败', 'error')
   } finally {
     loading.value = false
+  }
+}
+
+// 全局保存快捷键 Ctrl+S / Cmd+S（捕获阶段监听，确保在 Markdown 编辑器内也生效）
+function handleSaveShortcut(event) {
+  if (!(event.ctrlKey || event.metaKey)) return
+  if (event.altKey || event.shiftKey || event.isComposing || event.repeat) return
+  if (event.key.toLowerCase() !== 's') return
+  event.preventDefault()
+  if (
+    isTrash.value ||
+    loading.value ||
+    tagModalVisible.value ||
+    importModalVisible.value ||
+    importBusy.value ||
+    matching.value
+  ) {
+    return
+  }
+  if (currentStatus.value === 'published') {
+    onSavePublished({ stay: true })
+  } else {
+    onSaveDraft()
   }
 }
 
@@ -747,7 +810,7 @@ async function onForceDeleteEdit() {
   try {
     await forceDeletePost(Number(route.params.id))
     toast('已彻底删除')
-    router.push({ path: '/admin/posts', query: { status: 'trash' } })
+    pushPostListWithStatus('trash')
   } catch (e) {
     toast(e.message || '删除失败', 'error')
   } finally {
@@ -759,7 +822,10 @@ function goBack() {
   pushPostListWithStatus(currentStatus.value)
 }
 
-onBeforeRouteLeave(async () => {
+onBeforeRouteLeave(async (to) => {
+  // 新建转编辑的 URL 无缝替换不视为离开页面，跳过脏检查与离页解绑
+  if (pendingEditPath && to.path === pendingEditPath) return true
+
   // 1. 未保存修改：确认是否离开
   if (hasUnsavedChanges.value) {
     const ok = await confirm('提示', '当前内容尚未保存，确定要离开吗？未保存的内容将会丢失。')
@@ -777,15 +843,51 @@ onBeforeRouteLeave(async () => {
 })
 
 onMounted(() => {
+  window.addEventListener('keydown', handleSaveShortcut, true)
   fetchTags()
   fetchColumns()
-  fetchPost()
+  if (isEdit.value) {
+    fetchPost()
+  } else {
+    originalData.value = snapshotForm()
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleSaveShortcut, true)
 })
 </script>
 
 <style scoped>
 .post-edit-page {
   width: 100%;
+}
+
+.post-edit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.action-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .action-divider {
+    display: none;
+  }
 }
 
 /* 摘要字数提示（与 AdminDiaryEdit 的 .char-count 同款；后端超 128 会回 400，这里让用户不用撞墙） */

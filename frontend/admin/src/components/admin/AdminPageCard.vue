@@ -1,6 +1,9 @@
 <template>
   <div class="admin-page-card">
-    <div class="admin-page-card__header">
+    <div
+      class="admin-page-card__header"
+      :class="{ 'admin-page-card__header--with-search': Boolean($slots.search) }"
+    >
       <div class="admin-page-card__heading">
         <div class="admin-page-card__title-wrap">
           <h2 class="admin-page-card__title">{{ title }}</h2>
@@ -130,6 +133,49 @@ function onRetry() {
   min-width: 160px;
   max-width: 280px;
   margin: 0 var(--space-4);
+}
+
+.admin-page-card__header--with-search {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  grid-template-areas:
+    'heading heading'
+    'search actions';
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.admin-page-card__header--with-search .admin-page-card__heading {
+  grid-area: heading;
+}
+
+.admin-page-card__header--with-search .admin-page-card__search {
+  grid-area: search;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.admin-page-card__header--with-search .admin-page-card__actions {
+  grid-area: actions;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .admin-page-card__header--with-search {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'heading'
+      'search'
+      'actions';
+  }
+
+  .admin-page-card__header--with-search .admin-page-card__actions {
+    justify-content: flex-start;
+  }
 }
 
 .admin-page-card__state {

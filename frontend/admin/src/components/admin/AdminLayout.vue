@@ -3,7 +3,11 @@
     <AdminSidebar :open="drawerOpen" @close="closeDrawer" />
     <AdminHeader :menu-open="drawerOpen" @toggle-menu="toggleDrawer" />
     <main class="admin-main">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <Transition name="admin-page" mode="out-in">
+          <component :is="Component" />
+        </Transition>
+      </router-view>
     </main>
   </div>
 </template>
@@ -63,9 +67,41 @@ onBeforeUnmount(() => {
   background-color: var(--bg-page);
 }
 
+/* 页面切换轻过渡：快退柔进，不改变同组件内的查询参数与新建→编辑无缝切址 */
+.admin-page-enter-active {
+  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-page-leave-active {
+  transition: opacity 0.11s ease-in, transform 0.11s ease-in;
+}
+
+.admin-page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.admin-page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-page-enter-active,
+  .admin-page-leave-active {
+    transition: none;
+  }
+}
+
 @media (max-width: 1024px) {
   .admin-main {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-main {
+    padding: var(--space-4);
   }
 }
 </style>

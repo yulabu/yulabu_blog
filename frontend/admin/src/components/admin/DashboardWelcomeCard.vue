@@ -24,11 +24,11 @@ defineProps({
   }
 })
 
-const currentTime = ref('')
-let timer = null
+const now = ref(new Date())
+let timeoutId = null
 
 const greeting = computed(() => {
-  const hour = new Date().getHours()
+  const hour = now.value.getHours()
   if (hour < 6) return '凌晨好'
   if (hour < 12) return '早上好'
   if (hour < 18) return '下午好'
@@ -36,7 +36,7 @@ const greeting = computed(() => {
 })
 
 const currentDateText = computed(() => {
-  const d = new Date()
+  const d = now.value
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
   const year = d.getFullYear()
   const month = String(d.getMonth() + 1).padStart(2, '0')
@@ -44,21 +44,33 @@ const currentDateText = computed(() => {
   return `${year}年${month}月${date}日 ${weekdays[d.getDay()]}`
 })
 
-function updateTime() {
-  const d = new Date()
+const currentTime = computed(() => {
+  const d = now.value
   const h = String(d.getHours()).padStart(2, '0')
   const m = String(d.getMinutes()).padStart(2, '0')
   const s = String(d.getSeconds()).padStart(2, '0')
-  currentTime.value = `${h}:${m}:${s}`
+  return `${h}:${m}:${s}`
+})
+
+function tick() {
+  now.value = new Date()
+}
+
+function scheduleNextSecond() {
+  const msToNextSecond = 1_000 - (Date.now() % 1_000) + 20
+  timeoutId = setTimeout(() => {
+    tick()
+    scheduleNextSecond()
+  }, msToNextSecond)
 }
 
 onMounted(() => {
-  updateTime()
-  timer = setInterval(updateTime, 1000)
+  tick()
+  scheduleNextSecond()
 })
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  if (timeoutId) clearTimeout(timeoutId)
 })
 </script>
 

@@ -24,4 +24,11 @@ defineProps({
   flex-direction: row;
   gap: var(--space-4);
 }
+
+@media (max-width: 768px) {
+  .admin-form-row--inline {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}
 </style>

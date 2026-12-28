@@ -20,9 +20,10 @@
           type="button"
           class="area-remove"
           title="移除图片"
+          aria-label="移除图片"
           @click.stop="onRemove"
         >
-          ✕
+          <AppIcon icon="material-symbols:close" />
         </button>
       </template>
 
@@ -47,6 +48,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import { MAX_IMAGE_SIZE } from '@/api/image'
 import { useMessageBox } from '@/composables/useMessageBox'
 import { IMAGE_ACCEPT, describeSkippedImageFiles, isAllowedImageFile } from '@/utils/imageFiles'
@@ -191,21 +193,33 @@ async function handleFile(file) {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
   border: none;
   border-radius: var(--radius-pill);
   background: var(--overlay-bg);
   color: var(--color-on-primary);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
-.upload-area:hover .area-remove {
+.upload-area:hover .area-remove,
+.area-remove:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .area-remove {
+    width: 28px;
+    height: 28px;
+    opacity: 1;
+  }
 }
 
 .hidden-input {

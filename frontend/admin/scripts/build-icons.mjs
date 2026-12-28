@@ -13,10 +13,10 @@ const ICONS = {
     'dashboard-outline', 'article-outline', 'label-outline', 'link', 'bookmarks-outline',
     'edit-note', 'image-outline', 'history-outline', 'shield-person-outline', 'settings-outline', 'backup',
     // AdminHeader
-    'expand-more', 'logout',
+    'expand-more', 'logout', 'open-in-new',
     // AdminSearchBar
     'search', 'close',
-    // Pagination / Calendar
+    // Pagination
     'chevron-left', 'chevron-right',
     // DashboardTrendChart / DashboardTagPieChart
     'trending-up', 'donut-large',

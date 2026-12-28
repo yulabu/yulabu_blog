@@ -15,21 +15,28 @@
 
       <div class="diary-grid">
         <div v-for="diary in diaries" :key="diary.id" class="diary-card">
-          <div class="card-cover" :class="{ 'is-empty': !firstImage(diary) }">
+          <div class="card-cover" :class="{ 'is-failed': coverFailed.has(diary.id) || !firstImage(diary) }">
             <img
-              v-if="firstImage(diary)"
+              v-if="firstImage(diary) && !coverFailed.has(diary.id)"
               :src="firstImage(diary)"
               :alt="diaryTitle(diary)"
               loading="lazy"
+              @error="onCoverError(diary.id)"
             />
-            <span v-else>暂无图片</span>
+            <span v-else class="cover-empty">
+              <AppIcon icon="material-symbols:image-outline" class="cover-empty-icon" />
+              <span>暂无图片</span>
+            </span>
           </div>
 
           <div class="card-body">
             <span class="card-title" :title="diaryTitle(diary)">{{ diaryTitle(diary) }}</span>
             <p v-if="diaryBody(diary)" class="card-excerpt">{{ diaryBody(diary) }}</p>
             <div class="card-bottom">
-              <span class="card-date">🕐 {{ formatDate(diary.created_at) }}</span>
+              <span class="card-date">
+                <AppIcon icon="material-symbols:schedule-outline" class="meta-icon" />
+                <span>{{ formatDate(diary.created_at) }}</span>
+              </span>
               <div class="card-actions">
                 <AdminButton variant="text" @click="goEdit(diary.id)">编辑</AdminButton>
                 <AdminButton variant="danger" :loading="deleteLoading" @click="onDelete(diary.id)">删除</AdminButton>
@@ -54,6 +61,7 @@ import { getDiaries, deleteDiary } from '@/api/diary'
 import { formatDate } from '@/utils/date'
 import AdminPageCard from '@/components/admin/AdminPageCard.vue'
 import AdminButton from '@/components/admin/AdminButton.vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
 const router = useRouter()
@@ -76,6 +84,13 @@ function diaryTitle(diary) {
 function diaryBody(diary) {
   const rest = diary.content.split('\n').slice(1).join('\n').trim()
   return rest
+}
+
+// 封面加载失败记录（失败态与无封面一致：灰底"暂无图片"）
+const coverFailed = ref(new Set())
+
+function onCoverError(id) {
+  coverFailed.value = new Set(coverFailed.value).add(id)
 }
 
 function firstImage(diary) {
@@ -141,6 +156,21 @@ const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(del
   display: block;
 }
 
+.cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.cover-empty-icon {
+  font-size: 28px;
+  opacity: 0.45;
+}
+
 .card-body {
   padding: 10px 12px 12px;
 }
@@ -176,9 +206,17 @@ const { confirmDelete: onDelete, loading: deleteLoading } = useConfirmDelete(del
 }
 
 .card-date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: 12px;
   color: var(--color-muted);
   white-space: nowrap;
+}
+
+.meta-icon {
+  font-size: var(--font-size-base);
+  flex-shrink: 0;
 }
 
 .card-actions {

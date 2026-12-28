@@ -19,6 +19,10 @@ import { ref, watch, onUnmounted } from 'vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 
 const props = defineProps({
+  modelValue: {
+    type: String,
+    default: undefined
+  },
   placeholder: {
     type: String,
     default: '搜索...'
@@ -29,23 +33,53 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['search'])
+const emit = defineEmits(['search', 'update:modelValue'])
 
-const query = ref('')
+const query = ref(props.modelValue ?? '')
 let timer = null
+let suppressNextQueryWatch = false
 
 function emitSearch() {
-  if (timer) clearTimeout(timer)
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
   emit('search', query.value.trim())
 }
 
 function onClear() {
-  query.value = ''
-  if (timer) clearTimeout(timer)
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
+  if (query.value !== '') {
+    suppressNextQueryWatch = true
+    query.value = ''
+  }
+  emit('update:modelValue', '')
   emit('search', '')
 }
 
-watch(query, () => {
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val === undefined) return
+    if (val === query.value) return
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    suppressNextQueryWatch = true
+    query.value = val
+  }
+)
+
+watch(query, (val) => {
+  if (suppressNextQueryWatch) {
+    suppressNextQueryWatch = false
+    return
+  }
+  emit('update:modelValue', val)
   if (timer) clearTimeout(timer)
   timer = setTimeout(emitSearch, props.debounce)
 })

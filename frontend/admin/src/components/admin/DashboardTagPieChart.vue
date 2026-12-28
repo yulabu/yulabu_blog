@@ -4,13 +4,13 @@
       <AppIcon icon="material-symbols:donut-large" class="title-icon" />
       标签文章占比
     </h3>
-    <div ref="chartRef" class="chart-body" />
+    <div v-show="!empty" ref="chartRef" class="chart-body" />
     <div v-if="empty" class="empty-tip">暂无标签数据</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { readCssToken } from '@/utils/cssToken'
 import * as echarts from 'echarts/core'
@@ -49,18 +49,32 @@ const palette = [
 ]
 
 function initChart() {
-  if (!chartRef.value) return
+  if (!chartRef.value || chartInstance) return
   chartInstance = echarts.init(chartRef.value)
   window.addEventListener('resize', handleResize)
 }
 
 function handleResize() {
-  chartInstance?.resize()
+  if (!empty.value) {
+    chartInstance?.resize()
+  }
 }
 
-function updateOption() {
+async function updateOption() {
+  if (empty.value) {
+    chartInstance?.clear()
+    return
+  }
+
+  await nextTick()
+  if (!chartRef.value || empty.value) return
+  if (!chartInstance) {
+    initChart()
+  }
   if (!chartInstance) return
-  const data = props.data.tagsDistribution.length ? props.data.tagsDistribution : [{ name: '无数据', value: 1 }]
+  chartInstance.resize()
+
+  const data = props.data.tagsDistribution
 
   // 画布不解析 CSS 变量，运行时从设计令牌取解析后的色值
   const muted = readCssToken('--color-muted')
@@ -68,6 +82,7 @@ function updateOption() {
   const text = readCssToken('--color-text')
   const card = readCssToken('--bg-card')
   const border = readCssToken('--color-border')
+  const focusRing = readCssToken('--focus-ring-color')
 
   chartInstance.setOption({
     tooltip: {
@@ -110,7 +125,13 @@ function updateOption() {
           length2: 8
         },
         emphasis: {
-          disabled: true
+          disabled: false,
+          scale: true,
+          scaleSize: 4,
+          itemStyle: {
+            shadowBlur: 10,
+            shadowColor: focusRing
+          }
         },
         data
       }
@@ -122,7 +143,6 @@ watch(() => props.data, updateOption, { deep: true })
 
 onMounted(() => {
   echarts.use([PieChart, TooltipComponent, LegendComponent, TitleComponent, CanvasRenderer])
-  initChart()
   updateOption()
 })
 
@@ -166,16 +186,17 @@ onUnmounted(() => {
 }
 
 .empty-tip {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 280px;
   color: var(--color-muted);
   font-size: var(--font-size-base);
 }
 
 @media (max-width: 480px) {
-  .chart-body {
+  .chart-body,
+  .empty-tip {
     height: 240px;
   }
 }
