@@ -215,13 +215,21 @@ export interface ColumnPostsData {
   candidates: ColumnCandidate[]
 }
 
+export type VisitDeviceType = 'desktop' | 'mobile' | 'bot' | 'unknown'
+export type VisitDateRange = 'today' | '7days' | '30days' | 'all'
+
 export interface VisitLog {
   id: number
   postId: number | null
   postTitle: string | null
   ip: string
   userAgent: string | null
+  device: VisitDeviceType
+  browser: string
   referrer: string | null
+  referrerKey: string
+  referrerLabel: string
+  isInternalReferrer: boolean
   path: string
   createdAt: string
 }
@@ -238,6 +246,57 @@ export interface VisitStats {
   todayUV: number
   totalPV: number
   totalUV: number
+}
+
+export interface VisitTrendPoint {
+  date: string
+  pv: number
+  uv: number
+}
+
+export interface VisitTopPost {
+  postId: number
+  title: string
+  pv: number
+  uv: number
+}
+
+export interface VisitTopReferrer {
+  key: string
+  label: string
+  isInternal: boolean
+  pv: number
+}
+
+export interface VisitDeviceCounts {
+  desktop: number
+  mobile: number
+  bot: number
+  unknown: number
+}
+
+export interface VisitTopBrowser {
+  name: string
+  device: VisitDeviceType
+  pv: number
+}
+
+export interface VisitOverview {
+  dateRange: VisitDateRange
+  excludeBot: boolean
+  periodPV: number
+  periodUV: number
+  todayPV: number
+  todayUV: number
+  totalPV: number
+  totalUV: number
+  trendDays: number
+  trend: VisitTrendPoint[]
+  topPosts: VisitTopPost[]
+  topReferrers: VisitTopReferrer[]
+  devices: VisitDeviceCounts
+  topBrowsers: VisitTopBrowser[]
+  retentionDays: number
 }
 
 export interface BackupInfo {

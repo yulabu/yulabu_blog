@@ -1,5 +1,5 @@
 const AppError = require('@errors/AppError');
-const { paginate } = require('./common.dto');
+const { paginate, parseId } = require('./common.dto');
 
 // ========== 记录访问 ==========
 function recordVisitDTO(body) {
@@ -27,19 +27,56 @@ const RANGE_START_OFFSET_DAYS = {
   '30days': -29
 };
 
+const VALID_DATE_RANGES = new Set(['today', '7days', '30days', 'all']);
+
+const TREND_DAYS_BY_RANGE = {
+  today: 7,
+  '7days': 7,
+  '30days': 30,
+  all: 90
+};
+
+const VALID_TREND_DAYS = new Set(['7', '30', '90']);
+
+function parseBoolFlag(value) {
+  return value === true || value === 'true' || value === '1';
+}
+
+function overviewVisitsDTO(query) {
+  const rawRange = typeof query.dateRange === 'string' ? query.dateRange.trim() : '';
+  const dateRange = VALID_DATE_RANGES.has(rawRange) ? rawRange : '7days';
+  const startOffsetDays = RANGE_START_OFFSET_DAYS[dateRange] ?? null;
+  const rawTrendDays = query.trendDays !== undefined && query.trendDays !== null
+    ? String(query.trendDays).trim()
+    : '';
+  const trendDays = VALID_TREND_DAYS.has(rawTrendDays)
+    ? Number(rawTrendDays)
+    : TREND_DAYS_BY_RANGE[dateRange];
+  const excludeBot = parseBoolFlag(query.excludeBot);
+
+  return { dateRange, startOffsetDays, trendDays, excludeBot };
+}
+
 function listVisitsDTO(query) {
   const { page, limit, offset } = paginate(query);
 
-  const startOffsetDays = RANGE_START_OFFSET_DAYS[query.dateRange] ?? null;
+  const rawRange = typeof query.dateRange === 'string' ? query.dateRange.trim() : '';
+  const startOffsetDays = VALID_DATE_RANGES.has(rawRange)
+    ? (RANGE_START_OFFSET_DAYS[rawRange] ?? null)
+    : null;
 
-  const ip = (query.ip || '').trim().slice(0, 45) || null;
+  const ip = typeof query.ip === 'string' ? query.ip.trim().slice(0, 45) || null : null;
 
-  const post_id = query.post_id ? Number(query.post_id) : null;
-  if (post_id !== null && (isNaN(post_id) || post_id < 1)) {
-    throw new AppError(400, '无效的文章ID');
-  }
+  const post_id = query.post_id !== undefined && query.post_id !== null && String(query.post_id).trim() !== ''
+    ? parseId(query, '文章', 'post_id')
+    : null;
 
-  return { page, limit, offset, startOffsetDays, ip, post_id };
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) || null : null;
+  const referrer = typeof query.referrer === 'string' ? query.referrer.trim().toLowerCase().slice(0, 255) || null : null;
+  const onlyPost = parseBoolFlag(query.onlyPost);
+  const excludeBot = parseBoolFlag(query.excludeBot);
+
+  return { page, limit, offset, startOffsetDays, ip, post_id, q, referrer, onlyPost, excludeBot };
 }
 
-module.exports = { recordVisitDTO, listVisitsDTO };
+module.exports = { recordVisitDTO, overviewVisitsDTO, listVisitsDTO };

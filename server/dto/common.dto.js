@@ -4,7 +4,7 @@ const AppError = require('@errors/AppError');
 // ——这是全站唯一的 id 校验实现（改前散着三套：这里、diary.dto 自写 parseInt、columnController 内联 Number）
 function parseId(params, label, key = 'id') {
   const id = Number(params[key]);
-  if (!id || id < 1) throw new AppError(400, `无效的${label}ID`);
+  if (!Number.isInteger(id) || id < 1) throw new AppError(400, `无效的${label}ID`);
   return id;
 }
 

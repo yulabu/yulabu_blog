@@ -24,6 +24,7 @@ const ICONS = {
     'drag-indicator',
     // AdminVisitLogList
     'visibility-outline', 'person-outline', 'bar-chart-outline', 'group-outline', 'delete-sweep-outline',
+    'refresh', 'computer-outline', 'smartphone-outline', 'smart-toy-outline', 'help-outline',
     // AdminDashboard
     'today-outline', 'check-circle-outline', 'delete-outline', 'edit-square-outline', 'schedule-outline',
     // LoginView

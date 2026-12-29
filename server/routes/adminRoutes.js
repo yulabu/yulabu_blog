@@ -63,6 +63,7 @@ router.delete('/images/:id', imageController.deleteImage);
 // 访问日志管理
 router.get('/visits', visitController.getVisits);
 router.get('/visits/stats', visitController.getVisitStats);
+router.get('/visits/overview', visitController.getVisitOverview);
 router.delete('/visits', requireSuper, visitController.clearAllVisits);
 
 // 日记管理

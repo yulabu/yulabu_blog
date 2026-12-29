@@ -2,8 +2,7 @@ const { VisitLog } = require('@models');
 const { Op } = require('sequelize');
 const { beijingDateStr, shiftDateStr, beijingDayStart } = require('@utils/date');
 const { infoLine, errTagLine } = require('@utils/log');
-
-const RETENTION_DAYS = 90;
+const { RETENTION_DAYS } = require('@services/visit');
 
 // 保留含今天在内的 RETENTION_DAYS 个完整自然日（北京时间）。
 // 必须按自然日对齐：若沿用「now - 90d」的时间戳截断，最老一天会被切成半截，

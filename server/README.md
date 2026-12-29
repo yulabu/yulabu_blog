@@ -386,7 +386,7 @@ grep '^\[info\]' /root/.pm2/logs/blog-server-out.log | grep '\[image-gc\]'   # �
 | 日记 | `GET /diaries`、`GET /diaries/:id`、`POST /diaries`、`PUT /diaries/:id`、`DELETE /diaries/:id` |
 | 友链 | `GET /friendlinks`、`GET /friendlinks/:id`、`POST /friendlinks`、`PUT /friendlinks/:id`、`PUT /friendlinks/:id/preview`（抓 OG 图）、`DELETE /friendlinks/:id` |
 | 图片库 | `GET /images?type=post_content\|cover\|diary\|other&q=&page=&limit=`（`q` 按 `original_name` 搜索）、`GET /images/:id`、`POST /images/match`（正文图片路径匹配）、`DELETE /images/batch`、`DELETE /images/:id` |
-| 访问 | `GET /visits`（`dateRange` / `ip` / `post_id`）、`GET /visits/stats`、`DELETE /visits`（清空明细） |
+| 访问 | `GET /visits`（`dateRange` / `ip` / `post_id` / `q` / `referrer` / `onlyPost` / `excludeBot`）、`GET /visits/overview`（`dateRange` / 可选 `trendDays=7\|30\|90` / `excludeBot`，只读多维概览）、`GET /visits/stats`（`totalPV` / `totalUV` 取早于北京今日的 `daily_stat` 之和 + `max(今日实时, 当日已归档)`，防止 `clear()` 后跌破已归档基线且不滞后于实时流量）、`DELETE /visits`（清空明细） |
 | 设置 | `GET /settings`、`PUT /settings` |
 | 备份 | `GET /backups`、`POST /backups`、`GET /backups/:filename/export`（流式下载）、`DELETE /backups/:filename` |
 

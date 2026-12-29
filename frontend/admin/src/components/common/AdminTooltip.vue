@@ -1,5 +1,12 @@
 <template>
-  <span ref="triggerRef" class="tooltip-trigger" @mouseenter="onEnter" @mouseleave="onLeave">
+  <span
+    ref="triggerRef"
+    class="tooltip-trigger"
+    @mouseenter="onEnter"
+    @mouseleave="onLeave"
+    @focusin="onEnter"
+    @focusout="onLeave"
+  >
     <slot />
   </span>
   <Teleport to="body">
